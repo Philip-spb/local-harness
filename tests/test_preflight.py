@@ -112,11 +112,18 @@ def test_verified_report_checks_both_scopes_with_credential_free_environment(
     ]
 
 
+def test_running_report_accepts_observed_uptime_metadata(config):
+    report = config[0]
+    report.update(state="running", uptime="1h")
+    preflight.inspect_sandbox("local-worker", time.monotonic() + 5, None, {})
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [
         ("name", "other"),
         ("state", "unknown"),
+        ("uptime", {"unexpected": True}),
         ("id", None),
         ("daemon_version", "v0.56.0"),
         ("host_mounts", ["mock-ro"]),

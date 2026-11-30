@@ -1,0 +1,16 @@
+{
+  "task_id": "phase2-hello",
+  "description": "Create a greeting file in the sandbox workspace.",
+  "implementation_prompt": "Create phase2-greeting.txt in the workspace with the exact contents hello from phase 2 followed by one newline.",
+  "verification_commands": [
+    {
+      "argv": ["/bin/cat", "phase2-greeting.txt"],
+      "expected_exit_codes": [0],
+      "expected_stdout": "hello from phase 2\n",
+      "timeout_seconds": 30
+    }
+  ],
+  "agent_timeout_seconds": 300,
+  "task_timeout_seconds": 600,
+  "max_attempts": 2
+}

@@ -403,3 +403,18 @@ def test_cli_signals_cancel_active_run(child, monkeypatch, capsys, sig):
     assert json.loads(capsys.readouterr().out)["termination_reason"] == "cancelled"
     assert signal.getsignal(sig) == previous
     stop.assert_called_once()
+
+
+def test_task_deadline_caps_agent_stream_and_allows_emergency_cleanup(
+    child, monkeypatch
+):
+    configure, proc, _, stop = child
+    configure(step(), hold=("stderr",))
+    clock = Mock(side_effect=[10.0, 10.0, 10.0, 12.0, 13.0])
+    monkeypatch.setattr(time, "monotonic", clock)
+    result = run("prompt", RunnerConfig(timeout_seconds=300), execution_deadline=12.0)
+    assert result.termination_reason == "timeout"
+    assert result.duration_seconds == 3
+    stop.assert_called_once()
+    stop.return_value.wait.assert_called_once_with(timeout=30)
+    proc.wait.assert_called_once_with(timeout=5)

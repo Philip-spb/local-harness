@@ -47,6 +47,7 @@ class RunEvents:
     text_tail: str = ""
     invalid_records: int = 0
     protocol_error: str | None = None
+    text_truncated: bool = False
 
 
 def _identifier(value: object) -> str | None:
@@ -208,7 +209,8 @@ class EventParser:
         elif kind == "text":
             text = part.get("text")
             if isinstance(text, str):
-                data.text_tail = (data.text_tail + text)[-8192:]
+                data.text_truncated |= len(data.text_tail) + len(text) > 8192
+                data.text_tail = (data.text_tail + text[-8192:])[-8192:]
             else:
                 self._invalid("invalid text part")
         elif kind == "tool_use":

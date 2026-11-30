@@ -6,6 +6,9 @@ import subprocess
 import time
 from collections.abc import Generator
 from threading import Event
+from typing import Literal
+
+type SandboxStop = Literal["not_requested", "succeeded", "failed"]
 
 
 class Cancelled(Exception):
@@ -51,11 +54,11 @@ def kill_and_reap(proc: subprocess.Popen[bytes], label: str) -> list[str]:
     try:
         proc.kill()
     except (OSError, subprocess.SubprocessError) as exc:
-        errors.append(f"{label} kill: {exc}")
+        errors.append(f"{label} kill: {str(exc)[:256]}")
     try:
         proc.wait(timeout=5)
     except (OSError, subprocess.SubprocessError) as exc:
-        errors.append(f"{label} reap: {exc}")
+        errors.append(f"{label} reap: {str(exc)[:256]}")
     return errors
 
 
@@ -66,5 +69,36 @@ def close_pipes(proc: subprocess.Popen[bytes]) -> list[str]:
             try:
                 pipe.close()
             except (OSError, ValueError) as exc:
-                errors.append(f"pipe close: {exc}")
+                errors.append(f"pipe close: {str(exc)[:256]}")
     return errors
+
+
+def stop_and_reap(
+    proc: subprocess.Popen[bytes], sandbox: str, env: dict[str, str]
+) -> tuple[SandboxStop, list[str]]:
+    errors: list[str] = []
+    stop = None
+    status: SandboxStop = "failed"
+    try:
+        stop = subprocess.Popen(
+            ["sbx", "--no-input", "stop", sandbox],
+            env=env,
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        errors.append(f"sbx stop launch: {str(exc)[:256]}")
+    errors.extend(kill_and_reap(proc, "sbx exec"))
+    if stop is not None:
+        try:
+            code = stop.wait(timeout=30)
+            if code == 0:
+                status = "succeeded"
+            else:
+                errors.append(f"sbx stop exited {code}")
+        except (OSError, subprocess.SubprocessError) as exc:
+            errors.append(f"sbx stop wait: {str(exc)[:256]}")
+            errors.extend(kill_and_reap(stop, "sbx stop"))
+    return status, errors

@@ -1,6 +1,6 @@
 # Local Harness
 
-Run one OpenCode prompt in a dedicated Docker Sandbox and get one JSON result on stdout. Python runs on macOS, OpenCode runs in the sandbox, and the configured Ollama provider handles inference on the Mac.
+Run an OpenCode prompt or a task with functional checks in a dedicated Docker Sandbox and get one JSON result on stdout. Python runs on macOS, OpenCode runs in the sandbox, and the configured Ollama provider handles inference on the Mac.
 
 ## Run a prompt
 
@@ -21,6 +21,24 @@ uv run local-harness --model ollama/qwen3.5:9b --timeout 120 "Describe the works
 
 Pass the prompt as one quoted argument. For a prompt beginning with a dash, use `uv run local-harness -- '--help'`. The runner invokes `sbx exec` through an argument list and starts a fresh standalone OpenCode session in the existing sandbox workspace.
 
+## Execute a task
+
+```sh
+uv run --locked local-harness --sandbox local-worker --model ollama/ornith-1.5:9b --task examples/hello.json
+```
+
+Keep task JSON under operator control, outside the agent's writable workspace. Set `task_id`, `description`, `implementation_prompt`, and a nonempty `verification_commands` array. Commands take an `argv` array and default to `expected_exit_codes: [0]` and `timeout_seconds: 30`. Optional `expected_stdout` compares exact UTF-8 bytes, including any final newline. The task defaults to one attempt, an `agent_timeout_seconds` of 300, and a `task_timeout_seconds` of 600.
+
+The monotonic task deadline covers attempts, security preflights, checks, and transitions. Each operation uses the earlier of its own deadline and the task deadline. Cancellation takes precedence over timeout. Emergency cleanup runs after either interruption using separate bounded waits, so elapsed time can exceed the execution deadline. An active command can incur up to 40 additional seconds in cleanup waits. A preflight client can incur up to 5 seconds for its reap. See [Interruption and cleanup](#interruption-and-cleanup).
+
+The task file is limited to 1 MiB, the prompt to 32 KiB, and attempts and commands to 16 each. Each verification command accepts at most 64 arguments, each at most 8 KiB in UTF-8. Their total encoded size, including a terminator per argument, must fit in 32 KiB. Verification captures the first 8 KiB per pipe. An exact stdout check fails if capture truncated stdout. Exit codes 125–127 are reserved for ambiguous client or command launch failures.
+
+Task mode requires a successful agent process, a complete OpenCode protocol stream, and a fresh session ID before running the checks. Checks run in order inside the same sandbox workspace. A confirmed mismatch can trigger a retry in a fresh OpenCode session with workspace edits preserved. Retry prompts include only normalized facts such as check index, mismatch category, expected and actual exit codes, and stdout match state. Guest stdout, stderr, and error strings stay in operator-facing results. This reduces prompt injection exposure and can give the model less context for correcting complex failures. Preflight rejection, agent or protocol failure, verification timeout, client errors, cancellation, and cleanup failures end execution immediately.
+
+A passing task reports `status: "functional_checks_passed"` and `functional_checks_passed: true`. `verification_level` is always `"shared_sandbox"` and `independently_verified` is always `false`. The agent can influence the guest environment and the files or tools that checks rely on. These fields describe shared-sandbox functional evidence only. They replace the previous ambiguous `verified` field and status. The CLI exits 0 when all required functional checks pass within the deadline, 124 on timeout, 130 on cancellation, 2 on invalid input, and 1 on other failures, including `cleanup_failed`.
+
+The result includes attempt and check metadata, session IDs, aggregate token counters, and elapsed time including cleanup. A token counter is null if any attempt reported it as unknown. Across the task, retained stdout, stderr, agent text, and tool record strings share a 128 KiB UTF-8 budget in execution order, with at most 256 retained tool records. Required outcome metadata and separately bounded error and cleanup diagnostics remain available after that budget is exhausted. `history_truncated`, individual stream flags, and omitted tool counts indicate clipping. A stored stdout excerpt can be truncated by the history budget after comparison. `stdout_matched` reports the comparison outcome independently of retention.
+
 ## What the preflight can verify
 
 The supported configuration is the **local macOS sbx v0.55.0 CLI and daemon**. The preflight uses read-only operations. It launches OpenCode only after all of the following checks pass.
@@ -33,7 +51,7 @@ Inspection and execution are separate operations. Another host process can chang
 
 ## Interpret the result
 
-Read three fields together. `returncode` is the status of the local sbx exec client and can be null. `protocol_complete` records a clean terminal OpenCode stream at stdout EOF. `termination_reason` reports the runner outcome. A zero CLI exit requires both process exit zero and protocol completion before the deadline. Task correctness requires separate evidence outside Phase 1.
+Read three fields together. `returncode` is the status of the local sbx exec client and can be null. `protocol_complete` records a clean terminal OpenCode stream at stdout EOF. `termination_reason` reports the runner outcome. A zero CLI exit requires both process exit zero and protocol completion before the deadline. Task mode uses operator-defined verification commands to check the implementation.
 
 | CLI exit | Runner outcome |
 | --- | --- |
