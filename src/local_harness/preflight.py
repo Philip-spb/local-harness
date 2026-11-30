@@ -132,11 +132,13 @@ def inspect_sandbox(
         "proxy",
         "mcp_gateway",
         "daemon_uptime",
+        "uptime",  # Reported for running sandboxes on v0.55.0.
         "effective_working_dir",
     }
     if (
         not _matches(report, expected)
         or report.keys() - known
+        or ("uptime" in report and not isinstance(report["uptime"], str))
         or report.get("auth_mode") not in ("none", "none · openai")
         or type(report.get("mcp_gateway")) is not bool
         or report.get("state") not in ("running", "stopped")

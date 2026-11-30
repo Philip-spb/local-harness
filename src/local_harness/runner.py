@@ -14,10 +14,11 @@ from .preflight import PreflightError, client_env, inspect_sandbox
 from .process import (
     Cancelled,
     DeadlineExpired,
+    SandboxStop,
     chunks,
     close_pipes,
-    kill_and_reap,
     remaining,
+    stop_and_reap,
 )
 
 type TerminationReason = Literal[
@@ -61,39 +62,9 @@ class RunResult:
     duration_seconds: float = 0.0
     stderr_tail: str = ""
     error: str | None = None
-    sandbox_stop: Literal["not_requested", "succeeded", "failed"] = "not_requested"
+    sandbox_stop: SandboxStop = "not_requested"
     cleanup_error: str | None = None
-
-
-def _abort(
-    proc: subprocess.Popen[bytes], sandbox: str, env: dict[str, str], result: RunResult
-) -> list[str]:
-    errors: list[str] = []
-    stop = None
-    result.sandbox_stop = "failed"
-    try:
-        stop = subprocess.Popen(
-            ["sbx", "--no-input", "stop", sandbox],
-            env=env,
-            start_new_session=True,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        errors.append(f"sbx stop launch: {exc}")
-    errors.extend(kill_and_reap(proc, "sbx exec"))
-    if stop is not None:
-        try:
-            code = stop.wait(timeout=30)
-            if code == 0:
-                result.sandbox_stop = "succeeded"
-            else:
-                errors.append(f"sbx stop exited {code}")
-        except (OSError, subprocess.SubprocessError) as exc:
-            errors.append(f"sbx stop wait: {exc}")
-            errors.extend(kill_and_reap(stop, "sbx stop"))
-    return errors
+    stderr_truncated: bool = False
 
 
 def _protocol_failure(events: RunEvents) -> TerminationReason | None:
@@ -108,7 +79,9 @@ def _protocol_failure(events: RunEvents) -> TerminationReason | None:
     return None
 
 
-def _stderr_tail(proc: subprocess.Popen[bytes], tail: bytearray) -> None:
+def _stderr_tail(
+    proc: subprocess.Popen[bytes], tail: bytearray, result: RunResult
+) -> None:
     """Recover buffered diagnostics after interruption without waiting for descendants."""
     if proc.stderr is None:
         return
@@ -121,8 +94,10 @@ def _stderr_tail(proc: subprocess.Popen[bytes], tail: bytearray) -> None:
             return
         if not block:
             return
+        result.stderr_truncated |= len(tail) + len(block) > 8192
         tail.extend(block)
         del tail[:-8192]
+    result.stderr_truncated = True  # Bounded drain ended before EOF.
 
 
 def run(
@@ -130,6 +105,7 @@ def run(
     config: RunnerConfig = RunnerConfig(),
     *,
     cancel: Event | None = None,
+    execution_deadline: float | None = None,
 ) -> RunResult:
     """Return client status, protocol evidence and cleanup outcome for a single run."""
     if not prompt.strip() or "\0" in prompt:
@@ -137,6 +113,8 @@ def run(
     result = RunResult()
     start = time.monotonic()
     deadline = start + config.timeout_seconds
+    if execution_deadline is not None:
+        deadline = min(deadline, execution_deadline)
     env = client_env()
     proc = None
     abort = True
@@ -176,6 +154,7 @@ def run(
         with closing(chunks(proc, deadline, cancel)) as stream:
             for stdout, chunk in stream:
                 if not stdout:
+                    result.stderr_truncated |= len(stderr) + len(chunk) > 8192
                     stderr.extend(chunk)
                     del stderr[:-8192]
                     continue
@@ -222,16 +201,31 @@ def run(
     finally:
         if proc is not None:
             # Close failures matter even after clean EOF. Attempt both closes.
-            errors = _abort(proc, config.sandbox, env, result) if abort else []
+            errors = []
             if abort:
+                result.sandbox_stop, errors = stop_and_reap(proc, config.sandbox, env)
                 try:
-                    _stderr_tail(proc, stderr)
+                    _stderr_tail(proc, stderr, result)
                 except (OSError, ValueError) as exc:
-                    errors.append(f"stderr drain: {exc}")
+                    errors.append(f"stderr drain: {str(exc)[:256]}")
             close_errors = close_pipes(proc)
-            if close_errors and not abort:
-                result.termination_reason = "io_error"
-                errors.extend(_abort(proc, config.sandbox, env, result))
+            if not abort:
+                if close_errors:
+                    result.termination_reason = "io_error"
+                elif execution_deadline is not None:
+                    try:
+                        remaining(deadline, cancel)
+                    except (Cancelled, DeadlineExpired) as exc:
+                        result.termination_reason = (
+                            "cancelled" if isinstance(exc, Cancelled) else "timeout"
+                        )
+                if close_errors or result.termination_reason in (
+                    "timeout",
+                    "cancelled",
+                ):
+                    result.sandbox_stop, errors = stop_and_reap(
+                        proc, config.sandbox, env
+                    )
             errors.extend(close_errors)
             result.cleanup_error = "; ".join(errors) or None
             result.returncode = proc.returncode
