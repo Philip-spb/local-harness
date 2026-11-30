@@ -8,6 +8,7 @@ from unittest.mock import Mock, call
 import pytest
 
 from local_harness import cli, executor, verification
+from local_harness.budget import BudgetLimits
 from local_harness.events import RunEvents, TokenUsage
 from local_harness.preflight import PreflightError
 from local_harness.runner import RunnerConfig, RunResult
@@ -519,3 +520,36 @@ def test_reap_failure_is_retained_even_when_stop_succeeds(pipe_client, monkeypat
     assert "unambiguous command exit status" in result.error
     assert result.sandbox_stop == "succeeded"
     assert result.cleanup_error == "sbx exec reap: synthetic timeout"
+
+
+@pytest.mark.parametrize(
+    ("first_output", "status", "attempts"),
+    [
+        (4, "functional_checks_passed", 2),
+        (10, "budget_exhausted", 1),
+        (None, "budget_unavailable", 1),
+    ],
+)
+def test_retry_task_token_allowance(task, engine, first_output, status, attempts):
+    _, agent, check = engine
+    first, second = completed("fresh-1"), completed("fresh-2")
+    first.events.budget_usage.record(10, first_output, 0, 0, 0)
+    second.events.budget_usage.record(10, 6, 0, 0, 0)
+    agent.side_effect = [first, second]
+    check.side_effect = [
+        VerificationResult(status="mismatch"),
+        *[check.return_value] * 3,
+    ]
+    result = executor.TaskExecutor(
+        RunnerConfig(budgets=BudgetLimits(max_task_generated_tokens=10))
+    ).execute(task)
+    assert result.status == status
+    assert len(result.attempts) == attempts
+    if attempts == 2:
+        assert agent.call_args.kwargs["prior_task_generated_tokens"] == 4
+        assert result.budget_usage.generated_tokens == 10
+    elif first_output == 10:
+        assert result.exhausted_budget.budget_type == "max_task_generated_tokens"
+        assert result.exhausted_budget.boundary == "further_execution_blocked"
+    else:
+        assert result.budget_usage.generated_tokens is None

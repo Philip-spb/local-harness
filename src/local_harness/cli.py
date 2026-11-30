@@ -3,9 +3,10 @@
 import argparse
 import json
 import signal
-from dataclasses import asdict
+from dataclasses import asdict, fields
 from threading import Event
 
+from .budget import BudgetLimits
 from .executor import TaskExecutor
 from .runner import RunnerConfig, run
 from .task import load_task
@@ -20,6 +21,12 @@ def main() -> int:
     parser.add_argument("--workdir", default=defaults.workdir)
     parser.add_argument("--model", default=defaults.model)
     parser.add_argument("--timeout", type=float, metavar="SECONDS")
+    for field in fields(BudgetLimits):
+        parser.add_argument(
+            "--" + field.name.replace("_", "-"),
+            type=int,
+            default=getattr(defaults.budgets, field.name),
+        )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("prompt", nargs="?")
     mode.add_argument("--task", metavar="FILE", help="execute a trusted JSON task")
@@ -39,6 +46,12 @@ def main() -> int:
             args.workdir,
             args.model,
             defaults.timeout_seconds if args.timeout is None else args.timeout,
+            BudgetLimits(
+                **{
+                    field.name: getattr(args, field.name)
+                    for field in fields(BudgetLimits)
+                }
+            ),
         )
         if args.task is None:
             result = run(args.prompt, config, cancel=cancel)

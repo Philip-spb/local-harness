@@ -5,6 +5,13 @@ from dataclasses import dataclass, field, fields, replace
 from threading import Event
 from typing import Literal
 
+from .budget import (
+    GENERATION_METRIC,
+    BudgetLimits,
+    BudgetUsage,
+    ExhaustedBudget,
+    UnavailableBudget,
+)
 from .events import TokenUsage, ToolCall
 from .process import Cancelled, DeadlineExpired, remaining
 from .runner import RunnerConfig, RunResult, run
@@ -17,6 +24,8 @@ MAX_HISTORY_TOOL_CALLS = 256
 type TaskStatus = Literal[
     "functional_checks_passed",
     "attempts_exhausted",
+    "budget_exhausted",
+    "budget_unavailable",
     "agent_failed",
     "verification_error",
     "timeout",
@@ -44,9 +53,14 @@ class TaskResult:
     attempts: list[AttemptResult] = field(default_factory=list)
     session_ids: list[str] = field(default_factory=list)
     tokens: TokenUsage = field(default_factory=TokenUsage)
+    observed_tokens: TokenUsage = field(default_factory=TokenUsage)
     duration_seconds: float = 0.0
     history_truncated: bool = False
     error: str | None = None
+    budgets: BudgetLimits = field(default_factory=BudgetLimits)
+    budget_usage: BudgetUsage = field(default_factory=BudgetUsage)
+    exhausted_budget: ExhaustedBudget | None = None
+    unavailable_budget: UnavailableBudget | None = None
 
 
 @dataclass
@@ -144,7 +158,7 @@ class TaskExecutor:
             raise TypeError("expected a validated TaskDefinition")
         start = time.monotonic()
         deadline = start + task.task_timeout_seconds
-        result = TaskResult(task.task_id)
+        result = TaskResult(task.task_id, budgets=self.config.budgets)
         try:
             self._execute(task, result, deadline, cancel)
         except (Cancelled, KeyboardInterrupt):
@@ -175,9 +189,19 @@ class TaskExecutor:
         original = f"{task.description}\n\n{task.implementation_prompt}"
         prompt = original
         history = _HistoryBudget()
+        prior_generated = 0
         for number in range(1, task.max_attempts + 1):
             remaining(deadline, cancel)
-            agent = run(prompt, config, cancel=cancel, execution_deadline=deadline)
+            agent = run(
+                prompt,
+                config,
+                cancel=cancel,
+                execution_deadline=deadline,
+                prior_task_generated_tokens=prior_generated,
+            )
+            result.budget_usage.merge(agent.events.budget_usage)
+            result.exhausted_budget = agent.exhausted_budget
+            result.unavailable_budget = agent.unavailable_budget
             result.history_truncated |= history.agent(agent)
             attempt = AttemptResult(number, agent)
             result.attempts.append(attempt)
@@ -190,10 +214,20 @@ class TaskExecutor:
                 current = getattr(agent.events.tokens, counter.name)
                 total = None if before is None or current is None else before + current
                 setattr(result.tokens, counter.name, total)
+                observed = getattr(result.observed_tokens, counter.name)
+                current_observed = getattr(agent.events.observed_tokens, counter.name)
+                setattr(
+                    result.observed_tokens, counter.name, observed + current_observed
+                )
             if agent.cleanup_error or agent.sandbox_stop == "failed":
                 result.status = "cleanup_failed"
                 return
-            if agent.termination_reason in ("timeout", "cancelled"):
+            if agent.termination_reason in (
+                "timeout",
+                "cancelled",
+                "budget_exhausted",
+                "budget_unavailable",
+            ):
                 result.status = agent.termination_reason
                 return
             if (
@@ -230,5 +264,28 @@ class TaskExecutor:
                 result.status = "functional_checks_passed"
                 return
             if number < task.max_attempts:
+                usage = result.budget_usage
+                limit = config.budgets.max_task_generated_tokens
+                if usage.generated_tokens is None:
+                    result.unavailable_budget = UnavailableBudget(
+                        ("max_task_generated_tokens",),
+                        (GENERATION_METRIC,),
+                        "missing_or_malformed_usage",
+                        tuple(agent.events.missing_token_fields),
+                        tuple(agent.events.malformed_token_fields),
+                    )
+                    result.status = "budget_unavailable"
+                    result.error = "remaining task token allowance is unknown"
+                    return
+                if usage.generated_tokens >= limit:
+                    result.exhausted_budget = ExhaustedBudget(
+                        "max_task_generated_tokens",
+                        limit,
+                        usage.generated_tokens,
+                        "further_execution_blocked",
+                    )
+                    result.status = "budget_exhausted"
+                    return
+                prior_generated = usage.generated_tokens
                 prompt = _retry_prompt(original, task, attempt.verification)
         result.error = "verification mismatches exhausted the attempt limit"
