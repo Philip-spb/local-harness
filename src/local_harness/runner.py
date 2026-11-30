@@ -9,7 +9,17 @@ from dataclasses import dataclass, field
 from threading import Event
 from typing import Literal
 
-from .events import EventParser, RunEvents
+from .budget import (
+    CONTEXT_BUDGETS,
+    CONTEXT_METRIC,
+    GENERATION_BUDGETS,
+    GENERATION_METRIC,
+    BudgetLimits,
+    ExhaustedBudget,
+    UnavailableBudget,
+    exhausted_budget,
+)
+from .events import MALFORMED_USAGE, EventParser, RunEvents
 from .preflight import PreflightError, client_env, inspect_sandbox
 from .process import (
     Cancelled,
@@ -23,6 +33,8 @@ from .process import (
 
 type TerminationReason = Literal[
     "completed",
+    "budget_exhausted",
+    "budget_unavailable",
     "timeout",
     "cancelled",
     "nonzero_exit",
@@ -42,6 +54,7 @@ class RunnerConfig:
     workdir: str = "/home/agent/workspace"
     model: str = "ollama/ornith-1.5:9b"
     timeout_seconds: float = 300.0
+    budgets: BudgetLimits = field(default_factory=BudgetLimits)
 
     def __post_init__(self) -> None:
         if not math.isfinite(self.timeout_seconds) or self.timeout_seconds <= 0:
@@ -65,6 +78,15 @@ class RunResult:
     sandbox_stop: SandboxStop = "not_requested"
     cleanup_error: str | None = None
     stderr_truncated: bool = False
+    budgets: BudgetLimits = field(default_factory=BudgetLimits)
+    prior_task_generated_tokens: int = 0
+    exhausted_budget: ExhaustedBudget | None = None
+    unavailable_budget: UnavailableBudget | None = None
+    budget_enforcement_seconds: float | None = None
+
+
+class _BudgetStop(Exception):
+    pass
 
 
 def _protocol_failure(events: RunEvents) -> TerminationReason | None:
@@ -106,11 +128,18 @@ def run(
     *,
     cancel: Event | None = None,
     execution_deadline: float | None = None,
+    prior_task_generated_tokens: int = 0,
 ) -> RunResult:
     """Return client status, protocol evidence and cleanup outcome for a single run."""
     if not prompt.strip() or "\0" in prompt:
         raise ValueError("prompt must be nonempty and contain no NUL")
-    result = RunResult()
+    if type(prior_task_generated_tokens) is not int or not (
+        0 <= prior_task_generated_tokens < config.budgets.max_task_generated_tokens
+    ):
+        raise ValueError("prior task usage must be below the configured task limit")
+    result = RunResult(
+        budgets=config.budgets, prior_task_generated_tokens=prior_task_generated_tokens
+    )
     start = time.monotonic()
     deadline = start + config.timeout_seconds
     if execution_deadline is not None:
@@ -119,10 +148,53 @@ def run(
     proc = None
     abort = True
     stderr = bytearray()
-    parser = EventParser(result.events)
+    checked_steps = 0
+
+    def enforce_after_record() -> None:
+        nonlocal checked_steps
+        remaining(deadline, cancel)
+        events = result.events
+        if events.accepted_steps == checked_steps:
+            return
+        checked_steps = events.accepted_steps
+        if (
+            events.protocol_error not in (None, MALFORMED_USAGE)
+            or events.agent_error is not None
+            or events.finish_reason not in ("stop", "tool-calls")
+        ):
+            return
+        result.unavailable_budget = events.budget_usage.unavailable(
+            events.missing_token_fields, events.malformed_token_fields
+        )
+        if result.unavailable_budget is not None:
+            result.budget_enforcement_seconds = time.monotonic() - start
+            raise _BudgetStop
+        exhausted = exhausted_budget(
+            config.budgets,
+            events.budget_usage,
+            prior_task_generated_tokens,
+            continuing=events.finish_reason == "tool-calls",
+        )
+        if exhausted is not None:
+            result.exhausted_budget = exhausted
+            result.budget_enforcement_seconds = time.monotonic() - start
+            raise _BudgetStop
+
+    parser = EventParser(result.events, enforce_after_record)
     stage: TerminationReason = "preflight_error"
     try:
         remaining(deadline, cancel)
+        provider, _, model = config.model.partition("/")
+        if provider != "ollama" or not model.strip():
+            result.events.budget_usage.metric_basis = "unsupported_provider"
+            result.events.budget_usage.generated_tokens = None
+            result.unavailable_budget = UnavailableBudget(
+                CONTEXT_BUDGETS + GENERATION_BUDGETS,
+                (CONTEXT_METRIC, GENERATION_METRIC),
+                "unsupported_provider",
+            )
+            result.budget_enforcement_seconds = time.monotonic() - start
+            raise _BudgetStop
         inspect_sandbox(config.sandbox, deadline, cancel, env)
         remaining(deadline, cancel)
         stage = "launch_error"
@@ -179,6 +251,12 @@ def run(
                 result.termination_reason = (
                     "completed" if proc.returncode == 0 else "nonzero_exit"
                 )
+    except _BudgetStop:
+        result.termination_reason = (
+            "budget_unavailable"
+            if result.unavailable_budget is not None
+            else "budget_exhausted"
+        )
     except (Cancelled, KeyboardInterrupt) as exc:
         result.cleanup_error = "; ".join(getattr(exc, "__notes__", ())) or None
         result.termination_reason = "cancelled"
@@ -229,6 +307,12 @@ def run(
             errors.extend(close_errors)
             result.cleanup_error = "; ".join(errors) or None
             result.returncode = proc.returncode
+        if (
+            result.termination_reason in ("budget_exhausted", "budget_unavailable")
+            and cancel is not None
+            and cancel.is_set()
+        ):
+            result.termination_reason = "cancelled"
         result.stderr_tail = stderr.decode("utf-8", errors="replace")
         result.duration_seconds = time.monotonic() - start
     return result

@@ -133,6 +133,7 @@ def test_duplicate_steps_and_replay_cannot_inflate_usage():
     parser = parse(start, start, end, end, start, end)
     assert parser.events.accepted_steps == 1
     assert parser.events.tokens.input == 7
+    assert parser.events.budget_usage.observed_steps == 1
     assert parser.events.invalid_records == 4
     assert not parser.complete
 
@@ -207,3 +208,28 @@ def test_malformed_usage_containers(tokens, bad_fields):
 )
 def test_ambiguous_envelopes_fail(line):
     assert parse(line).events.invalid_records == 1
+
+
+def test_budget_usage_keeps_peak_and_partial_totals_after_missing_fields():
+    parser = parse(
+        record("step_start"),
+        record(
+            "step_finish",
+            reason="tool-calls",
+            tokens={
+                "input": 10,
+                "output": 4,
+                "reasoning": 3,
+                "cache": {"read": 18, "write": 2},
+            },
+        ),
+        record("step_start", "next"),
+        record("step_finish", "next", reason="stop", tokens={"output": 2}),
+    )
+    usage = parser.events.budget_usage
+    assert usage.observed_steps == 2
+    assert usage.latest_context_estimate is None
+    assert usage.peak_context_estimate == 37
+    assert usage.steps_with_context_estimate == 1
+    assert usage.generated_tokens is None
+    assert usage.observed_generated_tokens == 9

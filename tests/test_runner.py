@@ -5,14 +5,18 @@ import subprocess
 import sys
 import time
 from contextlib import ExitStack
+from dataclasses import replace
 from threading import Event, Thread
 from unittest.mock import Mock
 
 import pytest
 
-from local_harness import cli, process, runner
+from local_harness import cli, executor, process, runner
+from local_harness.budget import BudgetLimits
 from local_harness.events import EventParser
 from local_harness.runner import RunnerConfig, run
+from local_harness.task import TaskDefinition, VerificationCommand
+from local_harness.verification import VerificationResult
 
 
 def event(kind, message="m", **part):
@@ -38,6 +42,13 @@ def event(kind, message="m", **part):
 
 
 def step(reason="stop", message="m", **tokens):
+    if not tokens:
+        tokens = {
+            "input": 0,
+            "output": 0,
+            "reasoning": 0,
+            "cache": {"read": 0, "write": 0},
+        }
     return event("step_start", message) + event(
         "step_finish", message, reason=reason, tokens=tokens
     )
@@ -275,7 +286,13 @@ def test_concurrent_pipe_backpressure(child):
 
 def test_stream_and_cleanup_failures_remain_independent(child, monkeypatch):
     configure, proc, _, stop = child
-    configure(step("tool-calls", input=9), b"partial diagnostic", code=17)
+    configure(
+        step(
+            "tool-calls", input=9, output=0, reasoning=0, cache={"read": 0, "write": 0}
+        ),
+        b"partial diagnostic",
+        code=17,
+    )
     fd = proc.stdout.fileno()
     read = os.read
 
@@ -418,3 +435,292 @@ def test_task_deadline_caps_agent_stream_and_allows_emergency_cleanup(
     stop.assert_called_once()
     stop.return_value.wait.assert_called_once_with(timeout=30)
     proc.wait.assert_called_once_with(timeout=5)
+
+
+@pytest.mark.parametrize(
+    ("kind", "limit", "observed"),
+    [
+        ("context_window", 30, 30),
+        ("context_soft_limit", 30, 30),
+        ("max_steps", 1, 1),
+        ("max_attempt_generated_tokens", 5, 5),
+        ("max_task_generated_tokens", 5, 5),
+    ],
+)
+@pytest.mark.parametrize("reason", ["stop", "tool-calls"])
+def test_budget_exact_boundary(child, kind, limit, observed, reason):
+    configure, proc, _, stop = child
+    tokens = {
+        "input": 20,
+        "output": 3,
+        "reasoning": 2,
+        "cache": {"read": 4, "write": 1},
+    }
+    stream = step(reason, **tokens)
+    if reason == "tool-calls":
+        # The next finish is already buffered in the same read.
+        stream += step("stop", "next", **tokens)
+    configure(stream, hold=("stdout",) if reason == "tool-calls" else ())
+    result = run(
+        "prompt", RunnerConfig(budgets=replace(BudgetLimits(), **{kind: limit}))
+    )
+    usage = result.events.budget_usage
+    assert usage.observed_steps == 1
+    assert usage.latest_context_estimate == usage.peak_context_estimate == 30
+    assert usage.generated_tokens == 5
+    if reason == "stop":
+        assert result.termination_reason == "completed" and result.protocol_complete
+        assert result.exhausted_budget is None
+        stop.assert_not_called()
+    else:
+        assert result.termination_reason == "budget_exhausted"
+        assert result.exhausted_budget.budget_type == kind
+        assert (
+            result.exhausted_budget.limit
+            == result.exhausted_budget.observed
+            == observed
+        )
+        assert result.exhausted_budget.boundary == "further_execution_blocked"
+        assert result.budget_enforcement_seconds <= result.duration_seconds
+        assert result.sandbox_stop == "succeeded"
+        proc.kill.assert_called_once()
+        proc.wait.assert_called_once()
+
+
+def test_completed_step_over_budget_preserves_cleanup_failure(child):
+    configure, proc, _, stop = child
+    stop.return_value.wait.return_value = 1
+    configure(
+        step(input=0, output=6, reasoning=2, cache={"read": 0, "write": 0}),
+        hold=("stdout",),
+    )
+    result = run(
+        "prompt", RunnerConfig(budgets=BudgetLimits(max_attempt_generated_tokens=7))
+    )
+    assert result.termination_reason == "budget_exhausted"
+    assert result.exhausted_budget.boundary == "completed_step_over_limit"
+    assert result.exhausted_budget.observed == 8
+    assert result.sandbox_stop == "failed"
+    assert result.cleanup_error == "sbx stop exited 1"
+    proc.wait.assert_called_once()
+
+
+def test_missing_generated_counter_preserves_known_lower_bound(child):
+    configure, _, _, _ = child
+    configure(step("tool-calls", output=5))
+    result = run(
+        "prompt", RunnerConfig(budgets=BudgetLimits(max_attempt_generated_tokens=5))
+    )
+    assert result.termination_reason == "budget_unavailable"
+    assert result.exhausted_budget is None
+    assert result.events.budget_usage.observed_generated_tokens == 5
+    assert result.events.budget_usage.generated_tokens is None
+    assert result.events.budget_usage.latest_context_estimate is None
+
+
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_interruption_takes_precedence_at_budget_boundary(
+    child, monkeypatch, cancelled
+):
+    configure, _, _, stop = child
+    configure(step("tool-calls"))
+    cancel = Event()
+    deadline = time.monotonic() + 10
+    fake_deadline = deadline
+
+    def stream(*_):
+        nonlocal fake_deadline
+        fake_deadline = deadline - 20
+        if cancelled:
+            cancel.set()
+        yield True, step("tool-calls")
+
+    monkeypatch.setattr(
+        runner, "remaining", lambda *_: process.remaining(fake_deadline, cancel)
+    )
+    monkeypatch.setattr(runner, "chunks", stream)
+    result = run(
+        "prompt", RunnerConfig(budgets=BudgetLimits(max_steps=1)), cancel=cancel
+    )
+    assert result.termination_reason == ("cancelled" if cancelled else "timeout")
+    assert result.exhausted_budget is None
+    stop.assert_called_once()
+
+
+def test_task_token_limit_includes_prior_attempt_usage(child):
+    configure, _, _, _ = child
+    configure(step(input=0, output=4, reasoning=2, cache={"read": 0, "write": 0}))
+    result = run(
+        "prompt",
+        RunnerConfig(budgets=BudgetLimits(max_task_generated_tokens=10)),
+        prior_task_generated_tokens=5,
+    )
+    assert result.termination_reason == "budget_exhausted"
+    assert result.exhausted_budget.budget_type == "max_task_generated_tokens"
+    assert result.exhausted_budget.observed == 11
+    assert result.events.budget_usage.generated_tokens == 6
+
+
+def test_malformed_counters_preserve_protocol_diagnostic_and_partial_usage(child):
+    configure, _, _, stop = child
+    configure(step(output=True, reasoning=3, input=8, cache={"read": 4, "write": 0}))
+    result = run(
+        "prompt", RunnerConfig(budgets=BudgetLimits(max_attempt_generated_tokens=1))
+    )
+    assert result.termination_reason == "budget_unavailable"
+    assert result.events.protocol_error == "malformed token usage"
+    assert result.unavailable_budget.malformed_token_fields == ("output",)
+    assert result.events.malformed_token_fields == ["output"]
+    assert result.events.budget_usage.generated_tokens is None
+    assert result.events.budget_usage.observed_generated_tokens == 3
+    assert result.exhausted_budget is None
+    stop.assert_called_once()
+
+
+@pytest.mark.parametrize("reason", ["tool-calls", "stop"])
+@pytest.mark.parametrize(
+    "missing", ["input", "cache_read", "cache_write", "output", "reasoning"]
+)
+def test_missing_usage_stops_at_the_affected_finish(child, reason, missing):
+    configure, proc, _, stop = child
+    tokens = {
+        "input": 20,
+        "output": 3,
+        "reasoning": 2,
+        "cache": {"read": 4, "write": 1},
+    }
+    first = step("tool-calls", **tokens)
+    if missing.startswith("cache_"):
+        del tokens["cache"][missing.removeprefix("cache_")]
+    else:
+        del tokens[missing]
+    configure(
+        first + step(reason, "next", **tokens) + step("stop", "buffered"),
+        hold=("stdout",),
+    )
+    result = run("prompt")
+    unavailable = result.unavailable_budget
+    assert result.termination_reason == "budget_unavailable"
+    assert unavailable.missing_token_fields == (missing,)
+    assert unavailable.budget_types[:2] == ("context_window", "context_soft_limit")
+    assert unavailable.unavailable_metrics[0] == "latest_context_estimate"
+    assert getattr(result.events.tokens, missing) is None
+    assert getattr(result.events.observed_tokens, missing) > 0
+    usage = result.events.budget_usage
+    assert usage.observed_steps == 2
+    assert usage.latest_context_estimate is None and usage.peak_context_estimate == 30
+    if missing in ("output", "reasoning"):
+        assert unavailable.budget_types[2:] == (
+            "max_attempt_generated_tokens",
+            "max_task_generated_tokens",
+        )
+        assert unavailable.unavailable_metrics[1:] == ("generated_tokens",)
+        assert usage.generated_tokens is None
+        assert usage.observed_generated_tokens == (7 if missing == "output" else 8)
+    else:
+        assert len(unavailable.budget_types) == 2
+        assert usage.generated_tokens == 10
+    assert result.sandbox_stop == "succeeded"
+    stop.assert_called_once()
+    proc.kill.assert_called_once()
+    proc.wait.assert_called_once()
+
+
+def test_unsupported_provider_is_blocked_before_launch(child):
+    _, _, launch, stop = child
+    result = run("prompt", RunnerConfig(model="openai/example"))
+    assert result.termination_reason == "budget_unavailable"
+    assert result.unavailable_budget.reason == "unsupported_provider"
+    assert result.events.budget_usage.metric_basis == "unsupported_provider"
+    assert result.events.budget_usage.generated_tokens is None
+    assert result.events.budget_usage.observed_steps == 0
+    runner.inspect_sandbox.assert_not_called()
+    launch.assert_not_called()
+    stop.assert_not_called()
+
+
+@pytest.mark.parametrize("stop_code", [0, 1])
+def test_unavailable_task_never_verifies_or_retries(child, monkeypatch, stop_code):
+    configure, proc, launch, stop = child
+    configure(step(output=3), hold=("stdout",))
+    stop.return_value.wait.return_value = stop_code
+    verify = Mock()
+    monkeypatch.setattr(executor, "verify", verify)
+    task = TaskDefinition(
+        "task",
+        "Description",
+        "Reply",
+        (VerificationCommand(("true",)),),
+        max_attempts=2,
+    )
+    result = executor.TaskExecutor().execute(task)
+    assert result.status == ("cleanup_failed" if stop_code else "budget_unavailable")
+    assert result.unavailable_budget is result.attempts[0].agent.unavailable_budget
+    assert result.attempts[0].agent.termination_reason == "budget_unavailable"
+    assert result.attempts[0].agent.cleanup_error == (
+        "sbx stop exited 1" if stop_code else None
+    )
+    verify.assert_not_called()
+    launch.assert_called_once()
+    proc.wait.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("limit", "first_check", "status", "attempts"),
+    [
+        (5, "passed", "functional_checks_passed", 1),
+        (5, "mismatch", "budget_exhausted", 1),
+        (10, "mismatch", "functional_checks_passed", 2),
+    ],
+)
+def test_exact_generation_limit_verifies_and_only_task_limit_blocks_retry(
+    child, monkeypatch, limit, first_check, status, attempts
+):
+    configure, _, _, stop = child
+    calls = []
+
+    def next_attempt(prompt, config, **kwargs):
+        calls.append((config, kwargs))
+        stream = step(input=20, output=3, reasoning=2, cache={"read": 4, "write": 1})
+        stream = stream.replace(b'"s"', json.dumps(f"session-{len(calls)}").encode())
+        configure(stream)
+        return run(prompt, config, **kwargs)
+
+    monkeypatch.setattr(executor, "run", next_attempt)
+    verify = Mock(
+        side_effect=[
+            VerificationResult(status=first_check),
+            VerificationResult(status="passed"),
+        ]
+    )
+    monkeypatch.setattr(executor, "verify", verify)
+    command = VerificationCommand(("true",), timeout_seconds=4)
+    task = TaskDefinition(
+        "task",
+        "Description",
+        "Reply",
+        (command,),
+        agent_timeout_seconds=8,
+        max_attempts=2,
+    )
+    limits = BudgetLimits(30, 30, 1, 5, limit)
+    result = executor.TaskExecutor(RunnerConfig(budgets=limits)).execute(task)
+
+    assert result.status == status
+    assert len(result.attempts) == verify.call_count == attempts
+    assert result.session_ids == [f"session-{i + 1}" for i in range(attempts)]
+    assert result.budget_usage.generated_tokens == 5 * attempts
+    for i, (config, kwargs) in enumerate(calls):
+        assert config.budgets == limits and config.timeout_seconds == 8
+        assert kwargs["execution_deadline"] == calls[0][1]["execution_deadline"]
+        assert kwargs["prior_task_generated_tokens"] == i * 5
+        assert verify.call_args_list[i].args[0] == command
+        assert (
+            verify.call_args_list[i].kwargs["execution_deadline"]
+            == kwargs["execution_deadline"]
+        )
+        usage = result.attempts[i].agent.events.budget_usage
+        assert usage.observed_steps == 1
+        assert usage.latest_context_estimate == usage.peak_context_estimate == 30
+        assert usage.generated_tokens == 5
+    stop.assert_not_called()

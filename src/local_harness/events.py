@@ -1,7 +1,9 @@
 """Bounded parsing of the OpenCode v2.4.3 run protocol."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from .budget import BudgetUsage
 from .json_data import json_object
 
 PART_TYPES = {
@@ -15,6 +17,7 @@ MAX_LINE_BYTES = 1024 * 1024
 MAX_TOOL_CALLS = 256
 MAX_STEPS = 4096
 MAX_ID = 256
+MALFORMED_USAGE = "malformed token usage"
 
 
 @dataclass
@@ -39,7 +42,9 @@ class RunEvents:
     tool_calls: list[ToolCall] = field(default_factory=list)
     omitted_tool_calls: int = 0
     tokens: TokenUsage = field(default_factory=TokenUsage)
+    observed_tokens: TokenUsage = field(default_factory=TokenUsage)
     accepted_steps: int = 0
+    budget_usage: BudgetUsage = field(default_factory=BudgetUsage)
     missing_token_fields: list[str] = field(default_factory=list)
     malformed_token_fields: list[str] = field(default_factory=list)
     finish_reason: str | None = None
@@ -66,6 +71,7 @@ def _member(obj: object, key: str) -> object:
 def _add_usage(events: RunEvents, tokens: object) -> bool:
     cache = _member(tokens, "cache")
     valid = True
+    counters: list[int | None] = []
     for field_name, raw in (
         ("input", _member(tokens, "input")),
         ("output", _member(tokens, "output")),
@@ -74,10 +80,14 @@ def _add_usage(events: RunEvents, tokens: object) -> bool:
         ("cache_write", _member(cache, "write")),
     ):
         if type(raw) is int and 0 <= raw <= 2**63 - 1:
+            counters.append(raw)
+            observed = getattr(events.observed_tokens, field_name)
+            setattr(events.observed_tokens, field_name, observed + raw)
             previous = getattr(events.tokens, field_name)
             if previous is not None:
                 setattr(events.tokens, field_name, previous + raw)
             continue
+        counters.append(None)
         if raw is _MISSING:
             fields = events.missing_token_fields
         else:
@@ -86,11 +96,15 @@ def _add_usage(events: RunEvents, tokens: object) -> bool:
         if field_name not in fields:
             fields.append(field_name)
         setattr(events.tokens, field_name, None)
+    events.budget_usage.record(*counters)
     return valid
 
 
 class EventParser:
-    def __init__(self, events: RunEvents) -> None:
+    def __init__(
+        self, events: RunEvents, after_record: Callable[[], None] | None = None
+    ) -> None:
+        self._after_record = after_record
         self.events = events
         self._active: str | None = None
         self._started: set[str] = set()
@@ -131,6 +145,8 @@ class EventParser:
                 self._invalid("invalid JSONL record")
             else:
                 self._record(event)
+            if self._after_record is not None:
+                self._after_record()
         self._line.clear()
         self._discard = False
 
@@ -205,7 +221,7 @@ class EventParser:
                 return
             data.accepted_steps += 1
             if not _add_usage(data, part.get("tokens", _MISSING)):
-                self._invalid("malformed token usage")
+                self._invalid(MALFORMED_USAGE)
         elif kind == "text":
             text = part.get("text")
             if isinstance(text, str):

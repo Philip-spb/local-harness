@@ -39,6 +39,35 @@ A passing task reports `status: "functional_checks_passed"` and `functional_chec
 
 The result includes attempt and check metadata, session IDs, aggregate token counters, and elapsed time including cleanup. A token counter is null if any attempt reported it as unknown. Across the task, retained stdout, stderr, agent text, and tool record strings share a 128 KiB UTF-8 budget in execution order, with at most 256 retained tool records. Required outcome metadata and separately bounded error and cleanup diagnostics remain available after that budget is exhausted. `history_truncated`, individual stream flags, and omitted tool counts indicate clipping. A stored stdout excerpt can be truncated by the history budget after comparison. `stdout_matched` reports the comparison outcome independently of retention.
 
+## Context and generation budgets
+
+These experimental defaults apply to prompt and task mode. All five limits are enabled. Override them through the CLI or pass `BudgetLimits` from `local_harness.budget` as `RunnerConfig.budgets` in Python. Task JSON stays compatible.
+
+| Option | Default | Scope |
+| --- | ---: | --- |
+| `--context-window` | 49,152 | Per-step context estimate ceiling |
+| `--context-soft-limit` | 29,000 | Per-step context estimate threshold |
+| `--max-steps` | 12 | Accepted finishes per attempt |
+| `--max-attempt-generated-tokens` | 8,192 | Generated tokens per attempt |
+| `--max-task-generated-tokens` | 24,576 | Generated tokens across attempts, or across the single prompt run |
+
+The harness evaluates budgets at each accepted successful or continuing `step_finish`, including records that share a pipe read. Cancellation, the deadline, and unrelated protocol or provider failures keep their existing precedence. A completed step above a limit is rejected with `boundary: "completed_step_over_limit"`. A step exactly at a limit can complete the session if it ends with `stop`. If it requests another step, the harness stops the session with `boundary: "further_execution_blocked"`. If multiple limits are reached on the same finish with complete metrics, the harness reports the first in the table above.
+
+The context thresholds, step count, attempt generation allowance, and attempt timeout reset for each fresh session. The task generation allowance and absolute task deadline span all attempts. Generated-token budgets apply to agent generation. A successful terminal step exactly at the attempt or task generation limit can still proceed to deterministic functional checks. Each check remains subject to its own timeout and the task deadline. A confirmed mismatch can trigger a fresh attempt only while the task still has time and a known positive generation allowance.
+
+A missing or malformed required counter makes the affected budgets unavailable even on a terminal `stop` finish. The harness stops the sandbox, kills and reaps its client, and returns `budget_unavailable` without attempting verification or retry. `unavailable_budget` lists the affected budgets, derived metrics, and missing or malformed counters. Unsupported providers receive the same outcome before launch. `budget_exhausted` and `budget_unavailable` both exit 1. `exhausted_budget` identifies the triggering limit and observation, and `budget_enforcement_seconds` measures time from runner entry to the decision, before cleanup. `sandbox_stop` and `cleanup_error` record cleanup. In task mode unconfirmed cleanup yields `cleanup_failed` with the original budget details retained.
+
+Limits are reactive. OpenCode and Ollama can finish generating a step before its event arrives, and the next inference or tool execution can already be in progress when the harness requests stop. The context window option is a harness threshold. Ollama's server configuration controls the actual inference window. Provider-side retries, unfinished responses and activity outside accepted finishes are absent from this accounting. The harness uses fresh sessions only for confirmed functional mismatches with remaining allowance. It performs no automatic context recovery.
+
+### Counter semantics
+
+Derived budgets support the `ollama/<model>` provider identifier configured for Ollama's OpenAI-compatible Chat endpoint, using the OpenCode 2.4.3 and Ollama 0.35.1 accounting described here. The identifier selects the supported accounting convention. The harness does not attest the configured endpoint or runtime version from JSONL. Other provider identifiers yield unavailable accounting.
+
+- OpenCode 2.4.3 emits per-step normalized usage with noncached input, visible output, reasoning, cache read and cache write in `step_finish`. Its OpenAI Chat adapter subtracts cache read and write subsets from inclusive prompt tokens and separates reported reasoning from inclusive completion tokens. To reconstruct reported generation, add `output + reasoning` once per accepted step. [Session normalization](https://github.com/anomalyco/opencode/blob/v2.4.3/packages/core/src/session/usage.ts) · [Visible output definition](https://github.com/anomalyco/opencode/blob/v2.4.3/packages/ai/src/schema/events.ts) · [Chat adapter](https://github.com/anomalyco/opencode/blob/v2.4.3/packages/ai/src/protocols/openai-chat.ts) · [JSONL renderer](https://github.com/anomalyco/opencode/blob/v2.4.3/packages/cli/src/run/noninteractive.ts)
+- Ollama 0.35.1 maps `prompt_eval_count` to inclusive prompt tokens, optionally supplies the cached subset, and maps `eval_count` to completion tokens. It exposes thinking text separately and supplies no separate reasoning token count in this usage payload. OpenCode can therefore report reasoning as zero while the generated total already covers thinking. OpenCode also normalizes unavailable upstream counts to zero. JSONL alone cannot distinguish an upstream defaulted zero from a reported zero. [Ollama compatibility mapping](https://github.com/ollama/ollama/blob/v0.35.1/openai/openai.go)
+- The step context estimate is `input + cache_read + cache_write + output + reasoning` for that step only. It approximates the reported prompt plus completion footprint. Prompt templates, truncation, caching internals and provider reporting can affect the relationship to actual Ollama KV cache occupancy. Cumulative raw input counters can count the same prompt content multiple times and serve as consumption counters.
+- `budget_usage` provides observed step count, latest and peak estimates, count of steps with estimates, and reported generated usage. A missing or malformed required JSONL counter makes the dependent metric null. Peak covers available estimates only. `observed_generated_tokens` sums known contributions for diagnostics. Incomplete metrics trigger the unavailable outcome even if the known subtotal alone reaches a limit. `metric_basis` identifies the supported Ollama Chat accounting or an unsupported provider. The upstream limitations apply even when every JSONL field is present.
+
 ## What the preflight can verify
 
 The supported configuration is the **local macOS sbx v0.55.0 CLI and daemon**. The preflight uses read-only operations. It launches OpenCode only after all of the following checks pass.
@@ -57,6 +86,7 @@ Read three fields together. `returncode` is the status of the local sbx exec cli
 | --- | --- |
 | 0 | `completed` |
 | 1 | `preflight_error`, `launch_error`, `io_error`, `nonzero_exit`, `invalid_output`, `agent_error`, `truncated`, or `content_filter` |
+| 1 | `budget_exhausted` or `budget_unavailable` |
 | 2 | Invalid CLI arguments |
 | 124 | `timeout` |
 | 130 | `cancelled` |
@@ -74,7 +104,7 @@ The runner binds the full session ID and permits one open step at a time. Each s
 
 OpenCode error events and failed tool events also produce unsuccessful outcomes. The versioned source defines the finish reasons and the JSONL envelope. [Finish reason schema](https://github.com/anomalyco/opencode/blob/v2.4.3/packages/schema/src/llm.ts) · [Noninteractive renderer](https://github.com/anomalyco/opencode/blob/v2.4.3/packages/cli/src/run/noninteractive.ts)
 
-`events.tokens` has independent input, output, reasoning, cache-read, and cache-write counters. Each matched step with a recognized finish reason contributes once. `accepted_steps` counts those steps. An omitted field makes that counter null and appears in `missing_token_fields`. A malformed field also makes its counter null, appears in `malformed_token_fields`, and fails the run. The other counters retain their observed values. Interrupted runs can contain partial metrics.
+`events.tokens` has independent input, output, reasoning, cache-read, and cache-write counters. Each matched step with a recognized finish reason contributes once. `accepted_steps` counts those steps. An omitted field makes that counter null and appears in `missing_token_fields`. A malformed field also makes its counter null and appears in `malformed_token_fields`. The counter is still present in `observed_tokens`, which sums only valid contributions and can undercount the true total. Interrupted runs can contain partial metrics.
 
 The result retains up to 256 tool events, the number omitted, the final 8,192 text characters, and the final 8,192 stderr bytes decoded as UTF-8. Each JSONL record and each inspection report has a 1 MiB limit. `error`, `events.protocol_error`, and `events.agent_error` provide diagnostics. `duration_seconds` includes cleanup.
 
