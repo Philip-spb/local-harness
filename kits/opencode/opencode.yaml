@@ -1,0 +1,7 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: workload
+displayName: Local Harness Python
+provides: ["opencode@2.4.3", "python@3.12.12", "uv@0.13.7"]
+capabilities:
+  - type: com.docker.sandbox/sbx@1

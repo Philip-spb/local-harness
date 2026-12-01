@@ -133,3 +133,7 @@ uv run --locked ruff format --check .
 ```
 
 The tests use synthetic configuration reports, mocked clients, and local pipes. The first CLI example exercises the real sandbox.
+
+## Python development sandbox
+
+See the [Python Sandbox Kit](kits/README.md) to provision, validate, and select the separate `python-worker` for Python coding tasks.

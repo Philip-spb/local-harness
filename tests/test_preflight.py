@@ -157,6 +157,41 @@ def test_missing_safety_evidence_prevents_launch(config, monkeypatch, key):
 
 
 @pytest.mark.parametrize(
+    "issue", [None, "permission", "digest", "services", "runtime_services"]
+)
+def test_source_workload_auth_omission_requires_empty_bound_kit_lock(
+    config, monkeypatch, issue
+):
+    report, record, path, _, _ = config
+    del report["auth_mode"]
+    digest = "sha256:" + "a" * 64
+    report.update(kits=["/mock/opencode"], image_digest=digest)
+    kit = {
+        "reference": "/mock/opencode",
+        "digest": digest,
+        "image": "sbx-kit-src:opencode-123456abcdef",
+        "kind": "workload",
+        "permissions": {},
+    }
+    spec = record["Spec"]
+    spec["GatedCredentialServices"] = None
+    if issue == "permission":
+        kit["permissions"]["credentialsRuntime"] = ["mock"]
+    elif issue == "digest":
+        kit["digest"] = "sha256:" + "b" * 64
+    elif issue == "services":
+        spec["GatedCredentialServices"] = ["mock"]
+    elif issue == "runtime_services":
+        spec["credential_services"] = ["mock"]
+    spec["kit_lock"] = json.dumps({"version": 1, "kits": [kit]})
+    path.write_text(json.dumps(record))
+    if issue is None:
+        preflight.inspect_sandbox("local-worker", time.monotonic() + 5, None, {})
+    else:
+        reject(monkeypatch)
+
+
+@pytest.mark.parametrize(
     ("key", "value"),
     [
         ("Environment", {"MY_VAR": "synthetic"}),

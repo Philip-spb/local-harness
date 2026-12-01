@@ -85,6 +85,48 @@ def _matches(obj: object, required: dict) -> TypeGuard[dict[str, object]]:
     )
 
 
+def _credential_free_source_workload(spec: dict[str, object], report: dict) -> bool:
+    # v0.55.0 omits auth_mode for a source workload without credential capabilities.
+    # Require the saved kit lock to identify the inspected image and grant nothing.
+    raw_lock = spec.get("kit_lock")
+    digest = report.get("image_digest")
+    references = report.get("kits")
+    if (
+        not isinstance(raw_lock, str)
+        or not isinstance(digest, str)
+        or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
+        or not isinstance(references, list)
+        or len(references) != 1
+        or not isinstance(references[0], str)
+        or not Path(references[0]).is_absolute()
+        or not _matches(spec, {"GatedCredentialServices": None})
+        or spec.get("credential_services") is not None
+    ):
+        return False
+
+    lock = json_object(raw_lock.encode())
+    if lock.keys() != {"version", "kits"} or not _matches(lock, {"version": 1}):
+        return False
+    kits = lock["kits"]
+    if not isinstance(kits, list) or len(kits) != 1:
+        return False
+    kit = kits[0]
+    return (
+        _matches(
+            kit,
+            {
+                "reference": references[0],
+                "digest": digest,
+                "kind": "workload",
+                "permissions": {},
+            },
+        )
+        and kit.keys() == {"reference", "digest", "kind", "permissions", "image"}
+        and isinstance(kit["image"], str)
+        and bool(re.fullmatch(r"sbx-kit-src:opencode-[0-9a-f]{12}", kit["image"]))
+    )
+
+
 def inspect_sandbox(
     name: str, deadline: float, cancel: Event | None, env: dict[str, str]
 ) -> None:
@@ -139,7 +181,10 @@ def inspect_sandbox(
         not _matches(report, expected)
         or report.keys() - known
         or ("uptime" in report and not isinstance(report["uptime"], str))
-        or report.get("auth_mode") not in ("none", "none · openai")
+        or (
+            "auth_mode" in report
+            and report["auth_mode"] not in ("none", "none · openai")
+        )
         or type(report.get("mcp_gateway")) is not bool
         or report.get("state") not in ("running", "stopped")
         or not isinstance(report.get("id"), str)
@@ -194,6 +239,9 @@ def inspect_sandbox(
         or credentials.keys() != expected_credentials.keys()
     ):
         raise PreflightError("unverified credential bindings in daemon record")
+
+    if "auth_mode" not in report and not _credential_free_source_workload(spec, report):
+        raise PreflightError("unverified auth mode in sbx inspect report")
 
     for scope in (["--global"], ["--sandbox", name]):
         inventory = json_object(
