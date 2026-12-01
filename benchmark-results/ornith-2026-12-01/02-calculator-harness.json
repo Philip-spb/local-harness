@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "case": "calculator",
+  "sandbox": "orn1201-02-calculator-harness",
+  "model": "ollama/ornith-1.5:9b",
+  "mode": "harness",
+  "task_sha256": "4c7086e8b4a4d89431df384675f83acab332af86a074e1c8233953b7b0aee553",
+  "starting_files_sha256": "7d34bccf164741de5993a50d6eb4f80596b533f2f04c9f1d695eb9cd04bf7938",
+  "status": "agent_failed",
+  "outcome": "agent_tool_error",
+  "error": null,
+  "functional_pass": null,
+  "first_attempt_success": null,
+  "final_success": false,
+  "verification_level": "shared_sandbox",
+  "independently_verified": false,
+  "limits": {
+    "task_timeout_seconds": 300,
+    "agent_timeout_seconds": 270,
+    "attempt_limit": 2,
+    "reactive_budgets_enforced": true,
+    "reactive_budget_targets": {
+      "context_window": 49152,
+      "context_soft_limit": 29000,
+      "max_steps": 12,
+      "max_attempt_generated_tokens": 8192,
+      "max_task_generated_tokens": 8192
+    }
+  },
+  "exhausted_budget": null,
+  "unavailable_budget": null,
+  "duration_seconds": 57.9333994579938,
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 1.6781553750042804,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "cleanup": {
+    "status": "succeeded",
+    "returncode": 0
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "agent": {
+        "events": {
+          "session_id": "ses_dd0e60c8dffeaV6molZFmLv8n0",
+          "tool_calls": [
+            {
+              "name": "glob",
+              "call_id": "bNoXKKFPXD7bkXkUUq84VEbWorLngzYP",
+              "status": "error"
+            }
+          ],
+          "omitted_tool_calls": 0,
+          "tokens": {
+            "input": 0,
+            "output": 0,
+            "reasoning": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "observed_tokens": {
+            "input": 0,
+            "output": 0,
+            "reasoning": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "accepted_steps": 0,
+          "budget_usage": {
+            "observed_steps": 0,
+            "latest_context_estimate": null,
+            "peak_context_estimate": null,
+            "steps_with_context_estimate": 0,
+            "generated_tokens": 0,
+            "observed_generated_tokens": 0,
+            "metric_basis": "opencode_ollama_chat_usage"
+          },
+          "missing_token_fields": [],
+          "malformed_token_fields": [],
+          "finish_reason": null,
+          "agent_error": "OpenCode reported a tool error",
+          "text_tail": "I'll start by exploring the workspace to find the calculator module and smoke test.\n\n",
+          "invalid_records": 0,
+          "protocol_error": null,
+          "text_truncated": false
+        },
+        "termination_reason": "agent_error",
+        "returncode": -9,
+        "protocol_complete": false,
+        "duration_seconds": 55.578964291999,
+        "stderr_tail": "",
+        "error": null,
+        "sandbox_stop": "succeeded",
+        "cleanup_error": null,
+        "stderr_truncated": false,
+        "budgets": {
+          "context_window": 49152,
+          "context_soft_limit": 29000,
+          "max_steps": 12,
+          "max_attempt_generated_tokens": 8192,
+          "max_task_generated_tokens": 8192
+        },
+        "prior_task_generated_tokens": 0,
+        "exhausted_budget": null,
+        "unavailable_budget": null,
+        "budget_enforcement_seconds": null
+      },
+      "verification": []
+    }
+  ],
+  "attempt_count": 1,
+  "agent_steps": 0,
+  "tool_calls": 1,
+  "tokens": {
+    "input": null,
+    "output": null,
+    "reasoning": null,
+    "cache_read": null,
+    "cache_write": null
+  },
+  "observed_tokens": {
+    "input": 0,
+    "output": 0,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 0
+  },
+  "budget_usage": null,
+  "execution_seconds": 55.578964291999,
+  "verification_seconds": 0
+}

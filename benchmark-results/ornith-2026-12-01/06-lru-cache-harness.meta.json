@@ -1,0 +1,215 @@
+{
+  "ordinal": 6,
+  "case": "lru-cache",
+  "mode": "harness",
+  "worker": "orn1201-06-lru-cache-harness",
+  "policy": [
+    {
+      "id": "default-fs-read-allow-all",
+      "name": "default-fs-read-allow-all",
+      "policy_id": "local-policy",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "filesystem:read",
+      "decision": "allow",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "editable": false,
+      "provenance": {
+        "created_via": "default"
+      },
+      "actions": [
+        "fs:mount:read"
+      ]
+    },
+    {
+      "id": "default-fs-write-allow-all",
+      "name": "default-fs-write-allow-all",
+      "policy_id": "local-policy",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "filesystem:write",
+      "decision": "allow",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "editable": false,
+      "provenance": {
+        "created_via": "default"
+      },
+      "actions": [
+        "fs:mount:read",
+        "fs:mount:write"
+      ]
+    },
+    {
+      "id": "56c54981-01ce-4316-870b-3b9dc7d06a18",
+      "name": "56c54981-01ce-4316-870b-3b9dc7d06a18",
+      "policy_id": "ad4204ac-ebba-445d-9ee8-6410e344a5d7",
+      "scope": "sandbox:orn1201-06-lru-cache-harness",
+      "applies_to": "sandbox:orn1201-06-lru-cache-harness",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn1201-06-lru-cache-harness",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:get"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/api/tags"
+        }
+      ]
+    },
+    {
+      "id": "abecf6d1-7f65-4233-8cd6-ef8f6dc637ae",
+      "name": "abecf6d1-7f65-4233-8cd6-ef8f6dc637ae",
+      "policy_id": "ad4204ac-ebba-445d-9ee8-6410e344a5d7",
+      "scope": "sandbox:orn1201-06-lru-cache-harness",
+      "applies_to": "sandbox:orn1201-06-lru-cache-harness",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn1201-06-lru-cache-harness",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:post"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/api/show"
+        }
+      ]
+    },
+    {
+      "id": "4e8e705b-4d18-469e-a5d0-3944bf714e57",
+      "name": "4e8e705b-4d18-469e-a5d0-3944bf714e57",
+      "policy_id": "ad4204ac-ebba-445d-9ee8-6410e344a5d7",
+      "scope": "sandbox:orn1201-06-lru-cache-harness",
+      "applies_to": "sandbox:orn1201-06-lru-cache-harness",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn1201-06-lru-cache-harness",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:post"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/v1/chat/completions"
+        }
+      ]
+    },
+    {
+      "id": "default-deny-all",
+      "name": "default-deny-all",
+      "policy_name": "default-deny-all",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "network",
+      "decision": "deny",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "reason": "Implicit fallback when no applicable policy decides the request.",
+      "editable": false,
+      "actions": [
+        "net:connect:tcp",
+        "net:connect:udp"
+      ]
+    }
+  ],
+  "sandbox": {
+    "id": "8dfa413e-af4d-4bd3-bb6b-5a8ed7745c8b",
+    "created_at": "2026-12-01T02:08:44+01:00",
+    "name": "orn1201-06-lru-cache-harness",
+    "agent": "opencode",
+    "kits": [
+      "/Users/philip/orca/workspaces/local-harness/feat-preliminary-benchmark/kits/opencode"
+    ],
+    "state": "running",
+    "created_version": "v0.55.0",
+    "uptime": "4s",
+    "image": "sandbox-kit-assembled:1f0c3c8206a080c1",
+    "image_digest": "sha256:081f82ed0135f5f37e906aa026e08d5ca0039ab3869e5492aed233b6bfc32e7b",
+    "cpus": 2,
+    "memory": "2g",
+    "network": "orn1201-06-lru-cache-harness",
+    "network_policy": {
+      "scope": "sandbox"
+    },
+    "proxy": "172.17.0.22:3128",
+    "mcp_gateway": true,
+    "mcp_mode": "static",
+    "mcp_servers": [],
+    "runtime_mounts": [],
+    "sessions": 0,
+    "daemon_version": "v0.55.0",
+    "daemon_uptime": "1h",
+    "host_mounts": [],
+    "working_dir": "",
+    "effective_working_dir": "/home/agent/workspace"
+  },
+  "ollama_ps_before_preload": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now    \n",
+  "preload": {
+    "model": "ornith-1.5:9b",
+    "created_at": "2026-12-01T01:08:49.133473Z",
+    "response": "",
+    "done": true,
+    "done_reason": "load"
+  },
+  "ollama_ps_at_start": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now    \n",
+  "residency_at_start": "resident",
+  "started_at": "2026-12-01T02:08:49+01:00",
+  "cli_exit_code": 0,
+  "final_sandbox_state": "stopped",
+  "finished_at": "2026-12-01T02:11:54+01:00"
+}

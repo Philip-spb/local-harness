@@ -1,0 +1,96 @@
+{
+  "started_at": "2026-12-01T01:52:37+01:00",
+  "plan": [
+    [
+      "calculator",
+      "standalone"
+    ],
+    [
+      "calculator",
+      "harness"
+    ],
+    [
+      "csv-parser",
+      "harness"
+    ],
+    [
+      "csv-parser",
+      "standalone"
+    ],
+    [
+      "lru-cache",
+      "standalone"
+    ],
+    [
+      "lru-cache",
+      "harness"
+    ],
+    [
+      "sqlite-repository",
+      "harness"
+    ],
+    [
+      "sqlite-repository",
+      "standalone"
+    ],
+    [
+      "async-rate-limiter",
+      "standalone"
+    ],
+    [
+      "async-rate-limiter",
+      "harness"
+    ],
+    [
+      "async-task-queue",
+      "harness"
+    ],
+    [
+      "async-task-queue",
+      "standalone"
+    ]
+  ],
+  "model": "ornith-1.5:9b",
+  "model_inventory": "NAME                 ID              SIZE      MODIFIED     \nornith-1.5:9b        e5df7dcdd8a2    6.6 GB    27 hours ago    \nqwen3.5:9b           56671c2ab938    6.6 GB    2 days ago      \nqwen2.5-coder:14b    9ec8897f747e    9.0 GB    8 weeks ago     \n",
+  "ollama_version": "ollama version is 0.35.1",
+  "sandbox_version": "sbx version v0.55.0 4e3a1998da25c1634f14e4c6ddc6ccefc9904449 (build 46438929366.1)",
+  "hardware": [
+    "Apple M1 Pro",
+    "17179869184"
+  ],
+  "macos_version": "26.5.1",
+  "git_head": "94b30267c0153f4352beef4ec2e21f611fb88a9a",
+  "source_sha256": {
+    "benchmarks/cases/async-rate-limiter/start/limiter.py": "c799ce1d1ad12fe36a6e90048024206a3bb58c72a055b6c9f76a3a57bb9d4d96",
+    "benchmarks/cases/async-rate-limiter/start/smoke.py": "4528a4f1dba42a7ddbd29180da7ef97ec76b818deb86e2c032bdd2bced9e42d4",
+    "benchmarks/cases/async-rate-limiter/task.json": "c69962dc502362efde62cf51e15504183ab4ffa005dcb0d3eded683458b0e356",
+    "benchmarks/cases/async-task-queue/start/smoke.py": "98ae7ef3a0333e00ed57619f8446be797e392e3276bea000925f884d5119789f",
+    "benchmarks/cases/async-task-queue/start/task_queue.py": "41a444e1eff47adca36f7e2d2c60c704399d0e5a82de490d6c4f0a43eb327346",
+    "benchmarks/cases/async-task-queue/task.json": "21e0f081ea56c9b754504e97d192ae3a389a372a885fd31562d094e35f723bdf",
+    "benchmarks/cases/calculator/start/calculator.py": "ddd149f07debfa89caad3564d41c5c1fd1b2cc38526345ca497836e0b4ab672a",
+    "benchmarks/cases/calculator/start/smoke.py": "eddc161f9b5f04fb642d31db20074fccf8fb13f24fff8ad59a280d91a4caf61b",
+    "benchmarks/cases/calculator/task.json": "4c7086e8b4a4d89431df384675f83acab332af86a074e1c8233953b7b0aee553",
+    "benchmarks/cases/csv-parser/start/inventory.py": "e4aaa2ecffcc34e1dacc09d7ceef7ce43728a37f30f6e106d6785843a801c54c",
+    "benchmarks/cases/csv-parser/start/smoke.py": "9446d0b87da0ea9f7ecb0a74e22a0b99801e4b8542e1d4836865fc2f5ee401a8",
+    "benchmarks/cases/csv-parser/task.json": "79f4ae5093295a8244467b5a9254a545554432f0ebb223f396f8f7f0dd85c4ee",
+    "benchmarks/cases/lru-cache/start/cache.py": "5c7c7857211c5ec0d5c69707bc6bba34f90bf326326d3acf3f62344cb4d84f3f",
+    "benchmarks/cases/lru-cache/start/smoke.py": "d8974776d477c4a51d981039c083da33b03f18026dd364ce359a3c6948160bef",
+    "benchmarks/cases/lru-cache/task.json": "2985c59ad29de0204f9b27864c54a880fd7e5b9252b40f38020c9a2c54ff9cd3",
+    "benchmarks/cases/sqlite-repository/start/repository.py": "94587a459de08d71c78e62485dc4b2d4f7117edc1e05f2e3391740bc408bf024",
+    "benchmarks/cases/sqlite-repository/start/smoke.py": "b18cefa4b9bcab1e7bd7ea3ac3d07e6c28ad1b8266185c6fbf534967b4c595e3",
+    "benchmarks/cases/sqlite-repository/task.json": "3d6d9a74312e040d2b63991dc97e58faef78bdb532d442059f2108693f436fa0",
+    "benchmarks/run_case.py": "fb6111165588004cc602b0ac05661dd5a8de675e45e4e9f1cd6c71b7294fc7f7",
+    "kits/opencode/opencode.json": "b28eddacc31e15706d66b338f4e6b9016e261709543bfd682f9b34775b5b18df",
+    "src/local_harness/__init__.py": "e8c23e7848ab537e7b382d317f1a3001d66f710881d6437c6a7d8292411b0981",
+    "src/local_harness/budget.py": "138afe7ff5305808bcba651260d75a3581e94a9423bbb60e48258364b13ac54a",
+    "src/local_harness/cli.py": "7ce9d588e681d172d31ea719ff4786bd266efe017696ddcdbff9500033536dc4",
+    "src/local_harness/events.py": "79a8d97a0738eb425582ae728542ca996903532a01e9da843b95582514b323b7",
+    "src/local_harness/executor.py": "7c93695c6dbfb93997be7e2df11c2827ae60b84c86d90265ee0dbf20cccc0734",
+    "src/local_harness/json_data.py": "bac21cf9624049d33381943cd04e1dd362d0c9367056ed0f655ea8c18a2d0fe3",
+    "src/local_harness/preflight.py": "713b19a527ce41c141ba6e6bceee761b2eed58ef34bd8fce62899f0790f7b59b",
+    "src/local_harness/process.py": "82fc12fbec5340dcae20c391e9d18b5610fd383bd4e9dd50710330aaa0e6e3e0",
+    "src/local_harness/runner.py": "8f567c109fec9f8db5609e59b5c54b6f2a2515b8e21d37efde3c9d4c9912d0fa",
+    "src/local_harness/task.py": "000604ae8ce3dd830294411e8878a5301d10796c618a89593b1987f4cf5811e4",
+    "src/local_harness/verification.py": "95488f372292f855879e2ef5aca2e21d44ef9fd80dec81c4958baa13b3c0f080"
+  }
+}

@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "case": "csv-parser",
+  "sandbox": "orn1201-03-csv-parser-harness",
+  "model": "ollama/ornith-1.5:9b",
+  "mode": "harness",
+  "task_sha256": "79f4ae5093295a8244467b5a9254a545554432f0ebb223f396f8f7f0dd85c4ee",
+  "starting_files_sha256": "d049bee3fc9bd3c55bdd350c46c16a1720d63cd133865548f8b542e27f7276d8",
+  "status": "timeout",
+  "outcome": "timeout",
+  "error": null,
+  "functional_pass": null,
+  "first_attempt_success": null,
+  "final_success": false,
+  "verification_level": "shared_sandbox",
+  "independently_verified": false,
+  "limits": {
+    "task_timeout_seconds": 300,
+    "agent_timeout_seconds": 270,
+    "attempt_limit": 2,
+    "reactive_budgets_enforced": true,
+    "reactive_budget_targets": {
+      "context_window": 49152,
+      "context_soft_limit": 29000,
+      "max_steps": 12,
+      "max_attempt_generated_tokens": 8192,
+      "max_task_generated_tokens": 8192
+    }
+  },
+  "exhausted_budget": null,
+  "unavailable_budget": null,
+  "duration_seconds": 273.7331355829956,
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 1.6700407919997815,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "cleanup": {
+    "status": "succeeded",
+    "returncode": 0
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "agent": {
+        "events": {
+          "session_id": "ses_dd0e4f9a2ffepE7NFyScajY94j",
+          "tool_calls": [
+            {
+              "name": "read",
+              "call_id": "oNqQnMXGiEE9AcoKctx7OVG4Hl2APRN4",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "yscQb1uS2cXTFWP5QJ5ApyCw7za2ey1q",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "yPKfDGysYFZemRae64fkhPgdyTBQhiE0",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "zo5e8Y0nHsAcuT52u7yMS0yLyZvwjk1s",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "Vd8jJZS0LHKOzfnqkpGnZ6VLmIk77O4E",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "pSMLoTlIxbPeIS5l1nXDpNCj9WV1Czr5",
+              "status": "completed"
+            },
+            {
+              "name": "edit",
+              "call_id": "PcyqXSlpDQoTlk7LpWOReC49wbtEHlMb",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "Sa2MfCSUYhvkIPzwrveGAS3WLfH9K3nZ",
+              "status": "completed"
+            }
+          ],
+          "omitted_tool_calls": 0,
+          "tokens": {
+            "input": 1536,
+            "output": 4658,
+            "reasoning": 0,
+            "cache_read": 48941,
+            "cache_write": 0
+          },
+          "observed_tokens": {
+            "input": 1536,
+            "output": 4658,
+            "reasoning": 0,
+            "cache_read": 48941,
+            "cache_write": 0
+          },
+          "accepted_steps": 7,
+          "budget_usage": {
+            "observed_steps": 7,
+            "latest_context_estimate": 8130,
+            "peak_context_estimate": 9813,
+            "steps_with_context_estimate": 7,
+            "generated_tokens": 4658,
+            "observed_generated_tokens": 4658,
+            "metric_basis": "opencode_ollama_chat_usage"
+          },
+          "missing_token_fields": [],
+          "malformed_token_fields": [],
+          "finish_reason": null,
+          "agent_error": null,
+          "text_tail": "I'll start by exploring the workspace structure to understand what's there.\n\nNow I'll implement the parser.\n\nI made an error \u2014 the SKU must be nonempty and unique, but NOT restricted to digits (the smoke test uses \"A\"). Let me rewrite cleanly.\n\nNow let me run the smoke check.\n\nThe header comparison fails because `rows[0]` is a list `['sku', 'quantity']`, not a tuple. Let me fix.\n\n",
+          "invalid_records": 0,
+          "protocol_error": null,
+          "text_truncated": false
+        },
+        "termination_reason": "timeout",
+        "returncode": -9,
+        "protocol_complete": false,
+        "duration_seconds": 271.86861966700235,
+        "stderr_tail": "",
+        "error": null,
+        "sandbox_stop": "succeeded",
+        "cleanup_error": null,
+        "stderr_truncated": false,
+        "budgets": {
+          "context_window": 49152,
+          "context_soft_limit": 29000,
+          "max_steps": 12,
+          "max_attempt_generated_tokens": 8192,
+          "max_task_generated_tokens": 8192
+        },
+        "prior_task_generated_tokens": 0,
+        "exhausted_budget": null,
+        "unavailable_budget": null,
+        "budget_enforcement_seconds": null
+      },
+      "verification": []
+    }
+  ],
+  "attempt_count": 1,
+  "agent_steps": 7,
+  "tool_calls": 8,
+  "tokens": {
+    "input": 1536,
+    "output": 4658,
+    "reasoning": 0,
+    "cache_read": 48941,
+    "cache_write": 0
+  },
+  "observed_tokens": {
+    "input": 1536,
+    "output": 4658,
+    "reasoning": 0,
+    "cache_read": 48941,
+    "cache_write": 0
+  },
+  "budget_usage": {
+    "observed_steps": 7,
+    "latest_context_estimate": 8130,
+    "peak_context_estimate": 9813,
+    "steps_with_context_estimate": 7,
+    "generated_tokens": 4658,
+    "observed_generated_tokens": 4658,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "execution_seconds": 271.86861966700235,
+  "verification_seconds": 0
+}

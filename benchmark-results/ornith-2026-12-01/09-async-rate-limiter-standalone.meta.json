@@ -1,0 +1,215 @@
+{
+  "ordinal": 9,
+  "case": "async-rate-limiter",
+  "mode": "standalone",
+  "worker": "orn1201-09-async-rate-limiter-standalone",
+  "policy": [
+    {
+      "id": "default-fs-read-allow-all",
+      "name": "default-fs-read-allow-all",
+      "policy_id": "local-policy",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "filesystem:read",
+      "decision": "allow",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "editable": false,
+      "provenance": {
+        "created_via": "default"
+      },
+      "actions": [
+        "fs:mount:read"
+      ]
+    },
+    {
+      "id": "default-fs-write-allow-all",
+      "name": "default-fs-write-allow-all",
+      "policy_id": "local-policy",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "filesystem:write",
+      "decision": "allow",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "editable": false,
+      "provenance": {
+        "created_via": "default"
+      },
+      "actions": [
+        "fs:mount:read",
+        "fs:mount:write"
+      ]
+    },
+    {
+      "id": "8e7e8546-5484-40f7-b9ed-8c47dde14fd4",
+      "name": "8e7e8546-5484-40f7-b9ed-8c47dde14fd4",
+      "policy_id": "d0e3d6eb-7ad0-4217-be99-04e8c980f4bb",
+      "scope": "sandbox:orn1201-09-async-rate-limiter-standalone",
+      "applies_to": "sandbox:orn1201-09-async-rate-limiter-standalone",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn1201-09-async-rate-limiter-standalone",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:get"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/api/tags"
+        }
+      ]
+    },
+    {
+      "id": "0d64a148-3734-42cf-b1fe-43e666266491",
+      "name": "0d64a148-3734-42cf-b1fe-43e666266491",
+      "policy_id": "d0e3d6eb-7ad0-4217-be99-04e8c980f4bb",
+      "scope": "sandbox:orn1201-09-async-rate-limiter-standalone",
+      "applies_to": "sandbox:orn1201-09-async-rate-limiter-standalone",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn1201-09-async-rate-limiter-standalone",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:post"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/api/show"
+        }
+      ]
+    },
+    {
+      "id": "a8ac79fb-7441-4267-b1f0-23b294967a03",
+      "name": "a8ac79fb-7441-4267-b1f0-23b294967a03",
+      "policy_id": "d0e3d6eb-7ad0-4217-be99-04e8c980f4bb",
+      "scope": "sandbox:orn1201-09-async-rate-limiter-standalone",
+      "applies_to": "sandbox:orn1201-09-async-rate-limiter-standalone",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn1201-09-async-rate-limiter-standalone",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:post"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/v1/chat/completions"
+        }
+      ]
+    },
+    {
+      "id": "default-deny-all",
+      "name": "default-deny-all",
+      "policy_name": "default-deny-all",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "network",
+      "decision": "deny",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "reason": "Implicit fallback when no applicable policy decides the request.",
+      "editable": false,
+      "actions": [
+        "net:connect:tcp",
+        "net:connect:udp"
+      ]
+    }
+  ],
+  "sandbox": {
+    "id": "eee4ffc7-7226-4f8e-8f2b-e801ef78bcc6",
+    "created_at": "2026-12-01T02:20:02+01:00",
+    "name": "orn1201-09-async-rate-limiter-standalone",
+    "agent": "opencode",
+    "kits": [
+      "/Users/philip/orca/workspaces/local-harness/feat-preliminary-benchmark/kits/opencode"
+    ],
+    "state": "running",
+    "created_version": "v0.55.0",
+    "uptime": "3s",
+    "image": "sandbox-kit-assembled:1f0c3c8206a080c1",
+    "image_digest": "sha256:081f82ed0135f5f37e906aa026e08d5ca0039ab3869e5492aed233b6bfc32e7b",
+    "cpus": 2,
+    "memory": "2g",
+    "network": "orn1201-09-async-rate-limiter-standalone",
+    "network_policy": {
+      "scope": "sandbox"
+    },
+    "proxy": "172.17.0.28:3128",
+    "mcp_gateway": true,
+    "mcp_mode": "static",
+    "mcp_servers": [],
+    "runtime_mounts": [],
+    "sessions": 0,
+    "daemon_version": "v0.55.0",
+    "daemon_uptime": "1h",
+    "host_mounts": [],
+    "working_dir": "",
+    "effective_working_dir": "/home/agent/workspace"
+  },
+  "ollama_ps_before_preload": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now    \n",
+  "preload": {
+    "model": "ornith-1.5:9b",
+    "created_at": "2026-12-01T01:20:06.247052Z",
+    "response": "",
+    "done": true,
+    "done_reason": "load"
+  },
+  "ollama_ps_at_start": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now    \n",
+  "residency_at_start": "resident",
+  "started_at": "2026-12-01T02:20:06+01:00",
+  "cli_exit_code": 1,
+  "final_sandbox_state": "stopped",
+  "finished_at": "2026-12-01T02:24:41+01:00"
+}

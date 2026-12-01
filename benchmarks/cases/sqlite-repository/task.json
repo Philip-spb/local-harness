@@ -1,0 +1,21 @@
+{
+  "task_id": "sqlite-repository",
+  "description": "Implement a persistent SQLite note repository.",
+  "implementation_prompt": "In repository.py implement NoteRepository(path), accepting a string or Path\nto a SQLite file. Initialize the schema on construction, preserving existing\nnotes. add(title, body) inserts a note and returns its integer ID. IDs start\nat 1 for a new database and are strictly increasing across deletion and reopen.\ntitle and body are strings stored exactly as provided, including empty strings,\nquotes and Unicode. get(note_id) returns (id, title, body) or None. list_notes()\nreturns those tuples ordered by ascending ID. delete(note_id) returns True\nif a row was removed and False otherwise. Commit each mutation before\nreturning. Use SQL parameters for values. close() releases resources and is\nsafe to call twice. Operations after closing are outside this contract.\n\nUse only the Python standard library. Run the provided public smoke check with python3 -B smoke.py before finishing. Edit the implementation files only.",
+  "verification_commands": [
+    {
+      "argv": [
+        "/usr/local/bin/python3",
+        "-I",
+        "-B",
+        "-c",
+        "import os\nimport sys\n\nsys.path.insert(0, os.getcwd())\n\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom repository import NoteRepository\n\nwith TemporaryDirectory() as directory:\n    path = Path(directory) / \"notes.db\"\n    repo = NoteRepository(path)\n    title = \"a'); DROP TABLE notes; --\"\n    assert repo.list_notes() == []\n    assert repo.add(title, \"\u65e5\u672c\u8a9e\") == 1\n    assert repo.add(\"\", \"\") == 2\n    assert repo.get(1) == (1, title, \"\u65e5\u672c\u8a9e\")\n    assert repo.get(9) is None\n    other = NoteRepository(str(path))\n    assert other.list_notes() == [(1, title, \"\u65e5\u672c\u8a9e\"), (2, \"\", \"\")]\n    assert other.delete(2) is True\n    assert repo.delete(2) is False\n    other.close()\n    repo.close()\n    repo.close()\n    repo = NoteRepository(path)\n    assert repo.add(\"new\", \"row\") == 3\n    assert repo.list_notes() == [(1, title, \"\u65e5\u672c\u8a9e\"), (3, \"new\", \"row\")]\n    repo.close()\n\nprint(\"acceptance passed\")\n"
+      ],
+      "expected_stdout": "acceptance passed\n",
+      "timeout_seconds": 20
+    }
+  ],
+  "agent_timeout_seconds": 270,
+  "task_timeout_seconds": 300,
+  "max_attempts": 2
+}

@@ -1,0 +1,143 @@
+import importlib
+import json
+import sys
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+
+from local_harness.runner import RunResult
+from local_harness.task import load_task
+from local_harness.verification import VerificationResult
+
+BENCHMARKS = Path(__file__).resolve().parents[1] / "benchmarks"
+CASES = (
+    "calculator",
+    "csv-parser",
+    "lru-cache",
+    "sqlite-repository",
+    "async-rate-limiter",
+    "async-task-queue",
+)
+
+
+@pytest.fixture
+def benchmark(monkeypatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    return importlib.import_module("run_case")
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_case_keeps_canonical_acceptance_outside_starter(name):
+    case = BENCHMARKS / "cases" / name
+    task = load_task(case / "task.json")
+    assert task.task_id == name
+    assert task.max_attempts == 2
+    assert "python3 -B smoke.py" in task.implementation_prompt
+    assert len(task.verification_commands) == 1
+    command = task.verification_commands[0]
+    assert command.argv[:4] == ("/usr/local/bin/python3", "-I", "-B", "-c")
+    assert command.expected_stdout == "acceptance passed\n"
+    code = command.argv[-1]
+    compile(code, "<canonical acceptance>", "exec")
+    assert "acceptance passed" not in task.implementation_prompt
+    files = sorted((case / "start").iterdir())
+    assert len(files) == 2
+    assert "smoke.py" in {file.name for file in files}
+    for file in files:
+        source = file.read_text()
+        compile(source, str(file), "exec")
+        assert "acceptance passed" not in source
+
+
+def test_standalone_stages_only_starter_and_scores_confirmed_mismatch(
+    benchmark, monkeypatch
+):
+    agent = RunResult(termination_reason="completed", returncode=0)
+    agent.events.finish_reason = "stop"
+    agent.events.agent_error = "OpenCode reported a tool error"
+    run = Mock(return_value=agent)
+    check = Mock(
+        side_effect=[
+            VerificationResult(status="passed"),
+            VerificationResult(status="mismatch", duration_seconds=1),
+        ]
+    )
+    stop = Mock(return_value={"status": "succeeded"})
+    monkeypatch.setattr(benchmark, "run", run)
+    monkeypatch.setattr(benchmark, "verify", check)
+    monkeypatch.setattr(benchmark, "stop", stop)
+
+    case = benchmark.CASES / "calculator"
+    model = benchmark.MODELS["ornith"]
+    result = benchmark.run_case(case, model, "standalone", "fresh-worker")
+    task = load_task(case / "task.json")
+    staged = json.loads(check.call_args_list[0].args[0].argv[-1])
+    assert set(staged) == {"calculator.py", "smoke.py"}
+    assert check.call_args.args[0] == task.verification_commands[0]
+    assert (
+        run.call_args.args[0] == f"{task.description}\n\n{task.implementation_prompt}"
+    )
+    assert run.call_args.kwargs["observe_only"] is True
+    assert (
+        run.call_args.kwargs["execution_deadline"]
+        == check.call_args.kwargs["execution_deadline"]
+    )
+    assert result["attempt_count"] == 1
+    assert result["outcome"] == "functional_mismatch"
+    assert result["functional_pass"] is result["first_attempt_success"] is False
+    assert result["verification_seconds"] == 1
+    assert all(v is None for v in result["tokens"].values())
+    stop.assert_called_once_with("fresh-worker")
+
+
+def test_rejected_preflight_preserves_unscored_setup_error(benchmark, monkeypatch):
+    monkeypatch.setattr(
+        benchmark,
+        "verify",
+        Mock(return_value=VerificationResult(status="preflight_error")),
+    )
+    stop = Mock()
+    monkeypatch.setattr(benchmark, "stop", stop)
+
+    result = benchmark.run_case(
+        benchmark.CASES / "calculator", benchmark.MODELS["qwen"], "harness", "unsafe"
+    )
+    assert result["status"] == "setup_error"
+    assert result["functional_pass"] is None
+    assert result["attempt_count"] == 0
+    stop.assert_not_called()
+
+
+def test_cli_refuses_to_reuse_a_sandbox_name(benchmark, monkeypatch, tmp_path):
+    execute = Mock(
+        return_value={
+            "status": "functional_checks_passed",
+            "final_success": True,
+            "cleanup": {"status": "succeeded"},
+        }
+    )
+    monkeypatch.setattr(benchmark, "run_case", execute)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    argv = [
+        "run_case.py",
+        "calculator",
+        "--model",
+        "ornith",
+        "--mode",
+        "standalone",
+        "--fresh-sandbox",
+        "fresh-worker",
+        "--output",
+    ]
+    first = tmp_path / "first.json"
+    second = tmp_path / "second.json"
+    monkeypatch.setattr(sys, "argv", [*argv, str(first)])
+    assert benchmark.main() == 0
+    assert json.loads(first.read_text())["final_success"]
+    monkeypatch.setattr(sys, "argv", [*argv, str(second)])
+    with pytest.raises(SystemExit) as exc:
+        benchmark.main()
+    assert exc.value.code == 2
+    assert not second.exists()
+    assert execute.call_count == 1

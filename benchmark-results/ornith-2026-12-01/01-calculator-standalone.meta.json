@@ -1,0 +1,215 @@
+{
+  "ordinal": 1,
+  "case": "calculator",
+  "mode": "standalone",
+  "worker": "orn1201-01-calculator-standalone",
+  "policy": [
+    {
+      "id": "default-fs-read-allow-all",
+      "name": "default-fs-read-allow-all",
+      "policy_id": "local-policy",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "filesystem:read",
+      "decision": "allow",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "editable": false,
+      "provenance": {
+        "created_via": "default"
+      },
+      "actions": [
+        "fs:mount:read"
+      ]
+    },
+    {
+      "id": "default-fs-write-allow-all",
+      "name": "default-fs-write-allow-all",
+      "policy_id": "local-policy",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "filesystem:write",
+      "decision": "allow",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "editable": false,
+      "provenance": {
+        "created_via": "default"
+      },
+      "actions": [
+        "fs:mount:read",
+        "fs:mount:write"
+      ]
+    },
+    {
+      "id": "cbbaedff-70b7-4069-a935-fdb3e54492ef",
+      "name": "cbbaedff-70b7-4069-a935-fdb3e54492ef",
+      "policy_id": "3ce7b3f6-2753-413e-9065-44b4e79e2294",
+      "scope": "sandbox:orn1201-01-calculator-standalone",
+      "applies_to": "sandbox:orn1201-01-calculator-standalone",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn1201-01-calculator-standalone",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:get"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/api/tags"
+        }
+      ]
+    },
+    {
+      "id": "bfb154a7-2bdb-466b-b5a3-a1ef966094d6",
+      "name": "bfb154a7-2bdb-466b-b5a3-a1ef966094d6",
+      "policy_id": "3ce7b3f6-2753-413e-9065-44b4e79e2294",
+      "scope": "sandbox:orn1201-01-calculator-standalone",
+      "applies_to": "sandbox:orn1201-01-calculator-standalone",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn1201-01-calculator-standalone",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:post"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/api/show"
+        }
+      ]
+    },
+    {
+      "id": "94bc973f-dce8-4fb5-a80b-0d4d4af77ddb",
+      "name": "94bc973f-dce8-4fb5-a80b-0d4d4af77ddb",
+      "policy_id": "3ce7b3f6-2753-413e-9065-44b4e79e2294",
+      "scope": "sandbox:orn1201-01-calculator-standalone",
+      "applies_to": "sandbox:orn1201-01-calculator-standalone",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn1201-01-calculator-standalone",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:post"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/v1/chat/completions"
+        }
+      ]
+    },
+    {
+      "id": "default-deny-all",
+      "name": "default-deny-all",
+      "policy_name": "default-deny-all",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "network",
+      "decision": "deny",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "reason": "Implicit fallback when no applicable policy decides the request.",
+      "editable": false,
+      "actions": [
+        "net:connect:tcp",
+        "net:connect:udp"
+      ]
+    }
+  ],
+  "sandbox": {
+    "id": "803b2847-1c09-4f06-8681-fd16ddca7e98",
+    "created_at": "2026-12-01T01:52:45+01:00",
+    "name": "orn1201-01-calculator-standalone",
+    "agent": "opencode",
+    "kits": [
+      "/Users/philip/orca/workspaces/local-harness/feat-preliminary-benchmark/kits/opencode"
+    ],
+    "state": "running",
+    "created_version": "v0.55.0",
+    "uptime": "2s",
+    "image": "sandbox-kit-assembled:1f0c3c8206a080c1",
+    "image_digest": "sha256:081f82ed0135f5f37e906aa026e08d5ca0039ab3869e5492aed233b6bfc32e7b",
+    "cpus": 2,
+    "memory": "2g",
+    "network": "orn1201-01-calculator-standalone",
+    "network_policy": {
+      "scope": "sandbox"
+    },
+    "proxy": "172.17.0.12:3128",
+    "mcp_gateway": true,
+    "mcp_mode": "static",
+    "mcp_servers": [],
+    "runtime_mounts": [],
+    "sessions": 0,
+    "daemon_version": "v0.55.0",
+    "daemon_uptime": "44m",
+    "host_mounts": [],
+    "working_dir": "",
+    "effective_working_dir": "/home/agent/workspace"
+  },
+  "ollama_ps_before_preload": "NAME    ID    SIZE    PROCESSOR    CONTEXT    UNTIL \n",
+  "preload": {
+    "model": "ornith-1.5:9b",
+    "created_at": "2026-12-01T00:52:54.398196Z",
+    "response": "",
+    "done": true,
+    "done_reason": "load"
+  },
+  "ollama_ps_at_start": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now    \n",
+  "residency_at_start": "resident",
+  "started_at": "2026-12-01T01:52:54+01:00",
+  "cli_exit_code": 0,
+  "final_sandbox_state": "stopped",
+  "finished_at": "2026-12-01T01:55:42+01:00"
+}

@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "case": "lru-cache",
+  "sandbox": "orn1201-05-lru-cache-standalone",
+  "model": "ollama/ornith-1.5:9b",
+  "mode": "standalone",
+  "task_sha256": "2985c59ad29de0204f9b27864c54a880fd7e5b9252b40f38020c9a2c54ff9cd3",
+  "starting_files_sha256": "c6c61d3cf68c8d83b5e1237cc9a368f9a2c05087c27b97a1b7805ce6fc4dcd54",
+  "status": "functional_checks_passed",
+  "outcome": "success",
+  "error": null,
+  "functional_pass": true,
+  "first_attempt_success": true,
+  "final_success": true,
+  "verification_level": "shared_sandbox",
+  "independently_verified": false,
+  "limits": {
+    "task_timeout_seconds": 300,
+    "agent_timeout_seconds": 270,
+    "attempt_limit": 1,
+    "reactive_budgets_enforced": false,
+    "reactive_budget_targets": {
+      "context_window": 49152,
+      "context_soft_limit": 29000,
+      "max_steps": 12,
+      "max_attempt_generated_tokens": 8192,
+      "max_task_generated_tokens": 8192
+    }
+  },
+  "exhausted_budget": null,
+  "unavailable_budget": null,
+  "duration_seconds": 109.05693920800695,
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 2.2429168749949895,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "cleanup": {
+    "status": "succeeded",
+    "returncode": 0
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "agent": {
+        "events": {
+          "session_id": "ses_dd0dc2442ffeqdICMVtln5IIpE",
+          "tool_calls": [
+            {
+              "name": "read",
+              "call_id": "vfgaf4mjXhSJUKq3kCzAJnM0UVTkc17w",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "L6Mvmeh5VkhCU6VE3omygCA31VJwqq6i",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "by4n91Cl06Sw0JnClBIMspND8AVvsJJz",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "o87SeaCiRWJAHFjH81SockkCgjzdQ08P",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "eVmij78vCQnGfDmXBv5xsh38tLhBxvOi",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "Xjm1GXYBzCp1p7kYxrj7G5O2DIoPWx3J",
+              "status": "completed"
+            }
+          ],
+          "omitted_tool_calls": 0,
+          "tokens": {
+            "input": 7474,
+            "output": 936,
+            "reasoning": 0,
+            "cache_read": 34302,
+            "cache_write": 0
+          },
+          "observed_tokens": {
+            "input": 7474,
+            "output": 936,
+            "reasoning": 0,
+            "cache_read": 34302,
+            "cache_write": 0
+          },
+          "accepted_steps": 6,
+          "budget_usage": {
+            "observed_steps": 6,
+            "latest_context_estimate": 7569,
+            "peak_context_estimate": 7569,
+            "steps_with_context_estimate": 6,
+            "generated_tokens": 936,
+            "observed_generated_tokens": 936,
+            "metric_basis": "opencode_ollama_chat_usage"
+          },
+          "missing_token_fields": [],
+          "malformed_token_fields": [],
+          "finish_reason": "stop",
+          "agent_error": null,
+          "text_tail": "I'll explore the workspace to find the relevant files.\n\nThe implementation is complete and the smoke check passes. Quick verification of key spec behaviors:\n\nAll checks pass. The implementation uses `collections.OrderedDict` (standard library only) for amortized O(1) operations:\n- `get` \u2014 dictionary lookup plus `move_to_end` on hit.\n- `put` \u2014 insert/update with `move_to_end`, evicting the front (least recently used) only on overflow.\n- Capacity validation rejects `bool`, non-int, and any non-positive value with `ValueError`.",
+          "invalid_records": 0,
+          "protocol_error": null,
+          "text_truncated": false
+        },
+        "termination_reason": "completed",
+        "returncode": 0,
+        "protocol_complete": true,
+        "duration_seconds": 103.31043583400606,
+        "stderr_tail": "",
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stderr_truncated": false,
+        "budgets": {
+          "context_window": 49152,
+          "context_soft_limit": 29000,
+          "max_steps": 12,
+          "max_attempt_generated_tokens": 8192,
+          "max_task_generated_tokens": 8192
+        },
+        "prior_task_generated_tokens": 0,
+        "exhausted_budget": null,
+        "unavailable_budget": null,
+        "budget_enforcement_seconds": null
+      },
+      "verification": [
+        {
+          "status": "passed",
+          "returncode": 0,
+          "stdout": "acceptance passed\n",
+          "stderr": "",
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 2.90330754200113,
+          "error": null,
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": true
+        }
+      ]
+    }
+  ],
+  "attempt_count": 1,
+  "agent_steps": 6,
+  "tool_calls": 6,
+  "tokens": {
+    "input": 7474,
+    "output": 936,
+    "reasoning": 0,
+    "cache_read": 34302,
+    "cache_write": 0
+  },
+  "observed_tokens": {
+    "input": 7474,
+    "output": 936,
+    "reasoning": 0,
+    "cache_read": 34302,
+    "cache_write": 0
+  },
+  "budget_usage": {
+    "observed_steps": 6,
+    "latest_context_estimate": 7569,
+    "peak_context_estimate": 7569,
+    "steps_with_context_estimate": 6,
+    "generated_tokens": 936,
+    "observed_generated_tokens": 936,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "execution_seconds": 103.31043583400606,
+  "verification_seconds": 2.90330754200113
+}

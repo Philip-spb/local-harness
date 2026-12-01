@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "case": "sqlite-repository",
+  "sandbox": "orn1201-08-sqlite-repository-standalone",
+  "model": "ollama/ornith-1.5:9b",
+  "mode": "standalone",
+  "task_sha256": "3d6d9a74312e040d2b63991dc97e58faef78bdb532d442059f2108693f436fa0",
+  "starting_files_sha256": "447bcfca95928035186435c9486a00dedfac4778f060850ff433e1070c35fda6",
+  "status": "functional_checks_passed",
+  "outcome": "success",
+  "error": null,
+  "functional_pass": true,
+  "first_attempt_success": true,
+  "final_success": true,
+  "verification_level": "shared_sandbox",
+  "independently_verified": false,
+  "limits": {
+    "task_timeout_seconds": 300,
+    "agent_timeout_seconds": 270,
+    "attempt_limit": 1,
+    "reactive_budgets_enforced": false,
+    "reactive_budget_targets": {
+      "context_window": 49152,
+      "context_soft_limit": 29000,
+      "max_steps": 12,
+      "max_attempt_generated_tokens": 8192,
+      "max_task_generated_tokens": 8192
+    }
+  },
+  "exhausted_budget": null,
+  "unavailable_budget": null,
+  "duration_seconds": 232.01600345800398,
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 2.105193124996731,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "cleanup": {
+    "status": "succeeded",
+    "returncode": 0
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "agent": {
+        "events": {
+          "session_id": "ses_dd0d3b339ffe3Qa9ORi5aWpoR9",
+          "tool_calls": [
+            {
+              "name": "read",
+              "call_id": "de2Fb0EM8jUPkxZBiPGHV0nFrZfJmzmT",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "dl9m6kZOaEXeRvnq4R3trCpvRGblK6uP",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "ptH4zjhemtqsoofkhuPdOa6moGNNpI82",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "FG9YXdXaRBcgLtCk1YldNLPN8HPwJlir",
+              "status": "completed"
+            },
+            {
+              "name": "edit",
+              "call_id": "VcHeZbt1FTeHVN1hSAauLa8ZCuLhhpEo",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "O5lLvsu5ADn61MlfVOJMo9Swl6MmTX9g",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "I46WO1R7OfJBSA4CxsMIECICaYVPsxoT",
+              "status": "completed"
+            }
+          ],
+          "omitted_tool_calls": 0,
+          "tokens": {
+            "input": 8785,
+            "output": 3266,
+            "reasoning": 0,
+            "cache_read": 43477,
+            "cache_write": 0
+          },
+          "observed_tokens": {
+            "input": 8785,
+            "output": 3266,
+            "reasoning": 0,
+            "cache_read": 43477,
+            "cache_write": 0
+          },
+          "accepted_steps": 7,
+          "budget_usage": {
+            "observed_steps": 7,
+            "latest_context_estimate": 9247,
+            "peak_context_estimate": 9247,
+            "steps_with_context_estimate": 7,
+            "generated_tokens": 3266,
+            "observed_generated_tokens": 3266,
+            "metric_basis": "opencode_ollama_chat_usage"
+          },
+          "missing_token_fields": [],
+          "malformed_token_fields": [],
+          "finish_reason": "stop",
+          "agent_error": null,
+          "text_tail": "I'll start by exploring the workspace to understand the existing structure.\n\nNow I'll implement the `NoteRepository` class.\n\nI need to reconsider the schema initialization \u2014 writing raw text to a file won't create a valid SQLite database (it needs the proper header). Let me fix that.\n\nNow let me run the smoke check.\n\nThe smoke test passes. Let me write a thorough verification covering all the stated requirements to make sure the implementation is robust.\n\nAll extended checks pass, including edge cases beyond the smoke test.\n\n## Summary\n\nI implemented `NoteRepository` in `/home/agent/workspace/benchmark-case/repository.py`:\n\n**Schema design**\n- Table `notes` with `id INTEGER PRIMARY KEY AUTOINCREMENT`, `title TEXT NOT NULL`, `body TEXT NOT NULL`.\n- Choosing `AUTOINCREMENT` (not plain `INTEGER PRIMARY KEY`) guarantees IDs start at 1 and stay **strictly increasing** across deletions and reopens \u2014 the SQLite rowid alias alone would reuse deleted IDs.\n- `_init_schema` only creates the DB when the file doesn't exist or is empty, so **existing notes are preserved** on reopen. It creates parent directories as needed and writes a real SQLite database (not raw SQL text).\n\n**Contract compliance**\n- `add(title, body)` \u2014 inserts with **parameterized** placeholders (no SQL injection), returns the integer ID via `lastrowid`, commits each mutation.\n- `get(note_id)` \u2014 returns `(id, title, body)` or `None`; preserves empty strings/quotes/Unicode exactly since `TEXT`+`NOT NULL` stores the UTF-8 string faithfully.\n- `list_notes()` \u2014 tuples ordered by ascending ID.\n- `delete(note_id)` \u2014 returns `rowcount > 0` (True if a row was removed, False otherwise) while still committing.\n- `close()` \u2014 idempotent (second call is a safe no-op). Reads/writes after close raise \u2014 this matches the contract that post-close operations are outside the guaranteed contract.\n\nVerified with the provided `python3 -B smoke.py` (passes) plus an extended suite covering preservation across reopens, strictly-increasing IDs after deletion/reopen, empty strings (`\"\"`), titles/bodies with embedded quotes/newlines, Unicode, ordering, delete return values, double-close, and string/Path inputs.",
+          "invalid_records": 0,
+          "protocol_error": null,
+          "text_truncated": false
+        },
+        "termination_reason": "completed",
+        "returncode": 0,
+        "protocol_complete": true,
+        "duration_seconds": 226.90366008300043,
+        "stderr_tail": "",
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stderr_truncated": false,
+        "budgets": {
+          "context_window": 49152,
+          "context_soft_limit": 29000,
+          "max_steps": 12,
+          "max_attempt_generated_tokens": 8192,
+          "max_task_generated_tokens": 8192
+        },
+        "prior_task_generated_tokens": 0,
+        "exhausted_budget": null,
+        "unavailable_budget": null,
+        "budget_enforcement_seconds": null
+      },
+      "verification": [
+        {
+          "status": "passed",
+          "returncode": 0,
+          "stdout": "acceptance passed\n",
+          "stderr": "",
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 2.3192087080096826,
+          "error": null,
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": true
+        }
+      ]
+    }
+  ],
+  "attempt_count": 1,
+  "agent_steps": 7,
+  "tool_calls": 7,
+  "tokens": {
+    "input": 8785,
+    "output": 3266,
+    "reasoning": 0,
+    "cache_read": 43477,
+    "cache_write": 0
+  },
+  "observed_tokens": {
+    "input": 8785,
+    "output": 3266,
+    "reasoning": 0,
+    "cache_read": 43477,
+    "cache_write": 0
+  },
+  "budget_usage": {
+    "observed_steps": 7,
+    "latest_context_estimate": 9247,
+    "peak_context_estimate": 9247,
+    "steps_with_context_estimate": 7,
+    "generated_tokens": 3266,
+    "observed_generated_tokens": 3266,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "execution_seconds": 226.90366008300043,
+  "verification_seconds": 2.3192087080096826
+}

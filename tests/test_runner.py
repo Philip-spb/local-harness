@@ -724,3 +724,21 @@ def test_exact_generation_limit_verifies_and_only_task_limit_blocks_retry(
         assert usage.latest_context_estimate == usage.peak_context_estimate == 30
         assert usage.generated_tokens == 5
     stop.assert_not_called()
+
+
+def test_observation_mode_keeps_reading_without_reactive_budget_stops(child):
+    configure, _, _, stop = child
+    configure(
+        step("tool-calls", "first", output=10) + step("stop", "second", output=11)
+    )
+    result = run(
+        "prompt",
+        RunnerConfig(budgets=BudgetLimits(max_steps=1, max_attempt_generated_tokens=1)),
+        observe_only=True,
+    )
+    assert result.termination_reason == "completed" and result.protocol_complete
+    assert result.events.accepted_steps == 2
+    assert result.events.tokens.output == 21
+    assert result.events.tokens.reasoning is None
+    assert result.exhausted_budget is None and result.unavailable_budget is None
+    stop.assert_not_called()

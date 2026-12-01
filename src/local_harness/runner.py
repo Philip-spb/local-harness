@@ -129,8 +129,9 @@ def run(
     cancel: Event | None = None,
     execution_deadline: float | None = None,
     prior_task_generated_tokens: int = 0,
+    observe_only: bool = False,
 ) -> RunResult:
-    """Return client status, protocol evidence and cleanup outcome for a single run."""
+    """Run one session. Observation mode leaves protocol and budget enforcement off."""
     if not prompt.strip() or "\0" in prompt:
         raise ValueError("prompt must be nonempty and contain no NUL")
     if type(prior_task_generated_tokens) is not int or not (
@@ -154,7 +155,7 @@ def run(
         nonlocal checked_steps
         remaining(deadline, cancel)
         events = result.events
-        if events.accepted_steps == checked_steps:
+        if observe_only or events.accepted_steps == checked_steps:
             return
         checked_steps = events.accepted_steps
         if (
@@ -237,10 +238,10 @@ def run(
                     result.protocol_complete = parser.complete
                 remaining(deadline, cancel)
                 failure = _protocol_failure(result.events)
-                if failure is not None:
+                if not observe_only and failure is not None:
                     result.termination_reason = failure
                     break
-                if not chunk and not result.protocol_complete:
+                if not observe_only and not chunk and not result.protocol_complete:
                     result.error = "stdout ended without a complete OpenCode session"
                     if proc.poll() not in (0, None):
                         result.termination_reason = "nonzero_exit"
