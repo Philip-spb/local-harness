@@ -1,0 +1,218 @@
+{
+  "schema_version": 1,
+  "case": "csv-parser",
+  "sandbox": "orn-exec900-csv-b",
+  "model": "ollama/ornith-1.5:9b",
+  "mode": "standalone",
+  "profile": "python-lightweight",
+  "profile_sha256": "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc",
+  "task_sha256": "79f4ae5093295a8244467b5a9254a545554432f0ebb223f396f8f7f0dd85c4ee",
+  "starting_files_sha256": "d049bee3fc9bd3c55bdd350c46c16a1720d63cd133865548f8b542e27f7276d8",
+  "status": "attempts_exhausted",
+  "outcome": "functional_mismatch",
+  "error": null,
+  "functional_pass": false,
+  "first_attempt_success": false,
+  "final_success": false,
+  "verification_level": "shared_sandbox",
+  "independently_verified": false,
+  "limits": {
+    "task_timeout_seconds": 930,
+    "agent_timeout_seconds": 900,
+    "attempt_limit": 1,
+    "reactive_budgets_enforced": false,
+    "reactive_budget_targets": {
+      "context_window": 49152,
+      "context_soft_limit": 29000,
+      "max_steps": 12,
+      "max_attempt_generated_tokens": 8192,
+      "max_task_generated_tokens": 8192
+    }
+  },
+  "exhausted_budget": null,
+  "unavailable_budget": null,
+  "duration_seconds": 490.78394379100064,
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 2.2976230420172215,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "cleanup": {
+    "status": "succeeded",
+    "returncode": 0
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "agent": {
+        "events": {
+          "session_id": "ses_dcf420389ffe4BJJ6LfY4mhe9s",
+          "tool_calls": [
+            {
+              "name": "shell",
+              "call_id": "xrNIOGI5zLYjOv05Oz4JrWvY8FDDs9Eu",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "Yf8CDwapLf4c2WkI0gUY7b9TxnX5gs2e",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "DXvmMRyNYDZvKRAw34BUZFBuq4eemlEj",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "acR69kcUvgXl5m7skFZSXdtDLG0U1VBi",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "LX90qceN08fC2EBsDyGU27fxSVdbaiIq",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "x2b32HUsWXtY1QfzOqH4oNT69uC6uOV3",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "jNRboJnyeaoOpMMY3mmBGQuuSvevM2IN",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "fZ0iPFEF1tYvvbIfKEYOfG46zEy0eHoE",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "rbuvvPqoPkmLibYfG8MIWX0Vl2LqsstT",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "FuUBdLSMU6s18uFL7D54pp05cARcU7x5",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "bUmuNpVZhkeNXUDY7cRc2pwHWSC64gUr",
+              "status": "completed"
+            }
+          ],
+          "omitted_tool_calls": 0,
+          "tool_errors": 0,
+          "tokens": {
+            "input": 9825,
+            "output": 8982,
+            "reasoning": 0,
+            "cache_read": 88985,
+            "cache_write": 0
+          },
+          "observed_tokens": {
+            "input": 9825,
+            "output": 8982,
+            "reasoning": 0,
+            "cache_read": 88985,
+            "cache_write": 0
+          },
+          "accepted_steps": 12,
+          "budget_usage": {
+            "observed_steps": 12,
+            "latest_context_estimate": 10105,
+            "peak_context_estimate": 12748,
+            "steps_with_context_estimate": 12,
+            "generated_tokens": 8982,
+            "observed_generated_tokens": 8982,
+            "metric_basis": "opencode_ollama_chat_usage"
+          },
+          "missing_token_fields": [],
+          "malformed_token_fields": [],
+          "finish_reason": "stop",
+          "agent_error": null,
+          "text_tail": "The mismatch is just my test case being wrong (`\"B,9\"` isn't a valid quantity). Let me verify with a proper quoted-SKU case:\n\nAll edge cases pass. Re-running the official smoke check to confirm:\n\nDone. `inventory.py` now implements `parse_inventory`.\n\nKey implementation points:\n- `csv.reader(..., strict=True)` over `io.StringIO(text, newline=\"\")` \u2014 lets the C library handle LF/CRLF automatically, and in strict mode it raises `csv.Error` on malformed quoting/field counts, which I catch and re-raise as `ValueError`.\n- The first row is required to exactly equal `[\"sku\",\"quantity\"]`; anything else (including whitespace, unicode digits, numeric-suffixed header) raises `ValueError`.\n- Empty records after the header (`[]`, i.e. blank lines LF or CRLF) are skipped; other rows must have exactly 2 fields.\n- Both fields space-stripped; SKU must be nonempty and unique case-sensitively; quantity is only-ASCII-digits (via `isascii()` + `isdigit()`, which rejects Unicode digits and non-digit chars, and rejects empty/negative) and returned as `int` (zero and leading zeros kept).\n- Header-only input returns `[]`; order preserved.\n\nVerified with the provided `smoke.py` (SMOKE OK) plus edge cases: CRLF/LF, blank lines, quoted fields with commas, both-field whitespace, zero/leading-zero, duplicate (case-sensitive), wrong/short/long headers, unicode digit, negative, header-only/no-trailing-newline, and unterminated quoting. Standard library only; smoke/test files untouched.",
+          "invalid_records": 0,
+          "protocol_error": null,
+          "text_truncated": false
+        },
+        "termination_reason": "completed",
+        "returncode": 0,
+        "protocol_complete": true,
+        "duration_seconds": 485.1939298750076,
+        "stderr_tail": "",
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stderr_truncated": false,
+        "budgets": {
+          "context_window": 49152,
+          "context_soft_limit": 29000,
+          "max_steps": 12,
+          "max_attempt_generated_tokens": 8192,
+          "max_task_generated_tokens": 8192
+        },
+        "prior_task_generated_tokens": 0,
+        "exhausted_budget": null,
+        "unavailable_budget": null,
+        "budget_enforcement_seconds": null
+      },
+      "verification": [
+        {
+          "status": "mismatch",
+          "returncode": 1,
+          "stdout": "",
+          "stderr": "Traceback (most recent call last):\n  File \"<string>\", line 29, in <module>\n  File \"/usr/local/lib/python3.12/unittest/case.py\", line 263, in __exit__\n    self._raiseFailure(\"{} not raised\".format(exc_name))\n  File \"/usr/local/lib/python3.12/unittest/case.py\", line 200, in _raiseFailure\n    raise self.test_case.failureException(msg)\nAssertionError: ValueError not raised : \n",
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 2.6919871249992866,
+          "error": "expected exit code in (0,), got 1",
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": false
+        }
+      ]
+    }
+  ],
+  "attempt_count": 1,
+  "agent_steps": 12,
+  "tool_calls": 11,
+  "tool_errors": 0,
+  "tool_errors_in_completed_sessions": 0,
+  "tokens": {
+    "input": 9825,
+    "output": 8982,
+    "reasoning": 0,
+    "cache_read": 88985,
+    "cache_write": 0
+  },
+  "observed_tokens": {
+    "input": 9825,
+    "output": 8982,
+    "reasoning": 0,
+    "cache_read": 88985,
+    "cache_write": 0
+  },
+  "budget_usage": {
+    "observed_steps": 12,
+    "latest_context_estimate": 10105,
+    "peak_context_estimate": 12748,
+    "steps_with_context_estimate": 12,
+    "generated_tokens": 8982,
+    "observed_generated_tokens": 8982,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "execution_seconds": 485.1939298750076,
+  "verification_seconds": 2.6919871249992866
+}
