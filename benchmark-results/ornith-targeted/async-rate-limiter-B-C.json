@@ -1,0 +1,325 @@
+{
+  "case": "async-rate-limiter",
+  "snapshot": "B",
+  "arm": "C",
+  "order": 1,
+  "started_at": "2026-12-01T22:11:41+01:00",
+  "independently_verified": false,
+  "workers": {
+    "orn-adapt-targeted-7a6b4550": {
+      "role": "targeted",
+      "created": true,
+      "final_state": "stopped"
+    },
+    "orn-adapt-verify-2c53ccff": {
+      "role": "verify",
+      "created": true,
+      "final_state": "stopped"
+    },
+    "orn-adapt-requirements-2f487918": {
+      "role": "requirements",
+      "created": true,
+      "final_state": "stopped"
+    }
+  },
+  "snapshot_sha256": "c9810b2f8477adb60e47a9865e3febc5fe90ee04086a3c4e1ee8e1b116dfc523",
+  "before": {
+    "verification": {
+      "worker": "orn-adapt-verify-4fef6449",
+      "independently_verified": false,
+      "setup": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.4590162910171784,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "status": "mismatch",
+      "returncode": 1,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 1.77836950001074,
+      "error": "expected exit code in (0,), got 1",
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": false
+    },
+    "canonical": "mismatch",
+    "requirement_worker": "orn-adapt-requirements-84c0d36d",
+    "probe_sha256": "29904469f6dfa87cd041d7c60845df5f70a80b8c150c9a68a65e1359146de900",
+    "requirements": {
+      "limiter.constructor": "pass",
+      "limiter.window": "fail",
+      "limiter.early-wake": "fail",
+      "limiter.concurrent": "fail",
+      "limiter.cancel": "fail"
+    },
+    "requirement_checks": {
+      "limiter.constructor": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.6013084579899441,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "limiter.window": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.5417708750173915,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "limiter.early-wake": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.6282119159877766,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "limiter.concurrent": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.8974246670259163,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "limiter.cancel": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.6400678329810034,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      }
+    },
+    "setup": {
+      "status": "passed",
+      "returncode": 0,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 1.4433984580100514,
+      "error": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": null
+    }
+  },
+  "thinking": true,
+  "correction_seconds": 300,
+  "limits": {
+    "context_window": 49152,
+    "context_soft_limit": 49152,
+    "max_steps": 64,
+    "max_attempt_generated_tokens": 8192,
+    "max_task_generated_tokens": 8192
+  },
+  "agent_worker": "orn-adapt-targeted-7a6b4550",
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 2.01918387497426,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "prompt_sha256": "ffc5bb298edf66994ccb253711081cbcdb7582058319a00358a88d0a1895abcb",
+  "termination_reason": "timeout",
+  "timeout": true,
+  "normal_protocol_completion": false,
+  "protocol_complete": false,
+  "returncode": -9,
+  "agent_seconds": 301.84944095800165,
+  "agent_steps": 2,
+  "usage": {
+    "observed_steps": 2,
+    "latest_context_estimate": 7884,
+    "peak_context_estimate": 7884,
+    "steps_with_context_estimate": 2,
+    "generated_tokens": 174,
+    "observed_generated_tokens": 174,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "finish_reason": null,
+  "tool_errors": 0,
+  "tool_calls": 3,
+  "generated_tokens": 174,
+  "budget_unavailable": null,
+  "budget_exhausted": null,
+  "sandbox_stop": "succeeded",
+  "cleanup_error": null,
+  "protocol_error": null,
+  "invalid_records": 0,
+  "recovery": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 2.3718003329995554,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "first_edit_seconds": null,
+  "first_edit_basis": "completed OpenCode write/edit tool timestamp",
+  "edit_evidence": {
+    "recovery": {
+      "status": "passed",
+      "returncode": 0,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 2.166446375020314,
+      "error": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": null
+    },
+    "trace": {
+      "first_direct_edit_s": null,
+      "last_direct_edit_s": null,
+      "source_mtime_s": -4.184,
+      "source_sha256": "c9810b2f8477adb60e47a9865e3febc5fe90ee04086a3c4e1ee8e1b116dfc523",
+      "source_syntax_valid": true,
+      "truncated": false
+    },
+    "reasoning_parts": 3,
+    "shell_failures": 0
+  },
+  "artifact_changed": false,
+  "artifact_sha256": "c9810b2f8477adb60e47a9865e3febc5fe90ee04086a3c4e1ee8e1b116dfc523",
+  "after": {
+    "verification": {
+      "worker": "orn-adapt-verify-2c53ccff",
+      "independently_verified": false,
+      "setup": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 2.0270295839873143,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "status": "mismatch",
+      "returncode": 1,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 2.3348247919930145,
+      "error": "expected exit code in (0,), got 1",
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": false
+    },
+    "canonical": "mismatch",
+    "requirement_worker": "orn-adapt-requirements-2f487918",
+    "probe_sha256": "29904469f6dfa87cd041d7c60845df5f70a80b8c150c9a68a65e1359146de900",
+    "requirements": {
+      "limiter.constructor": "pass",
+      "limiter.window": "fail",
+      "limiter.early-wake": "fail",
+      "limiter.concurrent": "fail",
+      "limiter.cancel": "fail"
+    },
+    "requirement_checks": {
+      "limiter.constructor": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 2.3426082499790937,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "limiter.window": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.7453429999877699,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "limiter.early-wake": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.8549933749891352,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "limiter.concurrent": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 2.1556289159925655,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "limiter.cancel": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 2.8215461669897195,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      }
+    },
+    "setup": {
+      "status": "passed",
+      "returncode": 0,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 2.0690179579833057,
+      "error": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": null
+    }
+  },
+  "successful_correction": false,
+  "regressions": [],
+  "status": "scored",
+  "elapsed_seconds": 352.71707654200145,
+  "finished_at": "2026-12-01T22:17:33+01:00"
+}

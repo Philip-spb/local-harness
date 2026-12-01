@@ -1,0 +1,144 @@
+{
+  "before": {
+    "verification": {
+      "worker": "orn-adapt-verify-8e9913e7",
+      "independently_verified": false,
+      "setup": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.4191467499767896,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "status": "mismatch",
+      "returncode": 1,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 1.8946459169965237,
+      "error": "expected exit code in (0,), got 1",
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": false
+    },
+    "canonical": "mismatch",
+    "requirement_worker": "orn-adapt-requirements-62241635",
+    "probe_sha256": "32258b937dbcd3f6809fc4227bca95a4f607ca60d5ed834ad1afd24eed406454",
+    "requirements": {
+      "csv.header": "fail",
+      "csv.records": "pass",
+      "csv.strict": "fail",
+      "csv.width": "pass",
+      "csv.sku": "pass",
+      "csv.quantity": "fail"
+    },
+    "requirement_checks": {
+      "csv.header": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.824270124983741,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "csv.records": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.6298887920274865,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "csv.strict": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.6592503749998286,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "csv.width": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.8390573750075419,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "csv.sku": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.9599500829936005,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "csv.quantity": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.4877699589997064,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      }
+    },
+    "setup": {
+      "status": "passed",
+      "returncode": 0,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 1.5092262919934,
+      "error": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": null
+    }
+  },
+  "started_at": "2026-12-01T21:51:59+01:00",
+  "independently_verified": false,
+  "workers": {
+    "orn-adapt-verify-8e9913e7": {
+      "role": "verify",
+      "created": true,
+      "final_state": "stopped"
+    },
+    "orn-adapt-requirements-62241635": {
+      "role": "requirements",
+      "created": true,
+      "final_state": "stopped"
+    }
+  },
+  "case": "csv-parser",
+  "origin": "benchmark-results/ornith-adaptive/csv-parser-C.json",
+  "origin_session": 0,
+  "origin_worker": "orn-adapt-initial-8f3778f7",
+  "recovery_worker": "orn-adapt-verify-be3fcbf7",
+  "sha256": "c5c1347c38728545f795827464ccce13244f0676ba07fdaaa040352be32a0a59",
+  "task_sha256": "79f4ae5093295a8244467b5a9254a545554432f0ebb223f396f8f7f0dd85c4ee",
+  "profile_sha256": "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc",
+  "starting_files_sha256": "d049bee3fc9bd3c55bdd350c46c16a1720d63cd133865548f8b542e27f7276d8",
+  "status": "scored",
+  "elapsed_seconds": 27.573869499989087,
+  "finished_at": "2026-12-01T21:52:27+01:00"
+}

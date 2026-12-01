@@ -1,0 +1,212 @@
+{
+  "case": "async-rate-limiter",
+  "arm": "C",
+  "started_at": "2026-12-01T21:15:09+01:00",
+  "sessions": [
+    {
+      "worker": "orn-adapt-initial-d9df8c81",
+      "thinking": false,
+      "correction": false,
+      "setup": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 2.0813475839968305,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "model_residency": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now    \n",
+      "task_start_offset_s": 10.855167708999943,
+      "normal_protocol_completion": false,
+      "duration_seconds": 181.94315941701643,
+      "termination_reason": "timeout",
+      "returncode": -9,
+      "protocol_complete": false,
+      "protocol_error": null,
+      "invalid_records": 0,
+      "agent_steps": 6,
+      "tool_calls": 6,
+      "tool_errors": 0,
+      "generated_tokens": 2243,
+      "budget_exhausted": null,
+      "budget_unavailable": null,
+      "cleanup_error": null,
+      "sandbox_stop": "succeeded",
+      "error": null,
+      "recovery": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 2.672971540974686,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "trace": {
+        "first_direct_edit_s": 99.169,
+        "last_direct_edit_s": 158.82,
+        "source_mtime_s": 158.813,
+        "source_sha256": "ec06e607963730000ff8016b1e1635876b7e484868f84315b8827f2374d62ea2",
+        "source_syntax_valid": true,
+        "truncated": false
+      },
+      "reasoning_parts": 0,
+      "shell_failures": 0,
+      "artifact_changed": true,
+      "verification": {
+        "worker": "orn-adapt-verify-0bc9c04d",
+        "independently_verified": false,
+        "setup": {
+          "status": "passed",
+          "returncode": 0,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 2.038628874986898,
+          "error": null,
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.9353464580199216,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": false
+      },
+      "functional_acceptance": "mismatch"
+    },
+    {
+      "worker": "orn-adapt-fix-0d69d036",
+      "thinking": true,
+      "correction": true,
+      "setup": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 2.1149252080067527,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "model_residency": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now    \n",
+      "task_start_offset_s": 220.67816120901261,
+      "normal_protocol_completion": false,
+      "duration_seconds": 336.05011645899503,
+      "termination_reason": "timeout",
+      "returncode": -9,
+      "protocol_complete": false,
+      "protocol_error": null,
+      "invalid_records": 0,
+      "agent_steps": 1,
+      "tool_calls": 2,
+      "tool_errors": 0,
+      "generated_tokens": 87,
+      "budget_exhausted": null,
+      "budget_unavailable": null,
+      "cleanup_error": null,
+      "sandbox_stop": "succeeded",
+      "error": null,
+      "recovery": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 2.086748959001852,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "trace": {
+        "first_direct_edit_s": null,
+        "last_direct_edit_s": null,
+        "source_mtime_s": -4.264,
+        "source_sha256": "ec06e607963730000ff8016b1e1635876b7e484868f84315b8827f2374d62ea2",
+        "source_syntax_valid": true,
+        "truncated": false
+      },
+      "reasoning_parts": 2,
+      "shell_failures": 0,
+      "artifact_changed": false,
+      "verification": {
+        "worker": "orn-adapt-verify-e5309d92",
+        "independently_verified": false,
+        "setup": {
+          "status": "passed",
+          "returncode": 0,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 1.5874188340094406,
+          "error": null,
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 2.0309793329797685,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": false
+      },
+      "functional_acceptance": "mismatch"
+    }
+  ],
+  "workers": {
+    "orn-adapt-initial-d9df8c81": {
+      "role": "initial",
+      "created": true,
+      "final_state": "stopped"
+    },
+    "orn-adapt-verify-0bc9c04d": {
+      "role": "verify",
+      "created": true,
+      "final_state": "stopped"
+    },
+    "orn-adapt-fix-0d69d036": {
+      "role": "fix",
+      "created": true,
+      "final_state": "stopped"
+    },
+    "orn-adapt-verify-e5309d92": {
+      "role": "verify",
+      "created": true,
+      "final_state": "stopped"
+    }
+  },
+  "independently_verified": false,
+  "task_sha256": "c69962dc502362efde62cf51e15504183ab4ffa005dcb0d3eded683458b0e356",
+  "profile_sha256": "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc",
+  "starting_files_sha256": "19b5618659b213b269b6ffeb2369e84c341252aa52fe410c0f5eb415d912a771",
+  "limits": {
+    "context_window": 49152,
+    "context_soft_limit": 49152,
+    "max_steps": 64,
+    "max_attempt_generated_tokens": 8192,
+    "max_task_generated_tokens": 8192
+  },
+  "task_seconds": 600,
+  "initial_cap": 180,
+  "verification_reserve_seconds": 45,
+  "first_attempt_acceptance": "mismatch",
+  "status": "mismatch",
+  "correction_check_id": "async-rate-limiter.canonical",
+  "correction_acceptance": "mismatch",
+  "total_seconds": 570.2814466670097,
+  "finished_at": "2026-12-01T21:24:39+01:00",
+  "final_functional_acceptance": false
+}

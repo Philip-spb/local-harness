@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "case": "csv-parser",
+  "sandbox": "orn-nothink-csv-parser-46121d",
+  "model": "ollama/ornith-1.5:9b",
+  "mode": "standalone",
+  "profile": "python-lightweight",
+  "profile_sha256": "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc",
+  "task_sha256": "79f4ae5093295a8244467b5a9254a545554432f0ebb223f396f8f7f0dd85c4ee",
+  "starting_files_sha256": "d049bee3fc9bd3c55bdd350c46c16a1720d63cd133865548f8b542e27f7276d8",
+  "status": "timeout",
+  "outcome": "timeout",
+  "error": null,
+  "functional_pass": null,
+  "first_attempt_success": null,
+  "final_success": false,
+  "verification_level": "shared_sandbox",
+  "independently_verified": false,
+  "limits": {
+    "task_timeout_seconds": 300,
+    "agent_timeout_seconds": 270,
+    "attempt_limit": 1,
+    "reactive_budgets_enforced": false,
+    "reactive_budget_targets": {
+      "context_window": 49152,
+      "context_soft_limit": 29000,
+      "max_steps": 12,
+      "max_attempt_generated_tokens": 8192,
+      "max_task_generated_tokens": 8192
+    }
+  },
+  "exhausted_budget": null,
+  "unavailable_budget": null,
+  "duration_seconds": 275.16333029197995,
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 2.8555355420103297,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "cleanup": {
+    "status": "succeeded",
+    "returncode": 0
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "agent": {
+        "events": {
+          "session_id": "ses_dce00b5beffedUxwKhZIl8qWKs",
+          "tool_calls": [
+            {
+              "name": "read",
+              "call_id": "B4oRqoodoi319wDy2AAmuEQOuVDbNnIO",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "V0qlOl3ILhcUJRp6ly7cEjYzlnmdXxrs",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "VRhD0P5KrxEbPKj3VeX1ACOatKstRBO2",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "HI55Z9UOXmd7te4NDvvBz2uTLPxGfXTe",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "lI92UJe7irQrsqXzFJYLutfHC4UBQZh4",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "y3saYobxozJ3Jm0ZwJzafoy6ESZJxnEA",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "GSnaAUKwiniM8OgIiIadirn5dJbLKgzQ",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "m4ChOOpz35WdM6bLmQukqj38x2lByyVs",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "fGyZQ0uQOsdoXWIwnyTe5ouDswmGDo0N",
+              "status": "completed"
+            },
+            {
+              "name": "edit",
+              "call_id": "vSe5L1BomGkxTYNChRUqBEezVHL5b3t3",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "hqznwzTqBlM7gAPlYlZQekN4iPkx3epD",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "gLzyNVkRlgK5OkY48Pe3CrOyzhwz1oxx",
+              "status": "completed"
+            },
+            {
+              "name": "edit",
+              "call_id": "PcCZJArtgOOa19JhQ41XZbWvi7J2jjix",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "mU4JVYWoeARUdObXZ5J8grEB36FasyIj",
+              "status": "completed"
+            },
+            {
+              "name": "edit",
+              "call_id": "eBhfFaBaNFdvs077VdBevQvlBSl0TaLo",
+              "status": "completed"
+            },
+            {
+              "name": "edit",
+              "call_id": "QnAdsSHBQojL43gb94FVqWBCobpoPP4W",
+              "status": "completed"
+            }
+          ],
+          "omitted_tool_calls": 0,
+          "tool_errors": 0,
+          "tokens": {
+            "input": 7844,
+            "output": 3487,
+            "reasoning": 0,
+            "cache_read": 131928,
+            "cache_write": 0
+          },
+          "observed_tokens": {
+            "input": 7844,
+            "output": 3487,
+            "reasoning": 0,
+            "cache_read": 131928,
+            "cache_write": 0
+          },
+          "accepted_steps": 15,
+          "budget_usage": {
+            "observed_steps": 15,
+            "latest_context_estimate": 11317,
+            "peak_context_estimate": 11317,
+            "steps_with_context_estimate": 15,
+            "generated_tokens": 3487,
+            "observed_generated_tokens": 3487,
+            "metric_basis": "opencode_ollama_chat_usage"
+          },
+          "missing_token_fields": [],
+          "malformed_token_fields": [],
+          "finish_reason": "tool-calls",
+          "agent_error": null,
+          "text_tail": "I'll start by reading the implementation file and smoke check.\n\nNow I'll implement the function.\n\nNow let me exercise the edge cases described in the spec.\n\nThe test literal `007` is invalid Python, not my code. Let me fix the test.\n\nThe `expect((ValueError,), lambda: ...)` pattern raises during assertion rather than catching. Let me rewrite the checks to catch exceptions.\n\nThat first line has a bug in my test (`and`). Let me use a cleaner script.\n\nLet me clean up that test line.\n\nRunning from a different file doesn't pick up the module. Let me use PYTHONPATH.\n\nMy test guard asserts `f(\"\") == []`, but empty input has no header so it correctly raises. That guard is wrong in my test. Let me fix it.\n\nMy `raises` helper ignores the passed function's signature. Let me simplify it.\n\nI introduced a stray non-ASCII comma. Let me fix it.\n\n",
+          "invalid_records": 0,
+          "protocol_error": null,
+          "text_truncated": false
+        },
+        "termination_reason": "timeout",
+        "returncode": -9,
+        "protocol_complete": false,
+        "duration_seconds": 271.8895881669887,
+        "stderr_tail": "",
+        "error": null,
+        "sandbox_stop": "succeeded",
+        "cleanup_error": null,
+        "stderr_truncated": false,
+        "budgets": {
+          "context_window": 49152,
+          "context_soft_limit": 29000,
+          "max_steps": 12,
+          "max_attempt_generated_tokens": 8192,
+          "max_task_generated_tokens": 8192
+        },
+        "prior_task_generated_tokens": 0,
+        "exhausted_budget": null,
+        "unavailable_budget": null,
+        "budget_enforcement_seconds": null
+      },
+      "verification": []
+    }
+  ],
+  "attempt_count": 1,
+  "agent_steps": 15,
+  "tool_calls": 16,
+  "tool_errors": 0,
+  "tool_errors_in_completed_sessions": 0,
+  "tokens": {
+    "input": 7844,
+    "output": 3487,
+    "reasoning": 0,
+    "cache_read": 131928,
+    "cache_write": 0
+  },
+  "observed_tokens": {
+    "input": 7844,
+    "output": 3487,
+    "reasoning": 0,
+    "cache_read": 131928,
+    "cache_write": 0
+  },
+  "budget_usage": {
+    "observed_steps": 15,
+    "latest_context_estimate": 11317,
+    "peak_context_estimate": 11317,
+    "steps_with_context_estimate": 15,
+    "generated_tokens": 3487,
+    "observed_generated_tokens": 3487,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "execution_seconds": 271.8895881669887,
+  "verification_seconds": 0
+}

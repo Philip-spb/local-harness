@@ -1,0 +1,38 @@
+import csv
+import io
+
+
+def parse_inventory(text: str) -> list[tuple[str, int]]:
+    reader = csv.reader(io.StringIO(text), strict=True)
+    rows = list(reader)
+
+    if not rows or rows[0] != ["sku", "quantity"]:
+        raise ValueError("missing or wrong header")
+
+    data = rows[1:]
+
+    seen = set()
+    result = []
+    for row in data:
+        if len(row) != 2:
+            raise ValueError("invalid record field count")
+        if row == []:
+            continue
+        if all(field.strip() == "" for field in row):
+            continue
+        sku = row[0].strip()
+        quantity_field = row[1].strip()
+
+        if sku == "":
+            raise ValueError("invalid SKU")
+
+        if sku in seen:
+            raise ValueError("duplicate SKU")
+        seen.add(sku)
+
+        if not quantity_field or not quantity_field.isdigit():
+            raise ValueError("invalid quantity")
+
+        result.append((sku, int(quantity_field)))
+
+    return result

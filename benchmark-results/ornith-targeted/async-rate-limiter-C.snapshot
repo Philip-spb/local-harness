@@ -1,0 +1,107 @@
+import asyncio
+import math
+from collections import deque
+
+
+class _Cancelled(Exception):
+    """Propagated cancellation marker for acquire(); distinguishes a
+    cancelled waiting call from a completed grant."""
+
+
+class RateLimiter:
+    """Deterministic async sliding-window rate limiter.
+
+    Up to ``limit`` successful acquisitions are permitted within any
+    ``period``-second sliding window. An acquisition granted at time ``t``
+    stops counting at ``t + period``, so the first ``limit`` calls may all
+    proceed at the same instant. When full, ``acquire`` awaits ``sleep`` for
+    the remaining time until the oldest grant expires, then rechecks using
+    ``clock``. Cancelling a waiting call charges no grant and leaves no
+    dangling timer that would wake other waiters. No FIFO guarantee is made
+    and only the standard library is used.
+    """
+
+    def __init__(self, limit, period, *, clock, sleep):
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+            raise ValueError(f"limit must be a positive int, got {limit!r}")
+        if (
+            isinstance(period, bool)
+            or not isinstance(period, (int, float))
+            or not math.isfinite(period)
+            or period <= 0
+        ):
+            raise ValueError(f"period must be a positive finite number, got {period!r}")
+        if not callable(clock):
+            raise ValueError(f"clock must be callable, got {clock!r}")
+        if not callable(sleep):
+            raise ValueError(f"sleep must be callable, got {sleep!r}")
+
+        self._limit = limit
+        self._period = period
+        self._clock = clock
+        self._sleep = sleep
+        self._grants = deque()  # timestamps (seconds) of outstanding grants
+        self._waiting = 0  # number of acquire() calls currently in progress
+        self._wake = None  # pending internal sleep() handle, if any
+        self._bail = False  # set when a call abandons waiting (cancelled/aborted)
+
+    def _now(self):
+        return self._clock()
+
+    def _reap(self, up_to):
+        """Drop grants that have expired (grant_expire <= up_to)."""
+        while self._grants and self._grants[0] + self._period <= up_to:
+            self._grants.popleft()
+
+    def _is_full(self, t):
+        self._reap(t)
+        return len(self._grants) >= self._limit
+
+    async def acquire(self):
+        self._waiting += 1
+        try:
+            while self._should_wait(self._now()):
+                deadline = self._next_deadline(self._now())
+                self._wake = self._sleep(deadline)
+                try:
+                    await self._wake
+                except exceptions.CancelledError as e:
+                    raise _Cancelled from e
+                # Wakeup: resolve and recheck. Cancellation may have happened
+                # mid-wait; bail out without charging or releasing a slot.
+                if self._bail:
+                    self._wake = None
+                    await self._raise(_Cancelled)
+                self._wake = None
+                deadline = self._next_deadline(self._now())
+                if deadline is None or not self._should_wait(self._now()):
+                    await self._release()
+                    await self._grant(self._now())
+                    return None
+                deadline = self._next_deadline(self._now())
+                self._wake = self._sleep(deadline)
+        finally:
+            self._verify_ok()
+            self._waiting -= 1
+
+    async def _release(self):
+        """Remove any grant this call held (it did not complete in time)."""
+        if self._expired_at is not None and self._now() < self._expired_at:
+            t = self._expired_at
+            self._expired_at = None
+            self._reap(t)
+
+    async def _grant(self, t):
+        self._grants.append(t)
+        self._expired_at = t + self._period
+
+    def _next_deadline(self, t):
+        if self._grants and not self._should_wait(t):
+            return None  # a slot is free right now; no need to schedule
+        if self._grants:
+            oldest = self._grants[0]
+            return oldest + self._period
+        return None  # nothing outstanding; nothing to wait on
+
+    def _should_wait(self, t):
+        return self._is_full(t) and self._waiting > 1
