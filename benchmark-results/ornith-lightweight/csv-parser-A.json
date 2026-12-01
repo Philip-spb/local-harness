@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "case": "csv-parser",
+  "sandbox": "orn-light-csv-parser-a",
+  "model": "ollama/ornith-1.5:9b",
+  "mode": "standalone",
+  "profile": null,
+  "profile_sha256": null,
+  "task_sha256": "79f4ae5093295a8244467b5a9254a545554432f0ebb223f396f8f7f0dd85c4ee",
+  "starting_files_sha256": "d049bee3fc9bd3c55bdd350c46c16a1720d63cd133865548f8b542e27f7276d8",
+  "status": "timeout",
+  "outcome": "timeout",
+  "error": null,
+  "functional_pass": null,
+  "first_attempt_success": null,
+  "final_success": false,
+  "verification_level": "shared_sandbox",
+  "independently_verified": false,
+  "limits": {
+    "task_timeout_seconds": 300,
+    "agent_timeout_seconds": 270,
+    "attempt_limit": 1,
+    "reactive_budgets_enforced": false,
+    "reactive_budget_targets": {
+      "context_window": 49152,
+      "context_soft_limit": 29000,
+      "max_steps": 12,
+      "max_attempt_generated_tokens": 8192,
+      "max_task_generated_tokens": 8192
+    }
+  },
+  "exhausted_budget": null,
+  "unavailable_budget": null,
+  "duration_seconds": 273.63387279197923,
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 2.1966263330250513,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "cleanup": {
+    "status": "succeeded",
+    "returncode": 0
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "agent": {
+        "events": {
+          "session_id": "ses_dcf7aa2cbffeEi0OqdYtqdLeeh",
+          "tool_calls": [
+            {
+              "name": "read",
+              "call_id": "wavTTHBymCrX0ffFh2OpRhuh21lB4ghl",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "xRvzYRJrrXmtoj5tu7OkwitpRHELMWKC",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "rVeiVW4OozVry45ZuYAzihWZFxaBJqRT",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "9Ad5IApYnabgxlz73hph1pdUW241T1up",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "9HROmAY4oQupWLk6CkCPqwNdZ6Zsx8lK",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "KyDsWNMwOzRLc2WnMdHhjGX5BKWsBXRs",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "J7cjD9f563zaMdc4ETlEvAqQUR3sep37",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "wraWzPzPIbEbE98WS0LF4VH1hLBL79jQ",
+              "status": "completed"
+            }
+          ],
+          "omitted_tool_calls": 0,
+          "tool_errors": 0,
+          "tokens": {
+            "input": 7978,
+            "output": 4317,
+            "reasoning": 0,
+            "cache_read": 42564,
+            "cache_write": 0
+          },
+          "observed_tokens": {
+            "input": 7978,
+            "output": 4317,
+            "reasoning": 0,
+            "cache_read": 42564,
+            "cache_write": 0
+          },
+          "accepted_steps": 7,
+          "budget_usage": {
+            "observed_steps": 7,
+            "latest_context_estimate": 8260,
+            "peak_context_estimate": 10122,
+            "steps_with_context_estimate": 7,
+            "generated_tokens": 4317,
+            "observed_generated_tokens": 4317,
+            "metric_basis": "opencode_ollama_chat_usage"
+          },
+          "missing_token_fields": [],
+          "malformed_token_fields": [],
+          "finish_reason": null,
+          "agent_error": null,
+          "text_tail": "I'll start by exploring the workspace to understand the structure and find the relevant files.\n\nLet me explore the csv module's behavior for edge cases before implementing.\n\n",
+          "invalid_records": 0,
+          "protocol_error": null,
+          "text_truncated": false
+        },
+        "termination_reason": "timeout",
+        "returncode": -9,
+        "protocol_complete": false,
+        "duration_seconds": 271.1683706250042,
+        "stderr_tail": "",
+        "error": null,
+        "sandbox_stop": "succeeded",
+        "cleanup_error": null,
+        "stderr_truncated": false,
+        "budgets": {
+          "context_window": 49152,
+          "context_soft_limit": 29000,
+          "max_steps": 12,
+          "max_attempt_generated_tokens": 8192,
+          "max_task_generated_tokens": 8192
+        },
+        "prior_task_generated_tokens": 0,
+        "exhausted_budget": null,
+        "unavailable_budget": null,
+        "budget_enforcement_seconds": null
+      },
+      "verification": []
+    }
+  ],
+  "attempt_count": 1,
+  "agent_steps": 7,
+  "tool_calls": 8,
+  "tool_errors": 0,
+  "tool_errors_in_completed_sessions": 0,
+  "tokens": {
+    "input": 7978,
+    "output": 4317,
+    "reasoning": 0,
+    "cache_read": 42564,
+    "cache_write": 0
+  },
+  "observed_tokens": {
+    "input": 7978,
+    "output": 4317,
+    "reasoning": 0,
+    "cache_read": 42564,
+    "cache_write": 0
+  },
+  "budget_usage": {
+    "observed_steps": 7,
+    "latest_context_estimate": 8260,
+    "peak_context_estimate": 10122,
+    "steps_with_context_estimate": 7,
+    "generated_tokens": 4317,
+    "observed_generated_tokens": 4317,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "execution_seconds": 271.1683706250042,
+  "verification_seconds": 0
+}

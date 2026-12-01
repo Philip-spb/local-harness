@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "case": "async-rate-limiter",
+  "sandbox": "orn-light-async-rate-limiter-d",
+  "model": "ollama/ornith-1.5:9b",
+  "mode": "harness",
+  "profile": "python-lightweight",
+  "profile_sha256": "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc",
+  "task_sha256": "c69962dc502362efde62cf51e15504183ab4ffa005dcb0d3eded683458b0e356",
+  "starting_files_sha256": "19b5618659b213b269b6ffeb2369e84c341252aa52fe410c0f5eb415d912a771",
+  "status": "timeout",
+  "outcome": "timeout",
+  "error": null,
+  "functional_pass": null,
+  "first_attempt_success": null,
+  "final_success": false,
+  "verification_level": "shared_sandbox",
+  "independently_verified": false,
+  "limits": {
+    "task_timeout_seconds": 300,
+    "agent_timeout_seconds": 270,
+    "attempt_limit": 2,
+    "reactive_budgets_enforced": true,
+    "reactive_budget_targets": {
+      "context_window": 49152,
+      "context_soft_limit": 29000,
+      "max_steps": 12,
+      "max_attempt_generated_tokens": 8192,
+      "max_task_generated_tokens": 8192
+    }
+  },
+  "exhausted_budget": null,
+  "unavailable_budget": null,
+  "duration_seconds": 273.61146300000837,
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 1.5902399999904446,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "cleanup": {
+    "status": "succeeded",
+    "returncode": 0
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "agent": {
+        "events": {
+          "session_id": "ses_dcf71fdebffenadIlX4JZtuF1x",
+          "tool_calls": [
+            {
+              "name": "read",
+              "call_id": "rrlchx7CTYPJyhfinseqQLcarBRq27b0",
+              "status": "completed"
+            },
+            {
+              "name": "glob",
+              "call_id": "PYXbtEIVDFl3xwWVBYvp22dXBs2JXcDT",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "YbRpTu8DdXiDG8nM1dexmSop3kfwReqI",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "2z8NrrsKNFiZ2oHVMqp6vkxMQs0dSVQ2",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "qQ3dqbTbY99StF55gy1AkugXwbQpbjbq",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "y98b8ouMJ4B9LObpUwgkMfp8EzZ30cIb",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "vyRGhl7n8FaskrvOog9GKwGktpMUHd6y",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "twhl2D0CKpJDgY6uReeYOk0L2oNro9Fz",
+              "status": "completed"
+            }
+          ],
+          "omitted_tool_calls": 0,
+          "tool_errors": 0,
+          "tokens": {
+            "input": 3347,
+            "output": 3752,
+            "reasoning": 0,
+            "cache_read": 43638,
+            "cache_write": 0
+          },
+          "observed_tokens": {
+            "input": 3347,
+            "output": 3752,
+            "reasoning": 0,
+            "cache_read": 43638,
+            "cache_write": 0
+          },
+          "accepted_steps": 6,
+          "budget_usage": {
+            "observed_steps": 6,
+            "latest_context_estimate": 9497,
+            "peak_context_estimate": 9497,
+            "steps_with_context_estimate": 6,
+            "generated_tokens": 3752,
+            "observed_generated_tokens": 3752,
+            "metric_basis": "opencode_ollama_chat_usage"
+          },
+          "missing_token_fields": [],
+          "malformed_token_fields": [],
+          "finish_reason": null,
+          "agent_error": null,
+          "text_tail": "",
+          "invalid_records": 0,
+          "protocol_error": null,
+          "text_truncated": false
+        },
+        "termination_reason": "timeout",
+        "returncode": -9,
+        "protocol_complete": false,
+        "duration_seconds": 271.29619645900675,
+        "stderr_tail": "",
+        "error": null,
+        "sandbox_stop": "succeeded",
+        "cleanup_error": null,
+        "stderr_truncated": false,
+        "budgets": {
+          "context_window": 49152,
+          "context_soft_limit": 29000,
+          "max_steps": 12,
+          "max_attempt_generated_tokens": 8192,
+          "max_task_generated_tokens": 8192
+        },
+        "prior_task_generated_tokens": 0,
+        "exhausted_budget": null,
+        "unavailable_budget": null,
+        "budget_enforcement_seconds": null
+      },
+      "verification": []
+    }
+  ],
+  "attempt_count": 1,
+  "agent_steps": 6,
+  "tool_calls": 8,
+  "tool_errors": 0,
+  "tool_errors_in_completed_sessions": 0,
+  "tokens": {
+    "input": 3347,
+    "output": 3752,
+    "reasoning": 0,
+    "cache_read": 43638,
+    "cache_write": 0
+  },
+  "observed_tokens": {
+    "input": 3347,
+    "output": 3752,
+    "reasoning": 0,
+    "cache_read": 43638,
+    "cache_write": 0
+  },
+  "budget_usage": {
+    "observed_steps": 6,
+    "latest_context_estimate": 9497,
+    "peak_context_estimate": 9497,
+    "steps_with_context_estimate": 6,
+    "generated_tokens": 3752,
+    "observed_generated_tokens": 3752,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "execution_seconds": 271.29619645900675,
+  "verification_seconds": 0
+}

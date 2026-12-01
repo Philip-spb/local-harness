@@ -21,6 +21,8 @@ from local_harness.task import TaskDefinition, VerificationCommand, load_task
 from local_harness.verification import VerificationResult, verify
 
 CASES = Path(__file__).resolve().parent / "cases"
+PROFILES = Path(__file__).resolve().parents[1] / "profiles"
+PROFILE_NAMES = ("python-lightweight",)
 MODELS = {"ornith": "ollama/ornith-1.5:9b", "qwen": "ollama/qwen3.5:9b"}
 ROOT = "/home/agent/workspace"
 WORKDIR = f"{ROOT}/benchmark-case"
@@ -90,8 +92,6 @@ def outcome(status: str, attempts: list[AttemptResult]) -> str:
             return "agent_limit"
         if agent.termination_reason in ("preflight_error", "launch_error", "io_error"):
             return "infrastructure_error"
-        if any(tool.status == "error" for tool in agent.events.tool_calls):
-            return "agent_tool_error"
         if agent.termination_reason == "invalid_output":
             return "protocol_error"
         return "agent_or_provider_error"
@@ -122,6 +122,12 @@ def metrics(attempts: list[AttemptResult]) -> dict[str, object]:
         "tool_calls": sum(
             len(a.agent.events.tool_calls) + a.agent.events.omitted_tool_calls
             for a in attempts
+        ),
+        "tool_errors": sum(a.agent.events.tool_errors for a in attempts),
+        "tool_errors_in_completed_sessions": sum(
+            a.agent.events.tool_errors
+            for a in attempts
+            if a.agent.termination_reason == "completed" and a.agent.protocol_complete
         ),
         "tokens": totals,
         "observed_tokens": observed,
@@ -167,6 +173,7 @@ def run_case(
     sandbox: str,
     *,
     cancel: Event | None = None,
+    profile: str | None = None,
 ) -> dict[str, object]:
     task_path = case / "task.json"
     task = load_task(task_path)
@@ -175,11 +182,26 @@ def run_case(
         for file in sorted((case / "start").glob("*.py"))
     }
     payload = json.dumps(files, ensure_ascii=True)
+    staged = files.copy()
+    profile_hash = None
+    if profile is not None:
+        if profile not in PROFILE_NAMES:
+            raise ValueError(f"unknown benchmark profile: {profile}")
+        content = (PROFILES / profile / "AGENTS.md").read_bytes()
+        staged["AGENTS.md"] = content.decode("utf-8")
+        profile_hash = hashlib.sha256(content).hexdigest()
     config = RunnerConfig(sandbox=sandbox, model=model, workdir=WORKDIR, budgets=LIMITS)
     start = time.monotonic()
     setup = verify(
         VerificationCommand(
-            ("/usr/local/bin/python3", "-I", "-B", "-c", SETUP, payload)
+            (
+                "/usr/local/bin/python3",
+                "-I",
+                "-B",
+                "-c",
+                SETUP,
+                json.dumps(staged, ensure_ascii=True),
+            )
         ),
         replace(config, workdir=ROOT),
         cancel=cancel,
@@ -215,6 +237,8 @@ def run_case(
         "sandbox": sandbox,
         "model": model,
         "mode": mode,
+        "profile": profile,
+        "profile_sha256": profile_hash,
         "task_sha256": hashlib.sha256(task_path.read_bytes()).hexdigest(),
         "starting_files_sha256": hashlib.sha256(payload.encode()).hexdigest(),
         "status": status,
@@ -260,6 +284,7 @@ def main() -> int:
     parser.add_argument(
         "--output", required=True, type=Path, help="new JSON result file"
     )
+    parser.add_argument("--profile", choices=PROFILE_NAMES)
     args = parser.parse_args()
     state = Path.home() / ".local-harness-benchmark"
     state.mkdir(mode=0o700, exist_ok=True)
@@ -286,6 +311,7 @@ def main() -> int:
                     args.mode,
                     args.fresh_sandbox,
                     cancel=cancel,
+                    profile=args.profile,
                 )
                 json.dump(result, output, indent=2)
                 output.write("\n")

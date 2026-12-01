@@ -153,6 +153,40 @@ def test_run_aggregates_steps_and_preserves_argument_boundaries(child):
     stop.assert_not_called()
 
 
+@pytest.mark.parametrize("generation_limit", [1, 8192])
+def test_tool_error_can_recover_to_valid_completion(child, generation_limit):
+    configure, _, _, stop = child
+    configure(
+        event("step_start")
+        + event("tool_use", tool="glob", id="x", state={"status": "error"})
+        + event(
+            "step_finish",
+            reason="tool-calls",
+            tokens={
+                "input": 1,
+                "output": 1,
+                "reasoning": 0,
+                "cache": {"read": 0, "write": 0},
+            },
+        )
+        + step(message="next")
+    )
+    result = run(
+        "prompt",
+        RunnerConfig(budgets=BudgetLimits(max_task_generated_tokens=generation_limit)),
+    )
+    assert result.events.agent_error is None
+    assert result.events.tool_errors == 1
+    if generation_limit == 1:
+        assert result.termination_reason == "budget_exhausted"
+        assert not result.protocol_complete and result.events.accepted_steps == 1
+        stop.assert_called_once()
+    else:
+        assert result.termination_reason == "completed" and result.protocol_complete
+        assert result.events.accepted_steps == 2
+        stop.assert_not_called()
+
+
 @pytest.mark.parametrize(
     ("stdout", "code", "reason"),
     [
@@ -168,7 +202,7 @@ def test_run_aggregates_steps_and_preserves_argument_boundaries(child):
             event("step_start")
             + event("tool_use", tool="shell", id="x", state={"status": "error"}),
             0,
-            "agent_error",
+            "invalid_output",
         ),
         (step("tool-calls"), 0, "invalid_output"),
         (step("unknown"), 0, "invalid_output"),

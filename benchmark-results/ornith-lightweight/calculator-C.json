@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "case": "calculator",
+  "sandbox": "orn-light-calculator-c",
+  "model": "ollama/ornith-1.5:9b",
+  "mode": "harness",
+  "profile": null,
+  "profile_sha256": null,
+  "task_sha256": "4c7086e8b4a4d89431df384675f83acab332af86a074e1c8233953b7b0aee553",
+  "starting_files_sha256": "7d34bccf164741de5993a50d6eb4f80596b533f2f04c9f1d695eb9cd04bf7938",
+  "status": "functional_checks_passed",
+  "outcome": "success",
+  "error": null,
+  "functional_pass": true,
+  "first_attempt_success": true,
+  "final_success": true,
+  "verification_level": "shared_sandbox",
+  "independently_verified": false,
+  "limits": {
+    "task_timeout_seconds": 300,
+    "agent_timeout_seconds": 270,
+    "attempt_limit": 2,
+    "reactive_budgets_enforced": true,
+    "reactive_budget_targets": {
+      "context_window": 49152,
+      "context_soft_limit": 29000,
+      "max_steps": 12,
+      "max_attempt_generated_tokens": 8192,
+      "max_task_generated_tokens": 8192
+    }
+  },
+  "exhausted_budget": null,
+  "unavailable_budget": null,
+  "duration_seconds": 153.87586641599773,
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 2.1854274579964112,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "cleanup": {
+    "status": "succeeded",
+    "returncode": 0
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "agent": {
+        "events": {
+          "session_id": "ses_dcf8b7b5cffejQcXz7PWVKusXb",
+          "tool_calls": [
+            {
+              "name": "read",
+              "call_id": "8WTuLhoMHPHCiFYk0rOJSap6wRG7T8i5",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "cKea9Nhl1J9uiAsLEgHImwxT3wa2cmL1",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "881XdLVJs7LPVZT5jG11pH3Zes5P8i5j",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "cgkHx2up9KfX4COOcXXGiYT2OL3Mb8lr",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "zmFlGmPTzACAT0ydORPEZ3DmFPU5ErrO",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "2etGVRdE0DMchghGESNgY7DXkliHI1KY",
+              "status": "completed"
+            }
+          ],
+          "omitted_tool_calls": 0,
+          "tool_errors": 0,
+          "tokens": {
+            "input": 7474,
+            "output": 1989,
+            "reasoning": 0,
+            "cache_read": 34186,
+            "cache_write": 0
+          },
+          "observed_tokens": {
+            "input": 7474,
+            "output": 1989,
+            "reasoning": 0,
+            "cache_read": 34186,
+            "cache_write": 0
+          },
+          "accepted_steps": 6,
+          "budget_usage": {
+            "observed_steps": 6,
+            "latest_context_estimate": 7674,
+            "peak_context_estimate": 7777,
+            "steps_with_context_estimate": 6,
+            "generated_tokens": 1989,
+            "observed_generated_tokens": 1989,
+            "metric_basis": "opencode_ollama_chat_usage"
+          },
+          "missing_token_fields": [],
+          "malformed_token_fields": [],
+          "finish_reason": "stop",
+          "agent_error": null,
+          "text_tail": "I'll start by exploring the workspace to understand its structure.\n\nI can see the bugs. Let me fix `calculator.py`:\n\n- `add` subtracts instead of adding\n- `divide` uses floor division instead of true division\n- `mean` doesn't validate an empty iterable and relies on `len()` (which can't be called twice/composed with `sum` safely for one-shot consumption)\n\nNow let me run the smoke check:\n\nThe smoke check passes. Let me run a quick verification of the edge cases mentioned in the requirements:\n\nAll checks pass. Here's what was wrong and what I fixed in `calculator.py` (only implementation file edited):\n\n- **`add`** \u2014 was `return a - b`; now `return a + b`.\n- **`divide`** \u2014 was floor division `a // b`; now true division `a / b` (preserves fractions like `7 / 2 == 3.5`), and raises `ZeroDivisionError` when the divisor is `0` (including `0.0`).\n- **`mean`** \u2014 now iterates the iterable once (counting as it sums so it's consumed exactly once), returns the arithmetic mean for negatives and fractional values, and raises `ValueError` for an empty iterable. Uses only the stdlib; the previous `len()` only worked for non-iterables and didn't validate emptiness.\n\nThe public smoke check runs clean:\n```\n$ python3 -B smoke.py\nsmoke check passed\n```",
+          "invalid_records": 0,
+          "protocol_error": null,
+          "text_truncated": false
+        },
+        "termination_reason": "completed",
+        "returncode": 0,
+        "protocol_complete": true,
+        "duration_seconds": 148.52243337499385,
+        "stderr_tail": "",
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stderr_truncated": false,
+        "budgets": {
+          "context_window": 49152,
+          "context_soft_limit": 29000,
+          "max_steps": 12,
+          "max_attempt_generated_tokens": 8192,
+          "max_task_generated_tokens": 8192
+        },
+        "prior_task_generated_tokens": 0,
+        "exhausted_budget": null,
+        "unavailable_budget": null,
+        "budget_enforcement_seconds": null
+      },
+      "verification": [
+        {
+          "status": "passed",
+          "returncode": 0,
+          "stdout": "acceptance passed\n",
+          "stderr": "",
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 2.5577726249903208,
+          "error": null,
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": true
+        }
+      ]
+    }
+  ],
+  "attempt_count": 1,
+  "agent_steps": 6,
+  "tool_calls": 6,
+  "tool_errors": 0,
+  "tokens": {
+    "input": 7474,
+    "output": 1989,
+    "reasoning": 0,
+    "cache_read": 34186,
+    "cache_write": 0
+  },
+  "observed_tokens": {
+    "input": 7474,
+    "output": 1989,
+    "reasoning": 0,
+    "cache_read": 34186,
+    "cache_write": 0
+  },
+  "budget_usage": {
+    "observed_steps": 6,
+    "latest_context_estimate": 7674,
+    "peak_context_estimate": 7777,
+    "steps_with_context_estimate": 6,
+    "generated_tokens": 1989,
+    "observed_generated_tokens": 1989,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "execution_seconds": 148.52243337499385,
+  "verification_seconds": 2.5577726249903208
+}
