@@ -1,0 +1,23 @@
+{
+  "task_id": "python-kit-calculator",
+  "description": "Implement and verify arithmetic in a new guest directory.",
+  "implementation_prompt": "Create calculator.py in the current directory. Define add(a, b) to return a + b and divide(a, b) to return a / b, raising ZeroDivisionError when b is zero. Write only the module with those two functions. The harness will run the checks.",
+  "verification_commands": [
+    {
+      "argv": [
+        "/usr/local/bin/python3",
+        "-B",
+        "-c",
+        "from calculator import add, divide\nassert add(2, 3) == 5\nassert add(-5, 2) == -3\nassert divide(7, 2) == 3.5\nassert divide(-8, 2) == -4\ntry:\n    divide(1, 0)\nexcept ZeroDivisionError:\n    pass\nelse:\n    raise AssertionError('divide must raise ZeroDivisionError for a zero divisor')"
+      ],
+      "expected_exit_codes": [
+        0
+      ],
+      "expected_stdout": "",
+      "timeout_seconds": 30
+    }
+  ],
+  "agent_timeout_seconds": 300,
+  "task_timeout_seconds": 360,
+  "max_attempts": 1
+}

@@ -1,0 +1,83 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "ollama/ornith-1.5:9b",
+  "plugins": [],
+  "policies": [
+    {
+      "action": "provider.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "provider.use",
+      "resource": "ollama",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "websearch.use",
+      "resource": "*",
+      "effect": "deny"
+    }
+  ],
+  "compaction": {
+    "auto": true,
+    "background": false,
+    "buffer": 12000,
+    "keep": {
+      "tokens": 4000
+    }
+  },
+  "providers": {
+    "ollama": {
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://host.docker.internal:11434/v1",
+        "timeout": 1800000,
+        "headerTimeout": 900000,
+        "chunkTimeout": 900000,
+        "provider": "ollama"
+      },
+      "models": {
+        "ornith-1.5:9b": {
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 49152,
+            "input": 40960,
+            "output": 4096
+          }
+        },
+        "qwen3.5:9b": {
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 49152,
+            "input": 40960,
+            "output": 4096
+          }
+        }
+      }
+    }
+  }
+}
