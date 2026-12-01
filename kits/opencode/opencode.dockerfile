@@ -5,7 +5,7 @@ COPY --from=uv /uv /usr/local/bin/uv
 COPY requirements.txt /tmp/python-kit-requirements.txt
 ARG TARGETARCH
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends bash ca-certificates curl git vim-tiny \
+    && apt-get install -y --no-install-recommends bash ca-certificates curl git ripgrep vim-tiny \
     && rm -rf /var/lib/apt/lists/* \
     && ln -s /usr/bin/vim.tiny /usr/local/bin/vim \
     && uv pip install --system --no-cache --only-binary :all: --require-hashes -r /tmp/python-kit-requirements.txt \

@@ -59,8 +59,8 @@ files, the same per-model settings from the kit, and the same acceptance
 command. The prompt asks the agent to run the public smoke test, which covers
 representative behavior and can be run repeatedly within the session. The
 operator runs canonical acceptance from host-held source passed as an argument
-to Python inside the guest. The staging command sends only the starter files
-and public smoke test. Generated code runs only in the guest. Verification
+to Python inside the guest. The staging command sends the starter files, public smoke test, and any
+selected instruction profile. Generated code runs only in the guest. Verification
 inside an agent-modifiable guest is **functional evidence** with
 `independently_verified: false`. Guest processes and files can influence checks.
 
@@ -164,3 +164,16 @@ prompt complexity together. Direct requests also omitted OpenCode's system
 and tool context. The endpoint was reachable, and the cause of the
 tool-enabled timeout remains unresolved. Treat Qwen as exploratory until
 tool-enabled runs complete reliably under the paired benchmark conditions.
+
+## Optional Python instructions
+
+Add `--profile python-lightweight` to either benchmark mode to stage
+`profiles/python-lightweight/AGENTS.md` in the guest task directory before
+OpenCode starts. Omit the option for a baseline run. Results record the profile
+name and SHA-256 separately from the starter-file digest.
+
+The [controlled Ornith round](../benchmark-results/ornith-lightweight/run_round.py)
+runs the calculator pilot first. Its post-run read-only inspection uses OpenCode's
+stored initial instruction state to check the loaded path and content hash. It
+also records the first observed direct implementation edit and a source snapshot.
+These trace measurements are observational and do not enter the acceptance score.

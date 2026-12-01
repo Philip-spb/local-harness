@@ -41,6 +41,7 @@ class RunEvents:
     session_id: str | None = None
     tool_calls: list[ToolCall] = field(default_factory=list)
     omitted_tool_calls: int = 0
+    tool_errors: int = 0
     tokens: TokenUsage = field(default_factory=TokenUsage)
     observed_tokens: TokenUsage = field(default_factory=TokenUsage)
     accepted_steps: int = 0
@@ -241,4 +242,4 @@ class EventParser:
             else:
                 data.omitted_tool_calls += 1
             if status == "error":
-                data.agent_error = "OpenCode reported a tool error"
+                data.tool_errors += 1

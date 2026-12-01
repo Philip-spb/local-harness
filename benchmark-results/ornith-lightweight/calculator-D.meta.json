@@ -1,0 +1,194 @@
+{
+  "case": "calculator",
+  "arm": "D",
+  "started_at": "2026-12-01T08:19:14+01:00",
+  "policy": [
+    {
+      "id": "default-fs-read-allow-all",
+      "name": "default-fs-read-allow-all",
+      "policy_id": "local-policy",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "filesystem:read",
+      "decision": "allow",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "editable": false,
+      "provenance": {
+        "created_via": "default"
+      },
+      "actions": [
+        "fs:mount:read"
+      ]
+    },
+    {
+      "id": "default-fs-write-allow-all",
+      "name": "default-fs-write-allow-all",
+      "policy_id": "local-policy",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "filesystem:write",
+      "decision": "allow",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "editable": false,
+      "provenance": {
+        "created_via": "default"
+      },
+      "actions": [
+        "fs:mount:read",
+        "fs:mount:write"
+      ]
+    },
+    {
+      "id": "7619a145-9e18-498d-a593-6db7416a99e7",
+      "name": "7619a145-9e18-498d-a593-6db7416a99e7",
+      "policy_id": "f0d976b4-799e-4284-b9e7-305f7e43c57a",
+      "scope": "sandbox:orn-light-calculator-d",
+      "applies_to": "sandbox:orn-light-calculator-d",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn-light-calculator-d",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:get"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/api/tags"
+        }
+      ]
+    },
+    {
+      "id": "d3a9135a-eabc-4c2f-beb4-4b2a9060260c",
+      "name": "d3a9135a-eabc-4c2f-beb4-4b2a9060260c",
+      "policy_id": "f0d976b4-799e-4284-b9e7-305f7e43c57a",
+      "scope": "sandbox:orn-light-calculator-d",
+      "applies_to": "sandbox:orn-light-calculator-d",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn-light-calculator-d",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:post"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/api/show"
+        }
+      ]
+    },
+    {
+      "id": "0cbd8444-1269-40b2-b334-d5f585dc30b1",
+      "name": "0cbd8444-1269-40b2-b334-d5f585dc30b1",
+      "policy_id": "f0d976b4-799e-4284-b9e7-305f7e43c57a",
+      "scope": "sandbox:orn-light-calculator-d",
+      "applies_to": "sandbox:orn-light-calculator-d",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn-light-calculator-d",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:post"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/v1/chat/completions"
+        }
+      ]
+    },
+    {
+      "id": "default-deny-all",
+      "name": "default-deny-all",
+      "policy_name": "default-deny-all",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "network",
+      "decision": "deny",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "reason": "Implicit fallback when no applicable policy decides the request.",
+      "editable": false,
+      "actions": [
+        "net:connect:tcp",
+        "net:connect:udp"
+      ]
+    }
+  ],
+  "image_digest": "sha256:64c1ff19835714265054b6d615e93e00be9971d52f47a8b9ad0eb626aa3b777b",
+  "ripgrep": "ripgrep 13.0.0\n-SIMD -AVX (compiled)\n",
+  "opencode": "opencode v2.4.3\n",
+  "ollama_ps_at_start": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now    \n",
+  "exit_code": 0,
+  "evidence_status": "passed",
+  "evidence": {
+    "source_changed_at_stop": true,
+    "source_syntax_valid_at_stop": true,
+    "attempts": [
+      {
+        "profile_loaded": true,
+        "workspace_instruction_present": true,
+        "first_observed_file_tool_edit": {
+          "seconds_from_first_user_message": 53.346,
+          "assistant_steps_before": 2
+        },
+        "suspected_python_execute_calls": 0,
+        "stored_tool_errors": 0,
+        "tool_trace_truncated": false
+      }
+    ]
+  },
+  "final_sandbox_state": "stopped",
+  "finished_at": "2026-12-01T08:21:06+01:00"
+}

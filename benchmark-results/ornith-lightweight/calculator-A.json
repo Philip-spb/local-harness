@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "case": "calculator",
+  "sandbox": "orn-light-calculator-a",
+  "model": "ollama/ornith-1.5:9b",
+  "mode": "standalone",
+  "profile": null,
+  "profile_sha256": null,
+  "task_sha256": "4c7086e8b4a4d89431df384675f83acab332af86a074e1c8233953b7b0aee553",
+  "starting_files_sha256": "7d34bccf164741de5993a50d6eb4f80596b533f2f04c9f1d695eb9cd04bf7938",
+  "status": "functional_checks_passed",
+  "outcome": "success",
+  "error": null,
+  "functional_pass": true,
+  "first_attempt_success": true,
+  "final_success": true,
+  "verification_level": "shared_sandbox",
+  "independently_verified": false,
+  "limits": {
+    "task_timeout_seconds": 300,
+    "agent_timeout_seconds": 270,
+    "attempt_limit": 1,
+    "reactive_budgets_enforced": false,
+    "reactive_budget_targets": {
+      "context_window": 49152,
+      "context_soft_limit": 29000,
+      "max_steps": 12,
+      "max_attempt_generated_tokens": 8192,
+      "max_task_generated_tokens": 8192
+    }
+  },
+  "exhausted_budget": null,
+  "unavailable_budget": null,
+  "duration_seconds": 82.10253129199555,
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 2.5337457499990705,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "cleanup": {
+    "status": "succeeded",
+    "returncode": 0
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "agent": {
+        "events": {
+          "session_id": "ses_dcf886f2fffeQtVZyoExn4wBTZ",
+          "tool_calls": [
+            {
+              "name": "glob",
+              "call_id": "KBOVTI14AzyjspE7T2wQ6wMnsTJGc0qh",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "nJl9o8nhEXMkncvPTleJSlL36nMWAX75",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "Fn5nyMmTQW7gSnQlgtRJo1riz3k4yHzl",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "JMx9qqddCiv0R1QmkEssPS1rV2CnLkI1",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "tyP0tnjpPRCSsdDVBNxhKYKCslPwIIZa",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "Dm6H5aCKpBTAhUYQ5ifShWTRQCwHyhAF",
+              "status": "completed"
+            }
+          ],
+          "omitted_tool_calls": 0,
+          "tool_errors": 0,
+          "tokens": {
+            "input": 837,
+            "output": 1122,
+            "reasoning": 0,
+            "cache_read": 40735,
+            "cache_write": 0
+          },
+          "observed_tokens": {
+            "input": 837,
+            "output": 1122,
+            "reasoning": 0,
+            "cache_read": 40735,
+            "cache_write": 0
+          },
+          "accepted_steps": 6,
+          "budget_usage": {
+            "observed_steps": 6,
+            "latest_context_estimate": 7535,
+            "peak_context_estimate": 7535,
+            "steps_with_context_estimate": 6,
+            "generated_tokens": 1122,
+            "observed_generated_tokens": 1122,
+            "metric_basis": "opencode_ollama_chat_usage"
+          },
+          "missing_token_fields": [],
+          "malformed_token_fields": [],
+          "finish_reason": "stop",
+          "agent_error": null,
+          "text_tail": "I'll explore the workspace to find the calculator module and smoke check.\n\nLet me simplify the mean function before running the smoke check.\n\nThe calculator module is fixed and the smoke check passes. Summary of changes to `calculator.py`:\n\n- `add(a, b)`: now returns `a + b`.\n- `divide(a, b)`: returns true division (`a / b`) so fractional results are preserved, and raises `ZeroDivisionError` when `b == 0`.\n- `mean(values)`: consumes the iterable once via an iterator, returns the arithmetic mean, and raises `ValueError` on an empty iterable. Accepts negative and fractional operands.",
+          "invalid_records": 0,
+          "protocol_error": null,
+          "text_truncated": false
+        },
+        "termination_reason": "completed",
+        "returncode": 0,
+        "protocol_complete": true,
+        "duration_seconds": 76.08212741700117,
+        "stderr_tail": "",
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stderr_truncated": false,
+        "budgets": {
+          "context_window": 49152,
+          "context_soft_limit": 29000,
+          "max_steps": 12,
+          "max_attempt_generated_tokens": 8192,
+          "max_task_generated_tokens": 8192
+        },
+        "prior_task_generated_tokens": 0,
+        "exhausted_budget": null,
+        "unavailable_budget": null,
+        "budget_enforcement_seconds": null
+      },
+      "verification": [
+        {
+          "status": "passed",
+          "returncode": 0,
+          "stdout": "acceptance passed\n",
+          "stderr": "",
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 2.9536375000025146,
+          "error": null,
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": true
+        }
+      ]
+    }
+  ],
+  "attempt_count": 1,
+  "agent_steps": 6,
+  "tool_calls": 6,
+  "tool_errors": 0,
+  "tool_errors_in_completed_sessions": 0,
+  "tokens": {
+    "input": 837,
+    "output": 1122,
+    "reasoning": 0,
+    "cache_read": 40735,
+    "cache_write": 0
+  },
+  "observed_tokens": {
+    "input": 837,
+    "output": 1122,
+    "reasoning": 0,
+    "cache_read": 40735,
+    "cache_write": 0
+  },
+  "budget_usage": {
+    "observed_steps": 6,
+    "latest_context_estimate": 7535,
+    "peak_context_estimate": 7535,
+    "steps_with_context_estimate": 6,
+    "generated_tokens": 1122,
+    "observed_generated_tokens": 1122,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "execution_seconds": 76.08212741700117,
+  "verification_seconds": 2.9536375000025146
+}

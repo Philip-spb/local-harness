@@ -2,7 +2,7 @@
 
 The kit is a standalone schema v3 OpenCode workload for local macOS Docker Sandboxes CLI and daemon v0.55.0. Docker supports adding a v3 mixin to a v3 workload with `sbx create WORKLOAD --kit MIXIN`. The stock OpenCode workload grants hosted-provider and package-registry access. This workload declares its own launch contract and inherits zero kit-level network or credential grants. The v2 `spec.yaml` and ZIP packaging workflow uses a different format. See [Docker Sandboxes v0.55.0 release notes](https://docs.docker.com/ai/sandboxes/release-notes/#0550), [kit version compatibility](https://docs.docker.com/ai/sandboxes/customize/#version-compatibility), and [v3 workload authoring](https://docs.docker.com/ai/sandboxes/customize/author/build-an-agent/).
 
-The source build pins the Python and uv images by digest, checks the OpenCode release archive checksum, and installs pytest, Ruff, and their Python dependencies from hash-pinned wheels. Bash, Git, Vim Tiny and their OS dependencies resolve from Debian Bookworm repositories at build time. Their patch versions can change between builds. The OpenCode config pins the built-in OpenAI-compatible Chat adapter and model capabilities for both Ollama models so a blocked external catalog cannot leave either model without an adapter. Context, input, and output limits, timeout values, and compaction settings match the existing worker.
+The source build pins the Python and uv images by digest, checks the OpenCode release archive checksum, and installs pytest, Ruff, and their Python dependencies from hash-pinned wheels. Bash, Git, ripgrep, Vim Tiny and their OS dependencies resolve from Debian Bookworm repositories at build time. Their patch versions can change between builds. The OpenCode config pins the built-in OpenAI-compatible Chat adapter and model capabilities for both Ollama models so a blocked external catalog cannot leave either model without an adapter. Context, input, and output limits, timeout values, and compaction settings match the existing worker.
 
 ## Provision
 
@@ -39,6 +39,7 @@ sbx --no-input exec python-worker -- sh -ec '
   pytest --version
   ruff --version
   git --version
+  rg --version
   vim --version | head -n 1
   bash --version | head -n 1
   opencode --version

@@ -1,3 +1,4 @@
+import hashlib
 import importlib
 import json
 import sys
@@ -6,6 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from local_harness.events import ToolCall
 from local_harness.runner import RunResult
 from local_harness.task import load_task
 from local_harness.verification import VerificationResult
@@ -53,9 +55,12 @@ def test_case_keeps_canonical_acceptance_outside_starter(name):
 def test_standalone_stages_only_starter_and_scores_confirmed_mismatch(
     benchmark, monkeypatch
 ):
-    agent = RunResult(termination_reason="completed", returncode=0)
+    agent = RunResult(
+        termination_reason="completed", returncode=0, protocol_complete=True
+    )
     agent.events.finish_reason = "stop"
-    agent.events.agent_error = "OpenCode reported a tool error"
+    agent.events.tool_calls.append(ToolCall("glob", "call_1", "error"))
+    agent.events.tool_errors = 1
     run = Mock(return_value=agent)
     check = Mock(
         side_effect=[
@@ -84,6 +89,7 @@ def test_standalone_stages_only_starter_and_scores_confirmed_mismatch(
         == check.call_args.kwargs["execution_deadline"]
     )
     assert result["attempt_count"] == 1
+    assert result["tool_errors"] == result["tool_errors_in_completed_sessions"] == 1
     assert result["outcome"] == "functional_mismatch"
     assert result["functional_pass"] is result["first_attempt_success"] is False
     assert result["verification_seconds"] == 1
@@ -141,3 +147,25 @@ def test_cli_refuses_to_reuse_a_sandbox_name(benchmark, monkeypatch, tmp_path):
     assert exc.value.code == 2
     assert not second.exists()
     assert execute.call_count == 1
+
+
+def test_profile_is_staged_and_hashed_separately(benchmark, monkeypatch):
+    monkeypatch.setattr(
+        benchmark,
+        "verify",
+        check := Mock(return_value=VerificationResult(status="preflight_error")),
+    )
+    case = benchmark.CASES / "calculator"
+    model = benchmark.MODELS["ornith"]
+    baseline = benchmark.run_case(case, model, "harness", "baseline")
+    selected = benchmark.run_case(
+        case, model, "harness", "profiled", profile="python-lightweight"
+    )
+    staged = json.loads(check.call_args.args[0].argv[-1])
+    profile = (benchmark.PROFILES / "python-lightweight" / "AGENTS.md").read_bytes()
+    assert staged.pop("AGENTS.md").encode("utf-8") == profile
+    assert staged == json.loads(check.call_args_list[0].args[0].argv[-1])
+    assert selected["profile"] == "python-lightweight"
+    assert selected["profile_sha256"] == hashlib.sha256(profile).hexdigest()
+    assert selected["starting_files_sha256"] == baseline["starting_files_sha256"]
+    assert baseline["profile"] is baseline["profile_sha256"] is None

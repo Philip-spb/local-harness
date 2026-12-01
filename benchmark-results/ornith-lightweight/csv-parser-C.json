@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "case": "csv-parser",
+  "sandbox": "orn-light-csv-parser-c",
+  "model": "ollama/ornith-1.5:9b",
+  "mode": "harness",
+  "profile": null,
+  "profile_sha256": null,
+  "task_sha256": "79f4ae5093295a8244467b5a9254a545554432f0ebb223f396f8f7f0dd85c4ee",
+  "starting_files_sha256": "d049bee3fc9bd3c55bdd350c46c16a1720d63cd133865548f8b542e27f7276d8",
+  "status": "timeout",
+  "outcome": "timeout",
+  "error": null,
+  "functional_pass": null,
+  "first_attempt_success": null,
+  "final_success": false,
+  "verification_level": "shared_sandbox",
+  "independently_verified": false,
+  "limits": {
+    "task_timeout_seconds": 300,
+    "agent_timeout_seconds": 270,
+    "attempt_limit": 2,
+    "reactive_budgets_enforced": true,
+    "reactive_budget_targets": {
+      "context_window": 49152,
+      "context_soft_limit": 29000,
+      "max_steps": 12,
+      "max_attempt_generated_tokens": 8192,
+      "max_task_generated_tokens": 8192
+    }
+  },
+  "exhausted_budget": null,
+  "unavailable_budget": null,
+  "duration_seconds": 273.54339112501475,
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 1.5608535000064876,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "cleanup": {
+    "status": "succeeded",
+    "returncode": 0
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "agent": {
+        "events": {
+          "session_id": "ses_dcf765447ffewV3nsCYWKFgEIR",
+          "tool_calls": [
+            {
+              "name": "shell",
+              "call_id": "ttEDNw3YL5q4YZmPbXv3RIkGRLahXifA",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "1Ef6KPVT1exYzOiX1HJc77Rkb4JrXisw",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "GRt2yW69N19Owj818kiZsiUWrDJ50VMX",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "Iqkg12RA5QgTqOUvpl4lpxqbz6p9Ex6Y",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "rplhJfWD5RQYKLriDiuo48qT1SR3TBL4",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "6AUqZmiKVoGo4kwctVXtEp52UdOww6Ci",
+              "status": "completed"
+            }
+          ],
+          "omitted_tool_calls": 0,
+          "tool_errors": 0,
+          "tokens": {
+            "input": 7313,
+            "output": 4316,
+            "reasoning": 0,
+            "cache_read": 20279,
+            "cache_write": 0
+          },
+          "observed_tokens": {
+            "input": 7313,
+            "output": 4316,
+            "reasoning": 0,
+            "cache_read": 20279,
+            "cache_write": 0
+          },
+          "accepted_steps": 4,
+          "budget_usage": {
+            "observed_steps": 4,
+            "latest_context_estimate": 7723,
+            "peak_context_estimate": 10710,
+            "steps_with_context_estimate": 4,
+            "generated_tokens": 4316,
+            "observed_generated_tokens": 4316,
+            "metric_basis": "opencode_ollama_chat_usage"
+          },
+          "missing_token_fields": [],
+          "malformed_token_fields": [],
+          "finish_reason": null,
+          "agent_error": null,
+          "text_tail": "Now I'll implement the function.\n\n",
+          "invalid_records": 0,
+          "protocol_error": null,
+          "text_truncated": false
+        },
+        "termination_reason": "timeout",
+        "returncode": -9,
+        "protocol_complete": false,
+        "duration_seconds": 271.72640225000214,
+        "stderr_tail": "",
+        "error": null,
+        "sandbox_stop": "succeeded",
+        "cleanup_error": null,
+        "stderr_truncated": false,
+        "budgets": {
+          "context_window": 49152,
+          "context_soft_limit": 29000,
+          "max_steps": 12,
+          "max_attempt_generated_tokens": 8192,
+          "max_task_generated_tokens": 8192
+        },
+        "prior_task_generated_tokens": 0,
+        "exhausted_budget": null,
+        "unavailable_budget": null,
+        "budget_enforcement_seconds": null
+      },
+      "verification": []
+    }
+  ],
+  "attempt_count": 1,
+  "agent_steps": 4,
+  "tool_calls": 6,
+  "tool_errors": 0,
+  "tool_errors_in_completed_sessions": 0,
+  "tokens": {
+    "input": 7313,
+    "output": 4316,
+    "reasoning": 0,
+    "cache_read": 20279,
+    "cache_write": 0
+  },
+  "observed_tokens": {
+    "input": 7313,
+    "output": 4316,
+    "reasoning": 0,
+    "cache_read": 20279,
+    "cache_write": 0
+  },
+  "budget_usage": {
+    "observed_steps": 4,
+    "latest_context_estimate": 7723,
+    "peak_context_estimate": 10710,
+    "steps_with_context_estimate": 4,
+    "generated_tokens": 4316,
+    "observed_generated_tokens": 4316,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "execution_seconds": 271.72640225000214,
+  "verification_seconds": 0
+}

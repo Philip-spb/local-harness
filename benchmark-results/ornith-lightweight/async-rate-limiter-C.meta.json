@@ -1,0 +1,191 @@
+{
+  "case": "async-rate-limiter",
+  "arm": "C",
+  "started_at": "2026-12-01T08:46:56+01:00",
+  "policy": [
+    {
+      "id": "default-fs-read-allow-all",
+      "name": "default-fs-read-allow-all",
+      "policy_id": "local-policy",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "filesystem:read",
+      "decision": "allow",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "editable": false,
+      "provenance": {
+        "created_via": "default"
+      },
+      "actions": [
+        "fs:mount:read"
+      ]
+    },
+    {
+      "id": "default-fs-write-allow-all",
+      "name": "default-fs-write-allow-all",
+      "policy_id": "local-policy",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "filesystem:write",
+      "decision": "allow",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "editable": false,
+      "provenance": {
+        "created_via": "default"
+      },
+      "actions": [
+        "fs:mount:read",
+        "fs:mount:write"
+      ]
+    },
+    {
+      "id": "a2b68c14-f859-4d36-8913-0776c14f7f44",
+      "name": "a2b68c14-f859-4d36-8913-0776c14f7f44",
+      "policy_id": "d94b8a17-9198-4581-b519-3dca06c6ecba",
+      "scope": "sandbox:orn-light-async-rate-limiter-c",
+      "applies_to": "sandbox:orn-light-async-rate-limiter-c",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn-light-async-rate-limiter-c",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:get"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/api/tags"
+        }
+      ]
+    },
+    {
+      "id": "f5a1c401-a92c-4336-a6d9-44389d2acfdd",
+      "name": "f5a1c401-a92c-4336-a6d9-44389d2acfdd",
+      "policy_id": "d94b8a17-9198-4581-b519-3dca06c6ecba",
+      "scope": "sandbox:orn-light-async-rate-limiter-c",
+      "applies_to": "sandbox:orn-light-async-rate-limiter-c",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn-light-async-rate-limiter-c",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:post"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/api/show"
+        }
+      ]
+    },
+    {
+      "id": "275ff5bd-f0a3-4468-ae8b-8acaf6e6bcc5",
+      "name": "275ff5bd-f0a3-4468-ae8b-8acaf6e6bcc5",
+      "policy_id": "d94b8a17-9198-4581-b519-3dca06c6ecba",
+      "scope": "sandbox:orn-light-async-rate-limiter-c",
+      "applies_to": "sandbox:orn-light-async-rate-limiter-c",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn-light-async-rate-limiter-c",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:post"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/v1/chat/completions"
+        }
+      ]
+    },
+    {
+      "id": "default-deny-all",
+      "name": "default-deny-all",
+      "policy_name": "default-deny-all",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "network",
+      "decision": "deny",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "reason": "Implicit fallback when no applicable policy decides the request.",
+      "editable": false,
+      "actions": [
+        "net:connect:tcp",
+        "net:connect:udp"
+      ]
+    }
+  ],
+  "image_digest": "sha256:64c1ff19835714265054b6d615e93e00be9971d52f47a8b9ad0eb626aa3b777b",
+  "ripgrep": "ripgrep 13.0.0\n-SIMD -AVX (compiled)\n",
+  "opencode": "opencode v2.4.3\n",
+  "ollama_ps_at_start": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now    \n",
+  "exit_code": 1,
+  "evidence_status": "passed",
+  "evidence": {
+    "source_changed_at_stop": false,
+    "source_syntax_valid_at_stop": true,
+    "attempts": [
+      {
+        "profile_loaded": false,
+        "workspace_instruction_present": false,
+        "first_observed_file_tool_edit": null,
+        "suspected_python_execute_calls": 0,
+        "stored_tool_errors": 1,
+        "tool_trace_truncated": false
+      }
+    ]
+  },
+  "final_sandbox_state": "stopped",
+  "finished_at": "2026-12-01T08:51:40+01:00"
+}
