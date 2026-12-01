@@ -1,0 +1,21 @@
+{
+  "task_id": "csv-parser",
+  "description": "Implement validation for a CSV inventory feed.",
+  "implementation_prompt": "In inventory.py implement parse_inventory(text: str) -> list[tuple[str, int]].\nUse CSV records with comma delimiters, double quotes and standard doubled-quote\nescaping. Require the exact first record [\"sku\", \"quantity\"]. Accept LF and CRLF,\nignore completely empty records after the header, and preserve input order.\nEach data record must have two fields. Strip surrounding whitespace from both\nfields. A SKU must be nonempty and unique after stripping, case-sensitively.\nQuantity must contain one or more ASCII digits only after stripping and is\nreturned as an int. Zero and leading zeros are valid. Raise ValueError for\nmissing or wrong header, CSV errors detected in strict mode by csv.reader, or\nany invalid record. Header-only input returns an empty list.\n\nUse only the Python standard library. Run the provided public smoke check with python3 -B smoke.py before finishing. Edit the implementation files only.",
+  "verification_commands": [
+    {
+      "argv": [
+        "/usr/local/bin/python3",
+        "-I",
+        "-B",
+        "-c",
+        "import os\nimport sys\n\nsys.path.insert(0, os.getcwd())\n\nimport unittest\n\nfrom inventory import parse_inventory\n\nassert parse_inventory('sku,quantity\\r\\n\" x,y \", 003 \\r\\n\\r\\nX,0\\r\\n') == [\n    (\"x,y\", 3),\n    (\"X\", 0),\n]\nassert parse_inventory('sku,quantity\\n\"a\"\"b\",01\\n') == [('a\"b', 1)]\nassert parse_inventory(\"sku,quantity\") == []\nfor invalid in (\n    \"\",\n    \"SKU,quantity\",\n    \"\\nsku,quantity\",\n    \"sku,quantity\\nX,1\\n X ,2\",\n    \"sku,quantity\\n ,3\",\n    \"sku,quantity\\nX,+3\",\n    \"sku,quantity\\nX,\u0663\",\n    \"sku,quantity\\nX,-1\",\n    \"sku,quantity\\nX,\",\n    \"sku,quantity\\nX,1,2\",\n    'sku,quantity\\n\"unterminated,2',\n):\n    with unittest.TestCase().assertRaises(ValueError, msg=invalid):\n        parse_inventory(invalid)\n\nprint(\"acceptance passed\")\n"
+      ],
+      "expected_stdout": "acceptance passed\n",
+      "timeout_seconds": 20
+    }
+  ],
+  "agent_timeout_seconds": 270,
+  "task_timeout_seconds": 300,
+  "max_attempts": 2
+}

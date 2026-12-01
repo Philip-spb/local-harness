@@ -137,3 +137,8 @@ The tests use synthetic configuration reports, mocked clients, and local pipes. 
 ## Python development sandbox
 
 See the [Python Sandbox Kit](kits/README.md) to provision, validate, and select the separate `python-worker` for Python coding tasks.
+
+## Coding benchmark
+
+See the [preliminary benchmark](benchmarks/README.md) for six Python cases,
+standalone and harness configurations, and commands for one isolated run.

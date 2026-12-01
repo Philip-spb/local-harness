@@ -1,0 +1,35 @@
+{
+  "allowed": [
+    {
+      "sandbox_id": "orn1201-02-calculator-harness",
+      "host": "localhost:11434",
+      "proxy_type": "forward",
+      "rule": "l7-required",
+      "count": 3,
+      "first_seen": "2026-12-01T01:55:59.762195+01:00",
+      "last_seen": "2026-12-01T01:56:00.026689+01:00"
+    }
+  ],
+  "blocked": [
+    {
+      "sandbox_id": "orn1201-02-calculator-harness",
+      "host": "github.com:443",
+      "proxy_type": "forward",
+      "rule": "no applicable policies for op(action=net:connect:tcp, resource=net:domain:github.com:443)",
+      "reason": "No matching allow rule (default deny)",
+      "count": 1,
+      "first_seen": "2026-12-01T01:56:49.412373+01:00",
+      "last_seen": "2026-12-01T01:56:49.412373+01:00"
+    },
+    {
+      "sandbox_id": "orn1201-02-calculator-harness",
+      "host": "models.opencode.ai:443",
+      "proxy_type": "forward",
+      "rule": "no applicable policies for op(action=net:connect:tcp, resource=net:domain:models.opencode.ai:443)",
+      "reason": "No matching allow rule (default deny)",
+      "count": 1,
+      "first_seen": "2026-12-01T01:55:59.179453+01:00",
+      "last_seen": "2026-12-01T01:55:59.179453+01:00"
+    }
+  ]
+}

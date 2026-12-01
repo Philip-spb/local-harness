@@ -1,0 +1,21 @@
+{
+  "task_id": "calculator",
+  "description": "Fix the existing calculator module.",
+  "implementation_prompt": "Keep the three public functions in calculator.py. add(a, b) returns a + b.\ndivide(a, b) returns true division, preserving fractional results, and raises\nZeroDivisionError for a zero divisor. mean(values) accepts a finite iterable\nof ints or floats, consumes it once, and returns the arithmetic mean.\nAn empty iterable raises ValueError. Negative and fractional operands are valid.\n\nUse only the Python standard library. Run the provided public smoke check with python3 -B smoke.py before finishing. Edit the implementation files only.",
+  "verification_commands": [
+    {
+      "argv": [
+        "/usr/local/bin/python3",
+        "-I",
+        "-B",
+        "-c",
+        "import os\nimport sys\n\nsys.path.insert(0, os.getcwd())\n\nimport unittest\n\nfrom calculator import add, divide, mean\n\nassert add(-3, 0.5) == -2.5\nassert divide(-7, 2) == -3.5\nassert mean(iter([2, -3, 5.5])) == 1.5\nassert mean(iter([0])) == 0\nwith unittest.TestCase().assertRaises(ZeroDivisionError):\n    divide(7, 0)\nwith unittest.TestCase().assertRaises(ValueError):\n    mean(iter(()))\n\nprint(\"acceptance passed\")\n"
+      ],
+      "expected_stdout": "acceptance passed\n",
+      "timeout_seconds": 20
+    }
+  ],
+  "agent_timeout_seconds": 270,
+  "task_timeout_seconds": 300,
+  "max_attempts": 2
+}

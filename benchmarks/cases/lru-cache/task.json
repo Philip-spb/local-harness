@@ -1,0 +1,21 @@
+{
+  "task_id": "lru-cache",
+  "description": "Implement a fixed-size least-recently-used cache.",
+  "implementation_prompt": "In cache.py implement LRUCache(capacity) with get(key, default=None), put(key,\nvalue), and len(cache). Capacity is a positive int, excluding bool, and any\nother value raises ValueError. Keys are hashable and values may be any object.\nSuccessful get and every put make the key most recently used. A missing get\nreturns default without changing order. Updating an existing key replaces the\nvalue without increasing size. Inserting a new key at capacity evicts the\nleast recently used entry. get and put must have amortized O(1) runtime.\n\nUse only the Python standard library. Run the provided public smoke check with python3 -B smoke.py before finishing. Edit the implementation files only.",
+  "verification_commands": [
+    {
+      "argv": [
+        "/usr/local/bin/python3",
+        "-I",
+        "-B",
+        "-c",
+        "import os\nimport sys\n\nsys.path.insert(0, os.getcwd())\n\nimport unittest\n\nfrom cache import LRUCache\n\nfor capacity in (0, -1, True, 2.5, \"2\"):\n    with unittest.TestCase().assertRaises(ValueError):\n        LRUCache(capacity)\ncache = LRUCache(2)\nmissing = object()\nassert len(cache) == 0\ncache.put((\"x\",), None)\ncache.put(\"y\", 2)\nassert cache.get((\"x\",), missing) is None\nassert cache.get(\"missing\", missing) is missing\ncache.put(\"z\", 3)\nassert cache.get(\"y\", missing) is missing\ncache.put((\"x\",), 5)\nassert len(cache) == 2\ncache.put(\"w\", 6)\nassert cache.get(\"z\", missing) is missing\nassert cache.get((\"x\",)) == 5\nassert len(cache) == 2\n\nprint(\"acceptance passed\")\n"
+      ],
+      "expected_stdout": "acceptance passed\n",
+      "timeout_seconds": 20
+    }
+  ],
+  "agent_timeout_seconds": 270,
+  "task_timeout_seconds": 300,
+  "max_attempts": 2
+}

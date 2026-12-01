@@ -1,0 +1,812 @@
+{
+  "study": "Ornith preliminary benchmark",
+  "round_manifest": "round.json",
+  "counts": {
+    "standalone": {
+      "runs": 6,
+      "first_attempt_passes": 3,
+      "final_passes": 3,
+      "scored_functional_failures": 0,
+      "unscored": 3,
+      "status_counts": {
+        "functional_checks_passed": 3,
+        "timeout": 3
+      }
+    },
+    "harness": {
+      "runs": 6,
+      "first_attempt_passes": 2,
+      "final_passes": 2,
+      "scored_functional_failures": 0,
+      "unscored": 4,
+      "status_counts": {
+        "agent_failed": 1,
+        "timeout": 3,
+        "functional_checks_passed": 2
+      }
+    }
+  },
+  "paired_comparisons": [
+    {
+      "case": "calculator",
+      "observed_pair_outcome": "standalone_only_passed",
+      "harness_minus_standalone_execution_seconds": null
+    },
+    {
+      "case": "csv-parser",
+      "observed_pair_outcome": "neither_passed",
+      "harness_minus_standalone_execution_seconds": null
+    },
+    {
+      "case": "lru-cache",
+      "observed_pair_outcome": "both_passed",
+      "harness_minus_standalone_execution_seconds": 74.58833441599563
+    },
+    {
+      "case": "sqlite-repository",
+      "observed_pair_outcome": "both_passed",
+      "harness_minus_standalone_execution_seconds": -26.867454249993898
+    },
+    {
+      "case": "async-rate-limiter",
+      "observed_pair_outcome": "neither_passed",
+      "harness_minus_standalone_execution_seconds": null
+    },
+    {
+      "case": "async-task-queue",
+      "observed_pair_outcome": "neither_passed",
+      "harness_minus_standalone_execution_seconds": null
+    }
+  ],
+  "runs": [
+    {
+      "case": "calculator",
+      "mode": "standalone",
+      "model": "ollama/ornith-1.5:9b",
+      "sandbox": "orn1201-01-calculator-standalone",
+      "status": "functional_checks_passed",
+      "outcome": "success",
+      "functional_pass": true,
+      "first_attempt_success": true,
+      "final_success": true,
+      "attempt_count": 1,
+      "agent_steps": 10,
+      "tool_calls": 10,
+      "tokens": {
+        "input": 8314,
+        "output": 2040,
+        "reasoning": 0,
+        "cache_read": 64077,
+        "cache_write": 0
+      },
+      "observed_tokens": {
+        "input": 8314,
+        "output": 2040,
+        "reasoning": 0,
+        "cache_read": 64077,
+        "cache_write": 0
+      },
+      "execution_seconds": 161.3729181249946,
+      "verification_seconds": 2.706866374996025,
+      "duration_seconds": 167.69790966699657,
+      "exhausted_budget": null,
+      "unavailable_budget": null,
+      "cleanup": {
+        "status": "succeeded",
+        "returncode": 0
+      },
+      "ordinal": 1,
+      "started_at": "2026-12-01T01:52:54+01:00",
+      "finished_at": "2026-12-01T01:55:42+01:00",
+      "residency_at_start": "resident",
+      "resident_before_preload": false,
+      "peak_context_estimate": 8409,
+      "generated_tokens": 2040,
+      "task_sha256": "4c7086e8b4a4d89431df384675f83acab332af86a074e1c8233953b7b0aee553",
+      "starting_files_sha256": "7d34bccf164741de5993a50d6eb4f80596b533f2f04c9f1d695eb9cd04bf7938",
+      "tool_errors": [
+        "glob"
+      ],
+      "result_file": "01-calculator-standalone.json",
+      "metadata_file": "01-calculator-standalone.meta.json",
+      "failure_classification": []
+    },
+    {
+      "case": "calculator",
+      "mode": "harness",
+      "model": "ollama/ornith-1.5:9b",
+      "sandbox": "orn1201-02-calculator-harness",
+      "status": "agent_failed",
+      "outcome": "agent_tool_error",
+      "functional_pass": null,
+      "first_attempt_success": null,
+      "final_success": false,
+      "attempt_count": 1,
+      "agent_steps": 0,
+      "tool_calls": 1,
+      "tokens": {
+        "input": null,
+        "output": null,
+        "reasoning": null,
+        "cache_read": null,
+        "cache_write": null
+      },
+      "observed_tokens": {
+        "input": 0,
+        "output": 0,
+        "reasoning": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "execution_seconds": 55.578964291999,
+      "verification_seconds": 0,
+      "duration_seconds": 57.9333994579938,
+      "exhausted_budget": null,
+      "unavailable_budget": null,
+      "cleanup": {
+        "status": "succeeded",
+        "returncode": 0
+      },
+      "ordinal": 2,
+      "started_at": "2026-12-01T01:55:53+01:00",
+      "finished_at": "2026-12-01T01:56:52+01:00",
+      "residency_at_start": "resident",
+      "resident_before_preload": true,
+      "peak_context_estimate": null,
+      "generated_tokens": null,
+      "task_sha256": "4c7086e8b4a4d89431df384675f83acab332af86a074e1c8233953b7b0aee553",
+      "starting_files_sha256": "7d34bccf164741de5993a50d6eb4f80596b533f2f04c9f1d695eb9cd04bf7938",
+      "tool_errors": [
+        "glob"
+      ],
+      "result_file": "02-calculator-harness.json",
+      "metadata_file": "02-calculator-harness.meta.json",
+      "postmortem": {
+        "run": "02-calculator-harness.json",
+        "status": "passed",
+        "stop_returncode": 0,
+        "error": null,
+        "evidence": {
+          "module": "calculator.py",
+          "system_rg": null,
+          "source_sha256": "ddd149f07debfa89caad3564d41c5c1fd1b2cc38526345ca497836e0b4ab672a",
+          "source_lines": 10,
+          "unchanged_starter": true,
+          "syntax": "valid",
+          "defined_names": [
+            "add",
+            "divide",
+            "mean"
+          ],
+          "tool_log_matches": [
+            "timestamp=2026-12-01T00:56:49.347Z level=INFO run=37f7127f message=\"downloading ripgrep\" url=https://github.com/BurntSushi/ripgrep/releases/download/15.1.0/ripgrep-15.1.0-aarch64-unknown-linux-gnu.tar.gz role=server"
+          ],
+          "stored_tool_errors": []
+        }
+      },
+      "failure_classification": [
+        "tool_infrastructure_failure",
+        "incomplete_implementation"
+      ]
+    },
+    {
+      "case": "csv-parser",
+      "mode": "harness",
+      "model": "ollama/ornith-1.5:9b",
+      "sandbox": "orn1201-03-csv-parser-harness",
+      "status": "timeout",
+      "outcome": "timeout",
+      "functional_pass": null,
+      "first_attempt_success": null,
+      "final_success": false,
+      "attempt_count": 1,
+      "agent_steps": 7,
+      "tool_calls": 8,
+      "tokens": {
+        "input": 1536,
+        "output": 4658,
+        "reasoning": 0,
+        "cache_read": 48941,
+        "cache_write": 0
+      },
+      "observed_tokens": {
+        "input": 1536,
+        "output": 4658,
+        "reasoning": 0,
+        "cache_read": 48941,
+        "cache_write": 0
+      },
+      "execution_seconds": 271.86861966700235,
+      "verification_seconds": 0,
+      "duration_seconds": 273.7331355829956,
+      "exhausted_budget": null,
+      "unavailable_budget": null,
+      "cleanup": {
+        "status": "succeeded",
+        "returncode": 0
+      },
+      "ordinal": 3,
+      "started_at": "2026-12-01T01:57:04+01:00",
+      "finished_at": "2026-12-01T02:01:39+01:00",
+      "residency_at_start": "resident",
+      "resident_before_preload": true,
+      "peak_context_estimate": 9813,
+      "generated_tokens": 4658,
+      "task_sha256": "79f4ae5093295a8244467b5a9254a545554432f0ebb223f396f8f7f0dd85c4ee",
+      "starting_files_sha256": "d049bee3fc9bd3c55bdd350c46c16a1720d63cd133865548f8b542e27f7276d8",
+      "tool_errors": [],
+      "result_file": "03-csv-parser-harness.json",
+      "metadata_file": "03-csv-parser-harness.meta.json",
+      "postmortem": {
+        "run": "03-csv-parser-harness.json",
+        "status": "passed",
+        "stop_returncode": 0,
+        "error": null,
+        "evidence": {
+          "module": "inventory.py",
+          "system_rg": null,
+          "source_sha256": "2a01dcc7899392c1ed7c6ce703f7285ea7566d37cf734dfc6a4bddae742f0b13",
+          "source_lines": 37,
+          "unchanged_starter": false,
+          "syntax": "valid",
+          "defined_names": [
+            "parse_inventory"
+          ]
+        }
+      },
+      "failure_classification": [
+        "timeout"
+      ]
+    },
+    {
+      "case": "csv-parser",
+      "mode": "standalone",
+      "model": "ollama/ornith-1.5:9b",
+      "sandbox": "orn1201-04-csv-parser-standalone",
+      "status": "timeout",
+      "outcome": "timeout",
+      "functional_pass": null,
+      "first_attempt_success": null,
+      "final_success": false,
+      "attempt_count": 1,
+      "agent_steps": 6,
+      "tool_calls": 7,
+      "tokens": {
+        "input": 8028,
+        "output": 3799,
+        "reasoning": 0,
+        "cache_read": 34518,
+        "cache_write": 0
+      },
+      "observed_tokens": {
+        "input": 8028,
+        "output": 3799,
+        "reasoning": 0,
+        "cache_read": 34518,
+        "cache_write": 0
+      },
+      "execution_seconds": 271.94714258398744,
+      "verification_seconds": 0,
+      "duration_seconds": 273.968340499996,
+      "exhausted_budget": null,
+      "unavailable_budget": null,
+      "cleanup": {
+        "status": "succeeded",
+        "returncode": 0
+      },
+      "ordinal": 4,
+      "started_at": "2026-12-01T02:01:52+01:00",
+      "finished_at": "2026-12-01T02:06:27+01:00",
+      "residency_at_start": "resident",
+      "resident_before_preload": true,
+      "peak_context_estimate": 9440,
+      "generated_tokens": 3799,
+      "task_sha256": "79f4ae5093295a8244467b5a9254a545554432f0ebb223f396f8f7f0dd85c4ee",
+      "starting_files_sha256": "d049bee3fc9bd3c55bdd350c46c16a1720d63cd133865548f8b542e27f7276d8",
+      "tool_errors": [],
+      "result_file": "04-csv-parser-standalone.json",
+      "metadata_file": "04-csv-parser-standalone.meta.json",
+      "postmortem": {
+        "run": "04-csv-parser-standalone.json",
+        "status": "passed",
+        "stop_returncode": 0,
+        "error": null,
+        "evidence": {
+          "module": "inventory.py",
+          "system_rg": null,
+          "source_sha256": "c42cc5ca0aa8f52ea7852163a62bffb9701cffa93ac2b46b2cc212425dfe16df",
+          "source_lines": 46,
+          "unchanged_starter": false,
+          "syntax": "valid",
+          "defined_names": [
+            "parse_inventory",
+            "fail"
+          ]
+        }
+      },
+      "failure_classification": [
+        "timeout"
+      ]
+    },
+    {
+      "case": "lru-cache",
+      "mode": "standalone",
+      "model": "ollama/ornith-1.5:9b",
+      "sandbox": "orn1201-05-lru-cache-standalone",
+      "status": "functional_checks_passed",
+      "outcome": "success",
+      "functional_pass": true,
+      "first_attempt_success": true,
+      "final_success": true,
+      "attempt_count": 1,
+      "agent_steps": 6,
+      "tool_calls": 6,
+      "tokens": {
+        "input": 7474,
+        "output": 936,
+        "reasoning": 0,
+        "cache_read": 34302,
+        "cache_write": 0
+      },
+      "observed_tokens": {
+        "input": 7474,
+        "output": 936,
+        "reasoning": 0,
+        "cache_read": 34302,
+        "cache_write": 0
+      },
+      "execution_seconds": 103.31043583400606,
+      "verification_seconds": 2.90330754200113,
+      "duration_seconds": 109.05693920800695,
+      "exhausted_budget": null,
+      "unavailable_budget": null,
+      "cleanup": {
+        "status": "succeeded",
+        "returncode": 0
+      },
+      "ordinal": 5,
+      "started_at": "2026-12-01T02:06:43+01:00",
+      "finished_at": "2026-12-01T02:08:33+01:00",
+      "residency_at_start": "resident",
+      "resident_before_preload": true,
+      "peak_context_estimate": 7569,
+      "generated_tokens": 936,
+      "task_sha256": "2985c59ad29de0204f9b27864c54a880fd7e5b9252b40f38020c9a2c54ff9cd3",
+      "starting_files_sha256": "c6c61d3cf68c8d83b5e1237cc9a368f9a2c05087c27b97a1b7805ce6fc4dcd54",
+      "tool_errors": [],
+      "result_file": "05-lru-cache-standalone.json",
+      "metadata_file": "05-lru-cache-standalone.meta.json",
+      "failure_classification": []
+    },
+    {
+      "case": "lru-cache",
+      "mode": "harness",
+      "model": "ollama/ornith-1.5:9b",
+      "sandbox": "orn1201-06-lru-cache-harness",
+      "status": "functional_checks_passed",
+      "outcome": "success",
+      "functional_pass": true,
+      "first_attempt_success": true,
+      "final_success": true,
+      "attempt_count": 1,
+      "agent_steps": 11,
+      "tool_calls": 11,
+      "tokens": {
+        "input": 2351,
+        "output": 2778,
+        "reasoning": 0,
+        "cache_read": 81550,
+        "cache_write": 0
+      },
+      "observed_tokens": {
+        "input": 2351,
+        "output": 2778,
+        "reasoning": 0,
+        "cache_read": 81550,
+        "cache_write": 0
+      },
+      "execution_seconds": 177.8987702500017,
+      "verification_seconds": 3.090269000007538,
+      "duration_seconds": 184.17113041599805,
+      "exhausted_budget": null,
+      "unavailable_budget": null,
+      "cleanup": {
+        "status": "succeeded",
+        "returncode": 0
+      },
+      "ordinal": 6,
+      "started_at": "2026-12-01T02:08:49+01:00",
+      "finished_at": "2026-12-01T02:11:54+01:00",
+      "residency_at_start": "resident",
+      "resident_before_preload": true,
+      "peak_context_estimate": 9060,
+      "generated_tokens": 2778,
+      "task_sha256": "2985c59ad29de0204f9b27864c54a880fd7e5b9252b40f38020c9a2c54ff9cd3",
+      "starting_files_sha256": "c6c61d3cf68c8d83b5e1237cc9a368f9a2c05087c27b97a1b7805ce6fc4dcd54",
+      "tool_errors": [],
+      "result_file": "06-lru-cache-harness.json",
+      "metadata_file": "06-lru-cache-harness.meta.json",
+      "failure_classification": []
+    },
+    {
+      "case": "sqlite-repository",
+      "mode": "harness",
+      "model": "ollama/ornith-1.5:9b",
+      "sandbox": "orn1201-07-sqlite-repository-harness",
+      "status": "functional_checks_passed",
+      "outcome": "success",
+      "functional_pass": true,
+      "first_attempt_success": true,
+      "final_success": true,
+      "attempt_count": 1,
+      "agent_steps": 7,
+      "tool_calls": 7,
+      "tokens": {
+        "input": 8424,
+        "output": 2751,
+        "reasoning": 0,
+        "cache_read": 42807,
+        "cache_write": 0
+      },
+      "observed_tokens": {
+        "input": 8424,
+        "output": 2751,
+        "reasoning": 0,
+        "cache_read": 42807,
+        "cache_write": 0
+      },
+      "execution_seconds": 200.03620583300653,
+      "verification_seconds": 2.2406705830071587,
+      "duration_seconds": 208.823137415995,
+      "exhausted_budget": null,
+      "unavailable_budget": null,
+      "cleanup": {
+        "status": "succeeded",
+        "returncode": 0
+      },
+      "ordinal": 7,
+      "started_at": "2026-12-01T02:12:09+01:00",
+      "finished_at": "2026-12-01T02:15:39+01:00",
+      "residency_at_start": "resident",
+      "resident_before_preload": true,
+      "peak_context_estimate": 8811,
+      "generated_tokens": 2751,
+      "task_sha256": "3d6d9a74312e040d2b63991dc97e58faef78bdb532d442059f2108693f436fa0",
+      "starting_files_sha256": "447bcfca95928035186435c9486a00dedfac4778f060850ff433e1070c35fda6",
+      "tool_errors": [],
+      "result_file": "07-sqlite-repository-harness.json",
+      "metadata_file": "07-sqlite-repository-harness.meta.json",
+      "failure_classification": []
+    },
+    {
+      "case": "sqlite-repository",
+      "mode": "standalone",
+      "model": "ollama/ornith-1.5:9b",
+      "sandbox": "orn1201-08-sqlite-repository-standalone",
+      "status": "functional_checks_passed",
+      "outcome": "success",
+      "functional_pass": true,
+      "first_attempt_success": true,
+      "final_success": true,
+      "attempt_count": 1,
+      "agent_steps": 7,
+      "tool_calls": 7,
+      "tokens": {
+        "input": 8785,
+        "output": 3266,
+        "reasoning": 0,
+        "cache_read": 43477,
+        "cache_write": 0
+      },
+      "observed_tokens": {
+        "input": 8785,
+        "output": 3266,
+        "reasoning": 0,
+        "cache_read": 43477,
+        "cache_write": 0
+      },
+      "execution_seconds": 226.90366008300043,
+      "verification_seconds": 2.3192087080096826,
+      "duration_seconds": 232.01600345800398,
+      "exhausted_budget": null,
+      "unavailable_budget": null,
+      "cleanup": {
+        "status": "succeeded",
+        "returncode": 0
+      },
+      "ordinal": 8,
+      "started_at": "2026-12-01T02:15:56+01:00",
+      "finished_at": "2026-12-01T02:19:49+01:00",
+      "residency_at_start": "resident",
+      "resident_before_preload": true,
+      "peak_context_estimate": 9247,
+      "generated_tokens": 3266,
+      "task_sha256": "3d6d9a74312e040d2b63991dc97e58faef78bdb532d442059f2108693f436fa0",
+      "starting_files_sha256": "447bcfca95928035186435c9486a00dedfac4778f060850ff433e1070c35fda6",
+      "tool_errors": [],
+      "result_file": "08-sqlite-repository-standalone.json",
+      "metadata_file": "08-sqlite-repository-standalone.meta.json",
+      "failure_classification": []
+    },
+    {
+      "case": "async-rate-limiter",
+      "mode": "standalone",
+      "model": "ollama/ornith-1.5:9b",
+      "sandbox": "orn1201-09-async-rate-limiter-standalone",
+      "status": "timeout",
+      "outcome": "timeout",
+      "functional_pass": null,
+      "first_attempt_success": null,
+      "final_success": false,
+      "attempt_count": 1,
+      "agent_steps": 2,
+      "tool_calls": 3,
+      "tokens": {
+        "input": 6717,
+        "output": 144,
+        "reasoning": 0,
+        "cache_read": 6620,
+        "cache_write": 0
+      },
+      "observed_tokens": {
+        "input": 6717,
+        "output": 144,
+        "reasoning": 0,
+        "cache_read": 6620,
+        "cache_write": 0
+      },
+      "execution_seconds": 271.78242683399003,
+      "verification_seconds": 0,
+      "duration_seconds": 273.83361787500326,
+      "exhausted_budget": null,
+      "unavailable_budget": null,
+      "cleanup": {
+        "status": "succeeded",
+        "returncode": 0
+      },
+      "ordinal": 9,
+      "started_at": "2026-12-01T02:20:06+01:00",
+      "finished_at": "2026-12-01T02:24:41+01:00",
+      "residency_at_start": "resident",
+      "resident_before_preload": true,
+      "peak_context_estimate": 6789,
+      "generated_tokens": 144,
+      "task_sha256": "c69962dc502362efde62cf51e15504183ab4ffa005dcb0d3eded683458b0e356",
+      "starting_files_sha256": "19b5618659b213b269b6ffeb2369e84c341252aa52fe410c0f5eb415d912a771",
+      "tool_errors": [],
+      "result_file": "09-async-rate-limiter-standalone.json",
+      "metadata_file": "09-async-rate-limiter-standalone.meta.json",
+      "postmortem": {
+        "run": "09-async-rate-limiter-standalone.json",
+        "status": "passed",
+        "stop_returncode": 0,
+        "error": null,
+        "evidence": {
+          "module": "limiter.py",
+          "system_rg": null,
+          "source_sha256": "c799ce1d1ad12fe36a6e90048024206a3bb58c72a055b6c9f76a3a57bb9d4d96",
+          "source_lines": 2,
+          "unchanged_starter": true,
+          "syntax": "valid",
+          "defined_names": [
+            "RateLimiter"
+          ]
+        }
+      },
+      "failure_classification": [
+        "timeout",
+        "incomplete_implementation"
+      ]
+    },
+    {
+      "case": "async-rate-limiter",
+      "mode": "harness",
+      "model": "ollama/ornith-1.5:9b",
+      "sandbox": "orn1201-10-async-rate-limiter-harness",
+      "status": "timeout",
+      "outcome": "timeout",
+      "functional_pass": null,
+      "first_attempt_success": null,
+      "final_success": false,
+      "attempt_count": 1,
+      "agent_steps": 2,
+      "tool_calls": 3,
+      "tokens": {
+        "input": 97,
+        "output": 140,
+        "reasoning": 0,
+        "cache_read": 13240,
+        "cache_write": 0
+      },
+      "observed_tokens": {
+        "input": 97,
+        "output": 140,
+        "reasoning": 0,
+        "cache_read": 13240,
+        "cache_write": 0
+      },
+      "execution_seconds": 271.80192620900925,
+      "verification_seconds": 0,
+      "duration_seconds": 274.1337142919947,
+      "exhausted_budget": null,
+      "unavailable_budget": null,
+      "cleanup": {
+        "status": "succeeded",
+        "returncode": 0
+      },
+      "ordinal": 10,
+      "started_at": "2026-12-01T02:25:00+01:00",
+      "finished_at": "2026-12-01T02:29:35+01:00",
+      "residency_at_start": "resident",
+      "resident_before_preload": true,
+      "peak_context_estimate": 6789,
+      "generated_tokens": 140,
+      "task_sha256": "c69962dc502362efde62cf51e15504183ab4ffa005dcb0d3eded683458b0e356",
+      "starting_files_sha256": "19b5618659b213b269b6ffeb2369e84c341252aa52fe410c0f5eb415d912a771",
+      "tool_errors": [],
+      "result_file": "10-async-rate-limiter-harness.json",
+      "metadata_file": "10-async-rate-limiter-harness.meta.json",
+      "postmortem": {
+        "run": "10-async-rate-limiter-harness.json",
+        "status": "passed",
+        "stop_returncode": 0,
+        "error": null,
+        "evidence": {
+          "module": "limiter.py",
+          "system_rg": null,
+          "source_sha256": "c799ce1d1ad12fe36a6e90048024206a3bb58c72a055b6c9f76a3a57bb9d4d96",
+          "source_lines": 2,
+          "unchanged_starter": true,
+          "syntax": "valid",
+          "defined_names": [
+            "RateLimiter"
+          ]
+        }
+      },
+      "failure_classification": [
+        "timeout",
+        "incomplete_implementation"
+      ]
+    },
+    {
+      "case": "async-task-queue",
+      "mode": "harness",
+      "model": "ollama/ornith-1.5:9b",
+      "sandbox": "orn1201-11-async-task-queue-harness",
+      "status": "timeout",
+      "outcome": "timeout",
+      "functional_pass": null,
+      "first_attempt_success": null,
+      "final_success": false,
+      "attempt_count": 1,
+      "agent_steps": 5,
+      "tool_calls": 6,
+      "tokens": {
+        "input": 721,
+        "output": 4246,
+        "reasoning": 0,
+        "cache_read": 33428,
+        "cache_write": 0
+      },
+      "observed_tokens": {
+        "input": 721,
+        "output": 4246,
+        "reasoning": 0,
+        "cache_read": 33428,
+        "cache_write": 0
+      },
+      "execution_seconds": 271.64330879200133,
+      "verification_seconds": 0,
+      "duration_seconds": 273.7601802499994,
+      "exhausted_budget": null,
+      "unavailable_budget": null,
+      "cleanup": {
+        "status": "succeeded",
+        "returncode": 0
+      },
+      "ordinal": 11,
+      "started_at": "2026-12-01T02:29:50+01:00",
+      "finished_at": "2026-12-01T02:34:25+01:00",
+      "residency_at_start": "resident",
+      "resident_before_preload": true,
+      "peak_context_estimate": 10803,
+      "generated_tokens": 4246,
+      "task_sha256": "21e0f081ea56c9b754504e97d192ae3a389a372a885fd31562d094e35f723bdf",
+      "starting_files_sha256": "b053271f3c0c89aee9fca6d209affc03d1b9aa2b6284341b53ba8c057cbe186a",
+      "tool_errors": [],
+      "result_file": "11-async-task-queue-harness.json",
+      "metadata_file": "11-async-task-queue-harness.meta.json",
+      "postmortem": {
+        "run": "11-async-task-queue-harness.json",
+        "status": "passed",
+        "stop_returncode": 0,
+        "error": null,
+        "evidence": {
+          "module": "task_queue.py",
+          "system_rg": null,
+          "source_sha256": "41a444e1eff47adca36f7e2d2c60c704399d0e5a82de490d6c4f0a43eb327346",
+          "source_lines": 2,
+          "unchanged_starter": true,
+          "syntax": "valid",
+          "defined_names": [
+            "run_jobs"
+          ]
+        }
+      },
+      "failure_classification": [
+        "timeout",
+        "incomplete_implementation"
+      ]
+    },
+    {
+      "case": "async-task-queue",
+      "mode": "standalone",
+      "model": "ollama/ornith-1.5:9b",
+      "sandbox": "orn1201-12-async-task-queue-standalone",
+      "status": "timeout",
+      "outcome": "timeout",
+      "functional_pass": null,
+      "first_attempt_success": null,
+      "final_success": false,
+      "attempt_count": 1,
+      "agent_steps": 2,
+      "tool_calls": 3,
+      "tokens": {
+        "input": 98,
+        "output": 144,
+        "reasoning": 0,
+        "cache_read": 13164,
+        "cache_write": 0
+      },
+      "observed_tokens": {
+        "input": 98,
+        "output": 144,
+        "reasoning": 0,
+        "cache_read": 13164,
+        "cache_write": 0
+      },
+      "execution_seconds": 271.7889194589952,
+      "verification_seconds": 0,
+      "duration_seconds": 273.90465429099277,
+      "exhausted_budget": null,
+      "unavailable_budget": null,
+      "cleanup": {
+        "status": "succeeded",
+        "returncode": 0
+      },
+      "ordinal": 12,
+      "started_at": "2026-12-01T02:34:38+01:00",
+      "finished_at": "2026-12-01T02:39:13+01:00",
+      "residency_at_start": "resident",
+      "resident_before_preload": true,
+      "peak_context_estimate": 6751,
+      "generated_tokens": 144,
+      "task_sha256": "21e0f081ea56c9b754504e97d192ae3a389a372a885fd31562d094e35f723bdf",
+      "starting_files_sha256": "b053271f3c0c89aee9fca6d209affc03d1b9aa2b6284341b53ba8c057cbe186a",
+      "tool_errors": [],
+      "result_file": "12-async-task-queue-standalone.json",
+      "metadata_file": "12-async-task-queue-standalone.meta.json",
+      "postmortem": {
+        "run": "12-async-task-queue-standalone.json",
+        "status": "passed",
+        "stop_returncode": 0,
+        "error": null,
+        "evidence": {
+          "module": "task_queue.py",
+          "system_rg": null,
+          "source_sha256": "41a444e1eff47adca36f7e2d2c60c704399d0e5a82de490d6c4f0a43eb327346",
+          "source_lines": 2,
+          "unchanged_starter": true,
+          "syntax": "valid",
+          "defined_names": [
+            "run_jobs"
+          ]
+        }
+      },
+      "failure_classification": [
+        "timeout",
+        "incomplete_implementation"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,215 @@
+{
+  "ordinal": 3,
+  "case": "csv-parser",
+  "mode": "harness",
+  "worker": "orn1201-03-csv-parser-harness",
+  "policy": [
+    {
+      "id": "default-fs-read-allow-all",
+      "name": "default-fs-read-allow-all",
+      "policy_id": "local-policy",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "filesystem:read",
+      "decision": "allow",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "editable": false,
+      "provenance": {
+        "created_via": "default"
+      },
+      "actions": [
+        "fs:mount:read"
+      ]
+    },
+    {
+      "id": "default-fs-write-allow-all",
+      "name": "default-fs-write-allow-all",
+      "policy_id": "local-policy",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "filesystem:write",
+      "decision": "allow",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "editable": false,
+      "provenance": {
+        "created_via": "default"
+      },
+      "actions": [
+        "fs:mount:read",
+        "fs:mount:write"
+      ]
+    },
+    {
+      "id": "79856666-3f06-40f6-83f3-a3c0021cbe10",
+      "name": "79856666-3f06-40f6-83f3-a3c0021cbe10",
+      "policy_id": "b9879984-9561-4f24-a9e2-cd07f0776f07",
+      "scope": "sandbox:orn1201-03-csv-parser-harness",
+      "applies_to": "sandbox:orn1201-03-csv-parser-harness",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn1201-03-csv-parser-harness",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:get"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/api/tags"
+        }
+      ]
+    },
+    {
+      "id": "33f9ee87-12d7-42f3-8f5d-ae18f22613ba",
+      "name": "33f9ee87-12d7-42f3-8f5d-ae18f22613ba",
+      "policy_id": "b9879984-9561-4f24-a9e2-cd07f0776f07",
+      "scope": "sandbox:orn1201-03-csv-parser-harness",
+      "applies_to": "sandbox:orn1201-03-csv-parser-harness",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn1201-03-csv-parser-harness",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:post"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/api/show"
+        }
+      ]
+    },
+    {
+      "id": "bc6cd78f-4491-4103-a462-d0c3dc44395b",
+      "name": "bc6cd78f-4491-4103-a462-d0c3dc44395b",
+      "policy_id": "b9879984-9561-4f24-a9e2-cd07f0776f07",
+      "scope": "sandbox:orn1201-03-csv-parser-harness",
+      "applies_to": "sandbox:orn1201-03-csv-parser-harness",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn1201-03-csv-parser-harness",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:post"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/v1/chat/completions"
+        }
+      ]
+    },
+    {
+      "id": "default-deny-all",
+      "name": "default-deny-all",
+      "policy_name": "default-deny-all",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "network",
+      "decision": "deny",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "reason": "Implicit fallback when no applicable policy decides the request.",
+      "editable": false,
+      "actions": [
+        "net:connect:tcp",
+        "net:connect:udp"
+      ]
+    }
+  ],
+  "sandbox": {
+    "id": "b0e21216-0726-495e-a286-ca933bb7a630",
+    "created_at": "2026-12-01T01:57:01+01:00",
+    "name": "orn1201-03-csv-parser-harness",
+    "agent": "opencode",
+    "kits": [
+      "/Users/philip/orca/workspaces/local-harness/feat-preliminary-benchmark/kits/opencode"
+    ],
+    "state": "running",
+    "created_version": "v0.55.0",
+    "uptime": "3s",
+    "image": "sandbox-kit-assembled:1f0c3c8206a080c1",
+    "image_digest": "sha256:081f82ed0135f5f37e906aa026e08d5ca0039ab3869e5492aed233b6bfc32e7b",
+    "cpus": 2,
+    "memory": "2g",
+    "network": "orn1201-03-csv-parser-harness",
+    "network_policy": {
+      "scope": "sandbox"
+    },
+    "proxy": "172.17.0.16:3128",
+    "mcp_gateway": true,
+    "mcp_mode": "static",
+    "mcp_servers": [],
+    "runtime_mounts": [],
+    "sessions": 0,
+    "daemon_version": "v0.55.0",
+    "daemon_uptime": "48m",
+    "host_mounts": [],
+    "working_dir": "",
+    "effective_working_dir": "/home/agent/workspace"
+  },
+  "ollama_ps_before_preload": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now    \n",
+  "preload": {
+    "model": "ornith-1.5:9b",
+    "created_at": "2026-12-01T00:57:04.901231Z",
+    "response": "",
+    "done": true,
+    "done_reason": "load"
+  },
+  "ollama_ps_at_start": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now    \n",
+  "residency_at_start": "resident",
+  "started_at": "2026-12-01T01:57:04+01:00",
+  "cli_exit_code": 1,
+  "final_sandbox_state": "stopped",
+  "finished_at": "2026-12-01T02:01:39+01:00"
+}

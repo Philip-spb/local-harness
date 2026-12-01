@@ -1,0 +1,213 @@
+{
+  "schema_version": 1,
+  "case": "lru-cache",
+  "sandbox": "orn1201-06-lru-cache-harness",
+  "model": "ollama/ornith-1.5:9b",
+  "mode": "harness",
+  "task_sha256": "2985c59ad29de0204f9b27864c54a880fd7e5b9252b40f38020c9a2c54ff9cd3",
+  "starting_files_sha256": "c6c61d3cf68c8d83b5e1237cc9a368f9a2c05087c27b97a1b7805ce6fc4dcd54",
+  "status": "functional_checks_passed",
+  "outcome": "success",
+  "error": null,
+  "functional_pass": true,
+  "first_attempt_success": true,
+  "final_success": true,
+  "verification_level": "shared_sandbox",
+  "independently_verified": false,
+  "limits": {
+    "task_timeout_seconds": 300,
+    "agent_timeout_seconds": 270,
+    "attempt_limit": 2,
+    "reactive_budgets_enforced": true,
+    "reactive_budget_targets": {
+      "context_window": 49152,
+      "context_soft_limit": 29000,
+      "max_steps": 12,
+      "max_attempt_generated_tokens": 8192,
+      "max_task_generated_tokens": 8192
+    }
+  },
+  "exhausted_budget": null,
+  "unavailable_budget": null,
+  "duration_seconds": 184.17113041599805,
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 2.647764624998672,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "cleanup": {
+    "status": "succeeded",
+    "returncode": 0
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "agent": {
+        "events": {
+          "session_id": "ses_dd0da2f07ffeG2sZvYmOPjKB4J",
+          "tool_calls": [
+            {
+              "name": "read",
+              "call_id": "q3Cz2jBXFeCnexHExs2VimQalO5IV3m5",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "a70CcqzN6DXofgqOuu5MlIxXBFFXnEZE",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "W1JqpJwabjo626k9yjG0alP7hLp1CUZq",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "W7YriRYwqMpwE1sJGnnfVlmy0eP0giDJ",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "1zWlaSP4RfLvjiy8PACBAHYL0f5vqmmO",
+              "status": "completed"
+            },
+            {
+              "name": "execute",
+              "call_id": "QxMNzgcxZoBHOlu99eS6baUDvgL2doCY",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "ZGdCnpuNYLqwzFDkzfXaqrGsxfZkBWoe",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "MJFFejRS9pDohcHBnJ8YZ88HelZ9ZIyu",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "yyhnCjn9brUm1wKhoAgirOpJNqs2rr78",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "uJ2r2rbXADZxv4gAyNhjHkDxD1jJHb8g",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "CPSeftMqhbJhZHsTK23us7h3e6EdDBvX",
+              "status": "completed"
+            }
+          ],
+          "omitted_tool_calls": 0,
+          "tokens": {
+            "input": 2351,
+            "output": 2778,
+            "reasoning": 0,
+            "cache_read": 81550,
+            "cache_write": 0
+          },
+          "observed_tokens": {
+            "input": 2351,
+            "output": 2778,
+            "reasoning": 0,
+            "cache_read": 81550,
+            "cache_write": 0
+          },
+          "accepted_steps": 11,
+          "budget_usage": {
+            "observed_steps": 11,
+            "latest_context_estimate": 9060,
+            "peak_context_estimate": 9060,
+            "steps_with_context_estimate": 11,
+            "generated_tokens": 2778,
+            "observed_generated_tokens": 2778,
+            "metric_basis": "opencode_ollama_chat_usage"
+          },
+          "missing_token_fields": [],
+          "malformed_token_fields": [],
+          "finish_reason": "stop",
+          "agent_error": null,
+          "text_tail": "I'll start by exploring the workspace structure to understand what's already there.\n\nNow I'll implement the `LRUCache` using `OrderedDict` for O(1) operations.\n\nSmoke check passes. Let me verify the edge cases for capacity validation.\n\nThe `execute` tool runs JavaScript, not Python. Let me use a shell command instead.\n\nLet me debug the assertion failure.\n\nMy test assertion was wrong, not the implementation. After `{b:2, a:1}`, inserting `c` evicts the LRU which is `b`, not `a`. The implementation is correct. Let me verify with a corrected test.\n\nAll edge cases pass. Let me run the official smoke check once more to confirm.\n\nDone. The implementation in `cache.py` uses `collections.OrderedDict` for O(1) get/put:\n\n- **Capacity validation** \u2014 rejects `bool`, non-int types, and values `\u2264 0` with `ValueError`; also rejects non-positive like `-3`.\n- **`get(key, default=None)`** \u2014 returns the value and marks the key most-recently-used via `move_to_end`; a miss returns `default` without touching order.\n- **`put(key, value)`** \u2014 updates an existing key in place (no size growth) or inserts a new key; evicts the LRU via `popitem(last=False)` when over capacity.\n- **`len(cache)`** \u2014 delegates to the dictionary length.\n\nThe public smoke check passes and the edge cases (ordering, LRU eviction, update-not-growth, and capacity validation) all behave correctly.",
+          "invalid_records": 0,
+          "protocol_error": null,
+          "text_truncated": false
+        },
+        "termination_reason": "completed",
+        "returncode": 0,
+        "protocol_complete": true,
+        "duration_seconds": 177.8987702500017,
+        "stderr_tail": "",
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stderr_truncated": false,
+        "budgets": {
+          "context_window": 49152,
+          "context_soft_limit": 29000,
+          "max_steps": 12,
+          "max_attempt_generated_tokens": 8192,
+          "max_task_generated_tokens": 8192
+        },
+        "prior_task_generated_tokens": 0,
+        "exhausted_budget": null,
+        "unavailable_budget": null,
+        "budget_enforcement_seconds": null
+      },
+      "verification": [
+        {
+          "status": "passed",
+          "returncode": 0,
+          "stdout": "acceptance passed\n",
+          "stderr": "",
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 3.090269000007538,
+          "error": null,
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": true
+        }
+      ]
+    }
+  ],
+  "attempt_count": 1,
+  "agent_steps": 11,
+  "tool_calls": 11,
+  "tokens": {
+    "input": 2351,
+    "output": 2778,
+    "reasoning": 0,
+    "cache_read": 81550,
+    "cache_write": 0
+  },
+  "observed_tokens": {
+    "input": 2351,
+    "output": 2778,
+    "reasoning": 0,
+    "cache_read": 81550,
+    "cache_write": 0
+  },
+  "budget_usage": {
+    "observed_steps": 11,
+    "latest_context_estimate": 9060,
+    "peak_context_estimate": 9060,
+    "steps_with_context_estimate": 11,
+    "generated_tokens": 2778,
+    "observed_generated_tokens": 2778,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "execution_seconds": 177.8987702500017,
+  "verification_seconds": 3.090269000007538
+}

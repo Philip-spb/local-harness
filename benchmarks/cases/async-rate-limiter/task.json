@@ -1,0 +1,21 @@
+{
+  "task_id": "async-rate-limiter",
+  "description": "Implement a deterministic asynchronous sliding-window limiter.",
+  "implementation_prompt": "In limiter.py implement RateLimiter(limit, period, *, clock, sleep).\nlimit must be a positive int excluding bool. period must be a positive finite\nint or float excluding bool. Invalid values raise ValueError. clock is a\nsynchronous monotonic callable returning seconds, and sleep is an async\ncallable taking seconds. Implement async acquire() returning None. Allow up\nto limit successful acquisitions in the preceding period. An acquisition\nat time t stops counting at t + period, so the first limit calls may proceed\nat the same instant. When full, await sleep for the remaining time until the\noldest grant expires and recheck using clock after waking, including early\nwakes. Concurrent calls share the same limit and must not oversubscribe.\nNo FIFO guarantee is required. Cancelling a waiting call must not charge\na grant or prevent later calls from proceeding. Do not use real time in\nplace of the injected callables.\n\nUse only the Python standard library. Run the provided public smoke check with python3 -B smoke.py before finishing. Edit the implementation files only.",
+  "verification_commands": [
+    {
+      "argv": [
+        "/usr/local/bin/python3",
+        "-I",
+        "-B",
+        "-c",
+        "import os\nimport sys\n\nsys.path.insert(0, os.getcwd())\n\nimport asyncio\nimport unittest\n\nfrom limiter import RateLimiter\n\n\nasync def main():\n    now = 0.0\n    sleeps = []\n\n    async def sleep(delay):\n        nonlocal now\n        sleeps.append(delay)\n        now += delay / 2 if len(sleeps) == 1 else delay\n        await asyncio.sleep(0)\n\n    limiter = RateLimiter(2, 4, clock=lambda: now, sleep=sleep)\n    assert await limiter.acquire() is None\n    assert await limiter.acquire() is None\n    assert sleeps == []\n    await limiter.acquire()\n    assert now == 4 and sleeps == [4, 2]\n    await limiter.acquire()\n    assert now == 4\n    await limiter.acquire()\n    assert now == 8\n\n    gate = asyncio.Event()\n    sleeps_started = asyncio.Queue()\n\n    async def blocked_sleep(delay):\n        assert delay == 2\n        sleeps_started.put_nowait(now)\n        await gate.wait()\n\n    limiter = RateLimiter(1, 2, clock=lambda: now, sleep=blocked_sleep)\n    await limiter.acquire()\n    waiting = asyncio.create_task(limiter.acquire())\n    assert await sleeps_started.get() == now\n    waiting.cancel()\n    with unittest.TestCase().assertRaises(asyncio.CancelledError):\n        await waiting\n    first = asyncio.create_task(limiter.acquire())\n    second = asyncio.create_task(limiter.acquire())\n    assert await sleeps_started.get() == now\n    assert not first.done() and not second.done()\n    now += 2\n    gate.set()\n    gate.clear()\n    # With or without a lock across sleep, exactly one waiter can acquire\n    # at this expiry. Wait for the other to request sleep at the new time.\n    while await sleeps_started.get() < now:\n        pass\n    now += 2\n    gate.set()\n    await asyncio.gather(first, second)\n\n    for limit, period in ((True, 1), (0, 1), (1, True), (1, 0), (1, float(\"inf\"))):\n        with unittest.TestCase().assertRaises(ValueError):\n            RateLimiter(limit, period, clock=lambda: now, sleep=sleep)\n\n\nasyncio.run(asyncio.wait_for(main(), 2))\n\nprint(\"acceptance passed\")\n"
+      ],
+      "expected_stdout": "acceptance passed\n",
+      "timeout_seconds": 20
+    }
+  ],
+  "agent_timeout_seconds": 270,
+  "task_timeout_seconds": 300,
+  "max_attempts": 2
+}
