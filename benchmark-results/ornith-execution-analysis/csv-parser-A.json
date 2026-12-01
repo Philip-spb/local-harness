@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "case": "csv-parser",
+  "sandbox": "orn-exec900-csv-a",
+  "model": "ollama/ornith-1.5:9b",
+  "mode": "standalone",
+  "profile": null,
+  "profile_sha256": null,
+  "task_sha256": "79f4ae5093295a8244467b5a9254a545554432f0ebb223f396f8f7f0dd85c4ee",
+  "starting_files_sha256": "d049bee3fc9bd3c55bdd350c46c16a1720d63cd133865548f8b542e27f7276d8",
+  "status": "timeout",
+  "outcome": "timeout",
+  "error": null,
+  "functional_pass": null,
+  "first_attempt_success": null,
+  "final_success": false,
+  "verification_level": "shared_sandbox",
+  "independently_verified": false,
+  "limits": {
+    "task_timeout_seconds": 930,
+    "agent_timeout_seconds": 900,
+    "attempt_limit": 1,
+    "reactive_budgets_enforced": false,
+    "reactive_budget_targets": {
+      "context_window": 49152,
+      "context_soft_limit": 29000,
+      "max_steps": 12,
+      "max_attempt_generated_tokens": 8192,
+      "max_task_generated_tokens": 8192
+    }
+  },
+  "exhausted_budget": null,
+  "unavailable_budget": null,
+  "duration_seconds": 905.3909495830012,
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 2.581013457995141,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "cleanup": {
+    "status": "succeeded",
+    "returncode": 0
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "agent": {
+        "events": {
+          "session_id": "ses_dcf505ae6ffeCWA3mW6Pc6mwF4",
+          "tool_calls": [
+            {
+              "name": "read",
+              "call_id": "nbhuEmQIluEnRftKjCKf7dRsiq2nP0Eh",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "HZHkSO9nldKjeqhnlpsuo4760Ednr7dZ",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "mkdT0hGj0ru3pXtXReeXDcZv2SydM7Re",
+              "status": "completed"
+            },
+            {
+              "name": "execute",
+              "call_id": "ayZuEJFH9NKbKmHdxBbIBJcci3c4CQn2",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "VzRfw6056uFrRtvv9IhvpUHpLOVhkF7G",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "Ty2ikoBxAc40U83iCY3gssXtYgR08LHU",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "6hzN2ycsTsSEg9HDr7fmSaVg4nL6n55G",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "slyQMDTPYCJl7Ev9DO9TAjY8RF6mlLWH",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "XbTm5EYzPSH7hr2RPoQM6PPr5RAT0W19",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "ro1rHq3ft8nx3jfP13ysg1t14fSSg3zV",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "EbXtlbFEe33UVRHtFvLIYIpxGvsYoPcH",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "gw3gWbqsss0x0BOagSgs0Rqf8FHpKm91",
+              "status": "completed"
+            },
+            {
+              "name": "edit",
+              "call_id": "cBemF9byJHEM638lnHACZPmQtyvQhlSl",
+              "status": "error"
+            },
+            {
+              "name": "write",
+              "call_id": "FfEMIw8Bc3YXcmxx3ArAqQoYtp2HsmSL",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "cPkoAU5OhhDsDFvk8M5HuaIAk3eQNZKf",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "Z2LK42FI1cXLQ7eBSYoVa5PEzdPeyuWl",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "7jtNHlYIZpWHiHKwap6c8N9OHUo1tKMy",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "yXXChnOYUfZ7W2FeAX9RjeBo1nmrQCwo",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "SdrOyJZxef3lK505BRAJUGO6s2yPfqL1",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "I0akGsZKD6dzTyOegrN2KpvnbVFEbM6H",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "q3WYzit0l1KP9YxG6LqSggJoEEVPTaoR",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "LCuA8w9PG2FvQghLfYLyg0sDBKGeDnoH",
+              "status": "completed"
+            },
+            {
+              "name": "edit",
+              "call_id": "xzOaz2zVYHBJY8ZXpMbputMal8NH67tv",
+              "status": "completed"
+            }
+          ],
+          "omitted_tool_calls": 0,
+          "tool_errors": 1,
+          "tokens": {
+            "input": 16448,
+            "output": 15908,
+            "reasoning": 0,
+            "cache_read": 244308,
+            "cache_write": 0
+          },
+          "observed_tokens": {
+            "input": 16448,
+            "output": 15908,
+            "reasoning": 0,
+            "cache_read": 244308,
+            "cache_write": 0
+          },
+          "accepted_steps": 22,
+          "budget_usage": {
+            "observed_steps": 22,
+            "latest_context_estimate": 16823,
+            "peak_context_estimate": 16823,
+            "steps_with_context_estimate": 22,
+            "generated_tokens": 15908,
+            "observed_generated_tokens": 15908,
+            "metric_basis": "opencode_ollama_chat_usage"
+          },
+          "missing_token_fields": [],
+          "malformed_token_fields": [],
+          "finish_reason": null,
+          "agent_error": null,
+          "text_tail": "I'll start by exploring the workspace to understand the existing structure.\n\nLet me look at the exact contents and run the smoke check to see the baseline.\n\nThe `execute` tool runs JavaScript. Let me use `shell` to run Python.\n\nThe `execute` runtime is JavaScript; I'll use `shell` for Python exploration. My `csv` behavior tests look good. Let me verify newline edge cases and empty-record semantics before implementing.\n\nThe runtime for `execute` is JavaScript, so I'll use `shell` for Python. My validation confirms `StringIO` + `csv.reader(strict=True)` handles LF/CRLF/blank lines/unterminated quotes/quota-escaping correctly, and I can detect empties via the row shape. Now I'll implement the parser.\n\nLet me write a comprehensive test covering all the spec requirements.\n\nMy test expectation for `,\\n` was wrong \u2014 that's not header-only (it's two empty fields, correctly rejected by the header check). The code behaves correctly. Let me fix the test cases and re-run.\n\nThe header `['sku,quantity', 'quantity']` is correctly rejected since it doesn't exactly match `[\"sku\", \"quantity\"]`. That was a bad test case on my part. Let me fix it and the remaining cases.\n\nAgain my test expectation was wrong \u2014 unquoted `sku,quantity` doesn't become `['sku', 'quantity']`. The validation is correct. Let me fix that test case and continue.\n\nAgain my test expectation was wrong \u2014 unquoted `sku,quantity` stays as one field, not two. The implementation is correct. Let me remove that flawed case and finish.\n\nI'll write the test to a file so it runs reliably.\n\nThe output was empty because `/tmp` was on the path, not `cwd`, so `import inventory` failed silently in imports. Let me run with the correct working directory.\n\nNo output at all suggests the import is failing. Let me check whether `python3 -` is reading the file, and add explicit error handling.\n\nRight \u2014 `/tmp` is isolated so `inventory` isn't importable there. Let me copy the test into the project dir and run it there.\n\nLet me verify exactly what `csv.reader` returns for this input \u2014 my expectation might be wrong.\n\nThat confirms it: `\"sku,quantity\"` (single quoted field) parses to one field, not two, so a header like that is correctly rejected. My test expectation was wrong. Let me remove those malformed cases \u2014 I'll replace them with a valid quoted-header test.\n\n",
+          "invalid_records": 0,
+          "protocol_error": null,
+          "text_truncated": false
+        },
+        "termination_reason": "timeout",
+        "returncode": -9,
+        "protocol_complete": false,
+        "duration_seconds": 902.4695104999992,
+        "stderr_tail": "",
+        "error": null,
+        "sandbox_stop": "succeeded",
+        "cleanup_error": null,
+        "stderr_truncated": false,
+        "budgets": {
+          "context_window": 49152,
+          "context_soft_limit": 29000,
+          "max_steps": 12,
+          "max_attempt_generated_tokens": 8192,
+          "max_task_generated_tokens": 8192
+        },
+        "prior_task_generated_tokens": 0,
+        "exhausted_budget": null,
+        "unavailable_budget": null,
+        "budget_enforcement_seconds": null
+      },
+      "verification": []
+    }
+  ],
+  "attempt_count": 1,
+  "agent_steps": 22,
+  "tool_calls": 23,
+  "tool_errors": 1,
+  "tool_errors_in_completed_sessions": 0,
+  "tokens": {
+    "input": 16448,
+    "output": 15908,
+    "reasoning": 0,
+    "cache_read": 244308,
+    "cache_write": 0
+  },
+  "observed_tokens": {
+    "input": 16448,
+    "output": 15908,
+    "reasoning": 0,
+    "cache_read": 244308,
+    "cache_write": 0
+  },
+  "budget_usage": {
+    "observed_steps": 22,
+    "latest_context_estimate": 16823,
+    "peak_context_estimate": 16823,
+    "steps_with_context_estimate": 22,
+    "generated_tokens": 15908,
+    "observed_generated_tokens": 15908,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "execution_seconds": 902.4695104999992,
+  "verification_seconds": 0
+}

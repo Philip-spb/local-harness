@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "case": "async-rate-limiter",
+  "sandbox": "orn-exec900-limiter-b",
+  "model": "ollama/ornith-1.5:9b",
+  "mode": "standalone",
+  "profile": "python-lightweight",
+  "profile_sha256": "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc",
+  "task_sha256": "c69962dc502362efde62cf51e15504183ab4ffa005dcb0d3eded683458b0e356",
+  "starting_files_sha256": "19b5618659b213b269b6ffeb2369e84c341252aa52fe410c0f5eb415d912a771",
+  "status": "timeout",
+  "outcome": "timeout",
+  "error": null,
+  "functional_pass": null,
+  "first_attempt_success": null,
+  "final_success": false,
+  "verification_level": "shared_sandbox",
+  "independently_verified": false,
+  "limits": {
+    "task_timeout_seconds": 930,
+    "agent_timeout_seconds": 900,
+    "attempt_limit": 1,
+    "reactive_budgets_enforced": false,
+    "reactive_budget_targets": {
+      "context_window": 49152,
+      "context_soft_limit": 29000,
+      "max_steps": 12,
+      "max_attempt_generated_tokens": 8192,
+      "max_task_generated_tokens": 8192
+    }
+  },
+  "exhausted_budget": null,
+  "unavailable_budget": null,
+  "duration_seconds": 903.7586456249992,
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 1.6810421670088544,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "cleanup": {
+    "status": "succeeded",
+    "returncode": 0
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "agent": {
+        "events": {
+          "session_id": "ses_dcf3a6ab4ffe9tSzaEGpsU83R3",
+          "tool_calls": [
+            {
+              "name": "read",
+              "call_id": "FO2HPul1FyhzfLWswMmMIpvZNXGIrP0j",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "tAbYE8hYwUtOt2BLI6qlcu9B3iDUTAju",
+              "status": "completed"
+            },
+            {
+              "name": "execute",
+              "call_id": "sC6Af419DmxE0TMzqbEGpNrCVNcvaWUe",
+              "status": "completed"
+            },
+            {
+              "name": "execute",
+              "call_id": "LxFCBqQGEYL8rNMQARKaWZcTwSPtAFgj",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "gGotune8Y174nqgMEYC5emt17EaYwE3A",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "jWQVolO8NEwzc018JXmLlLdYNTCKl9SU",
+              "status": "completed"
+            }
+          ],
+          "omitted_tool_calls": 0,
+          "tool_errors": 0,
+          "tokens": {
+            "input": 7688,
+            "output": 16598,
+            "reasoning": 0,
+            "cache_read": 28624,
+            "cache_write": 0
+          },
+          "observed_tokens": {
+            "input": 7688,
+            "output": 16598,
+            "reasoning": 0,
+            "cache_read": 28624,
+            "cache_write": 0
+          },
+          "accepted_steps": 5,
+          "budget_usage": {
+            "observed_steps": 5,
+            "latest_context_estimate": 21708,
+            "peak_context_estimate": 21708,
+            "steps_with_context_estimate": 5,
+            "generated_tokens": 16598,
+            "observed_generated_tokens": 16598,
+            "metric_basis": "opencode_ollama_chat_usage"
+          },
+          "missing_token_fields": [],
+          "malformed_token_fields": [],
+          "finish_reason": null,
+          "agent_error": null,
+          "text_tail": "Now I'll implement the RateLimiter.\n\n",
+          "invalid_records": 0,
+          "protocol_error": null,
+          "text_truncated": false
+        },
+        "termination_reason": "timeout",
+        "returncode": -9,
+        "protocol_complete": false,
+        "duration_seconds": 901.7808791669959,
+        "stderr_tail": "",
+        "error": null,
+        "sandbox_stop": "succeeded",
+        "cleanup_error": null,
+        "stderr_truncated": false,
+        "budgets": {
+          "context_window": 49152,
+          "context_soft_limit": 29000,
+          "max_steps": 12,
+          "max_attempt_generated_tokens": 8192,
+          "max_task_generated_tokens": 8192
+        },
+        "prior_task_generated_tokens": 0,
+        "exhausted_budget": null,
+        "unavailable_budget": null,
+        "budget_enforcement_seconds": null
+      },
+      "verification": []
+    }
+  ],
+  "attempt_count": 1,
+  "agent_steps": 5,
+  "tool_calls": 6,
+  "tool_errors": 0,
+  "tool_errors_in_completed_sessions": 0,
+  "tokens": {
+    "input": 7688,
+    "output": 16598,
+    "reasoning": 0,
+    "cache_read": 28624,
+    "cache_write": 0
+  },
+  "observed_tokens": {
+    "input": 7688,
+    "output": 16598,
+    "reasoning": 0,
+    "cache_read": 28624,
+    "cache_write": 0
+  },
+  "budget_usage": {
+    "observed_steps": 5,
+    "latest_context_estimate": 21708,
+    "peak_context_estimate": 21708,
+    "steps_with_context_estimate": 5,
+    "generated_tokens": 16598,
+    "observed_generated_tokens": 16598,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "execution_seconds": 901.7808791669959,
+  "verification_seconds": 0
+}

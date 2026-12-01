@@ -1,0 +1,35 @@
+{
+  "recorded_at": "2026-12-01T10:19:29+01:00",
+  "probes": [
+    {
+      "case": "short",
+      "done_reason": "length",
+      "total_duration": 12306281667,
+      "load_duration": 6191583708,
+      "prompt_eval_count": 20,
+      "prompt_eval_duration": 288427000,
+      "eval_count": 128,
+      "eval_duration": 5813160000
+    },
+    {
+      "case": "long",
+      "done_reason": "length",
+      "total_duration": 33373870250,
+      "load_duration": 13643167,
+      "prompt_eval_count": 6290,
+      "prompt_eval_duration": 27317024000,
+      "eval_count": 128,
+      "eval_duration": 5934147000
+    },
+    {
+      "case": "long_repeat_prefix",
+      "done_reason": "length",
+      "total_duration": 8562596375,
+      "load_duration": 13918292,
+      "prompt_eval_count": 6291,
+      "prompt_eval_duration": 2495457000,
+      "eval_count": 128,
+      "eval_duration": 6023675000
+    }
+  ]
+}

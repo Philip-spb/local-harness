@@ -1,0 +1,4950 @@
+{
+  "csv-parser-A": {
+    "workspace_instruction_hashes": [],
+    "source_sha256": "e4aaa2ecffcc34e1dacc09d7ceef7ce43728a37f30f6e106d6785843a801c54c",
+    "source_mtime_s": -3.131,
+    "source_syntax_valid": true,
+    "messages": [
+      {
+        "seq": 7,
+        "created_s": 0.016,
+        "updated_s": 51.249,
+        "completed_s": 51.24,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 6592,
+          "output": 68,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 19,
+        "created_s": 51.347,
+        "updated_s": 55.8,
+        "completed_s": 55.796,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 92,
+          "output": 75,
+          "reasoning": 0,
+          "cache": {
+            "read": 6588,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 33,
+        "created_s": 55.826,
+        "updated_s": 213.084,
+        "completed_s": 213.083,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 189,
+          "output": 3257,
+          "reasoning": 0,
+          "cache": {
+            "read": 6676,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 45,
+        "created_s": 213.163,
+        "updated_s": 228.737,
+        "completed_s": 228.736,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 337,
+          "output": 284,
+          "reasoning": 0,
+          "cache": {
+            "read": 6861,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 55,
+        "created_s": 228.771,
+        "updated_s": 242.757,
+        "completed_s": 242.756,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 297,
+          "output": 267,
+          "reasoning": 0,
+          "cache": {
+            "read": 7194,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 65,
+        "created_s": 242.783,
+        "updated_s": 247.159,
+        "completed_s": 247.158,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 275,
+          "output": 60,
+          "reasoning": 0,
+          "cache": {
+            "read": 7487,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 75,
+        "created_s": 247.176,
+        "updated_s": 262.495,
+        "completed_s": 262.495,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 196,
+          "output": 306,
+          "reasoning": 0,
+          "cache": {
+            "read": 7758,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 85,
+        "created_s": 262.514,
+        "updated_s": 264.289,
+        "completed_s": null,
+        "finish": null,
+        "tokens": null
+      }
+    ],
+    "parts": [
+      {
+        "seq": 7,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 48.113,
+        "end_s": 51.106,
+        "stored_s": 48.113,
+        "updated_s": 51.106,
+        "clock_fields": {
+          "created": 48.113,
+          "completed": 51.106
+        },
+        "chars": 97
+      },
+      {
+        "seq": 7,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 48.764,
+        "updated_s": 51.134,
+        "clock_fields": {},
+        "chars": 96
+      },
+      {
+        "seq": 19,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 52.188,
+        "end_s": 55.734,
+        "stored_s": 52.188,
+        "updated_s": 55.734,
+        "clock_fields": {
+          "created": 52.188,
+          "completed": 55.734
+        },
+        "chars": 24
+      },
+      {
+        "seq": 33,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 56.996,
+        "end_s": 212.721,
+        "stored_s": 56.996,
+        "updated_s": 212.721,
+        "clock_fields": {
+          "created": 56.996,
+          "completed": 212.721
+        },
+        "chars": 12511
+      },
+      {
+        "seq": 33,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 200.339,
+        "updated_s": 212.739,
+        "clock_fields": {},
+        "chars": 78
+      },
+      {
+        "seq": 45,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 215.587,
+        "end_s": 228.677,
+        "stored_s": 215.587,
+        "updated_s": 228.677,
+        "clock_fields": {
+          "created": 215.587,
+          "completed": 228.677
+        },
+        "chars": 123
+      },
+      {
+        "seq": 55,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 230.494,
+        "end_s": 242.714,
+        "stored_s": 230.494,
+        "updated_s": 242.714,
+        "clock_fields": {
+          "created": 230.494,
+          "completed": 242.714
+        },
+        "chars": 86
+      },
+      {
+        "seq": 65,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 244.351,
+        "end_s": 247.018,
+        "stored_s": 244.351,
+        "updated_s": 247.018,
+        "clock_fields": {
+          "created": 244.351,
+          "completed": 247.018
+        },
+        "chars": 79
+      },
+      {
+        "seq": 75,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 248.347,
+        "end_s": 262.477,
+        "stored_s": 248.347,
+        "updated_s": 262.477,
+        "clock_fields": {
+          "created": 248.347,
+          "completed": 262.477
+        },
+        "chars": 69
+      },
+      {
+        "seq": 85,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 264.29,
+        "end_s": null,
+        "stored_s": 264.29,
+        "updated_s": 264.29,
+        "clock_fields": {
+          "created": 264.29
+        },
+        "chars": 0
+      }
+    ],
+    "tools": [
+      {
+        "seq": 7,
+        "ordinal": 2,
+        "name": "read",
+        "status": "completed",
+        "target": "benchmark-case",
+        "category": null,
+        "start_s": 51.13,
+        "end_s": 51.234,
+        "requested_s": 51.071,
+        "clock_fields": {
+          "created": 51.071,
+          "ran": 51.13,
+          "completed": 51.234
+        },
+        "state_clock_fields": {},
+        "stored_s": 51.071,
+        "updated_s": 51.234,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.104
+      },
+      {
+        "seq": 19,
+        "ordinal": 1,
+        "name": "read",
+        "status": "completed",
+        "target": "inventory.py",
+        "category": null,
+        "start_s": 55.748,
+        "end_s": 55.791,
+        "requested_s": 55.712,
+        "clock_fields": {
+          "created": 55.712,
+          "ran": 55.748,
+          "completed": 55.791
+        },
+        "state_clock_fields": {},
+        "stored_s": 55.712,
+        "updated_s": 55.791,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.043
+      },
+      {
+        "seq": 19,
+        "ordinal": 2,
+        "name": "read",
+        "status": "completed",
+        "target": "smoke.py",
+        "category": null,
+        "start_s": 55.76,
+        "end_s": 55.789,
+        "requested_s": 55.726,
+        "clock_fields": {
+          "created": 55.726,
+          "ran": 55.76,
+          "completed": 55.789
+        },
+        "state_clock_fields": {},
+        "stored_s": 55.726,
+        "updated_s": 55.789,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.029
+      },
+      {
+        "seq": 33,
+        "ordinal": 2,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 212.736,
+        "end_s": 213.078,
+        "requested_s": 212.693,
+        "clock_fields": {
+          "created": 212.693,
+          "ran": 212.736,
+          "completed": 213.078
+        },
+        "state_clock_fields": {},
+        "stored_s": 212.693,
+        "updated_s": 213.078,
+        "shell_exit": 1,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.342
+      },
+      {
+        "seq": 45,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 228.687,
+        "end_s": 228.734,
+        "requested_s": 228.651,
+        "clock_fields": {
+          "created": 228.651,
+          "ran": 228.687,
+          "completed": 228.734
+        },
+        "state_clock_fields": {},
+        "stored_s": 228.651,
+        "updated_s": 228.734,
+        "shell_exit": 1,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.047
+      },
+      {
+        "seq": 55,
+        "ordinal": 1,
+        "name": "write",
+        "status": "completed",
+        "target": "<other>",
+        "category": null,
+        "start_s": 242.724,
+        "end_s": 242.753,
+        "requested_s": 242.697,
+        "clock_fields": {
+          "created": 242.697,
+          "ran": 242.724,
+          "completed": 242.753
+        },
+        "state_clock_fields": {},
+        "stored_s": 242.697,
+        "updated_s": 242.753,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.029
+      },
+      {
+        "seq": 65,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 247.029,
+        "end_s": 247.157,
+        "requested_s": 247.007,
+        "clock_fields": {
+          "created": 247.007,
+          "ran": 247.029,
+          "completed": 247.157
+        },
+        "state_clock_fields": {},
+        "stored_s": 247.007,
+        "updated_s": 247.157,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.128
+      },
+      {
+        "seq": 75,
+        "ordinal": 1,
+        "name": "write",
+        "status": "completed",
+        "target": "<other>",
+        "category": null,
+        "start_s": 262.48,
+        "end_s": 262.493,
+        "requested_s": 262.46,
+        "clock_fields": {
+          "created": 262.46,
+          "ran": 262.48,
+          "completed": 262.493
+        },
+        "state_clock_fields": {},
+        "stored_s": 262.46,
+        "updated_s": 262.493,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.013
+      }
+    ],
+    "first_observed_response_s": 48.113,
+    "first_stored_response_s": 48.113,
+    "first_stored_tool_s": 51.071,
+    "first_tool_call_s": 51.071,
+    "first_direct_edit_s": null,
+    "last_direct_edit_s": null,
+    "repeated_reads": {},
+    "truncated": false,
+    "source_changed": false,
+    "post_timeout_acceptance": {
+      "status": "mismatch",
+      "verification_level": "fresh_sandbox",
+      "independently_verified": false,
+      "returncode": 1,
+      "seconds": 2.352603708015522,
+      "stdout_matched": false,
+      "failure_kind": "NotImplementedError",
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "fresh_verification_worker": "orn-exec-verify-01-a79f32",
+      "final_state": "stopped"
+    }
+  },
+  "csv-parser-B": {
+    "workspace_instruction_hashes": [
+      "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc"
+    ],
+    "source_sha256": "54c3bd86e65f4f6fd5efef987f3bd8ae2472e05fcb5118aa840f5843f9928e2d",
+    "source_mtime_s": 150.017,
+    "source_syntax_valid": true,
+    "messages": [
+      {
+        "seq": 7,
+        "created_s": 0.016,
+        "updated_s": 46.415,
+        "completed_s": 46.413,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 6831,
+          "output": 67,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 17,
+        "created_s": 46.49,
+        "updated_s": 150.039,
+        "completed_s": 150.037,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 272,
+          "output": 2141,
+          "reasoning": 0,
+          "cache": {
+            "read": 6827,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 27,
+        "created_s": 150.147,
+        "updated_s": 160.447,
+        "completed_s": 160.446,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 348,
+          "output": 160,
+          "reasoning": 0,
+          "cache": {
+            "read": 7095,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 37,
+        "created_s": 160.469,
+        "updated_s": 190.773,
+        "completed_s": 190.773,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 66,
+          "output": 620,
+          "reasoning": 0,
+          "cache": {
+            "read": 7439,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 47,
+        "created_s": 190.806,
+        "updated_s": 238.687,
+        "completed_s": 238.686,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 701,
+          "output": 941,
+          "reasoning": 0,
+          "cache": {
+            "read": 7501,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 59,
+        "created_s": 238.709,
+        "updated_s": 260.314,
+        "completed_s": 260.312,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 770,
+          "output": 356,
+          "reasoning": 0,
+          "cache": {
+            "read": 8198,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 69,
+        "created_s": 260.383,
+        "updated_s": 261.412,
+        "completed_s": null,
+        "finish": null,
+        "tokens": null
+      }
+    ],
+    "parts": [
+      {
+        "seq": 7,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 43.086,
+        "end_s": 46.115,
+        "stored_s": 43.086,
+        "updated_s": 46.115,
+        "clock_fields": {
+          "created": 43.086,
+          "completed": 46.115
+        },
+        "chars": 69
+      },
+      {
+        "seq": 17,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 48.293,
+        "end_s": 149.885,
+        "stored_s": 48.293,
+        "updated_s": 149.885,
+        "clock_fields": {
+          "created": 48.293,
+          "completed": 149.885
+        },
+        "chars": 7417
+      },
+      {
+        "seq": 27,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 152.796,
+        "end_s": 160.249,
+        "stored_s": 152.796,
+        "updated_s": 160.249,
+        "clock_fields": {
+          "created": 152.796,
+          "completed": 160.249
+        },
+        "chars": 458
+      },
+      {
+        "seq": 37,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 161.093,
+        "end_s": 190.644,
+        "stored_s": 161.093,
+        "updated_s": 190.644,
+        "clock_fields": {
+          "created": 161.093,
+          "completed": 190.644
+        },
+        "chars": 54
+      },
+      {
+        "seq": 47,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 194.584,
+        "end_s": 238.573,
+        "stored_s": 194.584,
+        "updated_s": 238.573,
+        "clock_fields": {
+          "created": 194.584,
+          "completed": 238.573
+        },
+        "chars": 1186
+      },
+      {
+        "seq": 47,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 210.588,
+        "updated_s": 238.588,
+        "clock_fields": {},
+        "chars": 135
+      },
+      {
+        "seq": 59,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 242.853,
+        "end_s": 259.959,
+        "stored_s": 242.853,
+        "updated_s": 259.959,
+        "clock_fields": {
+          "created": 242.853,
+          "completed": 259.959
+        },
+        "chars": 966
+      },
+      {
+        "seq": 69,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 261.412,
+        "end_s": null,
+        "stored_s": 261.412,
+        "updated_s": 261.412,
+        "clock_fields": {
+          "created": 261.412
+        },
+        "chars": 0
+      },
+      {
+        "seq": 69,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 264.527,
+        "updated_s": 264.527,
+        "clock_fields": {},
+        "chars": 0
+      }
+    ],
+    "tools": [
+      {
+        "seq": 7,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_public_smoke",
+        "start_s": 46.127,
+        "end_s": 46.409,
+        "requested_s": 46.093,
+        "clock_fields": {
+          "created": 46.093,
+          "ran": 46.127,
+          "completed": 46.409
+        },
+        "state_clock_fields": {},
+        "stored_s": 46.093,
+        "updated_s": 46.409,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.282
+      },
+      {
+        "seq": 17,
+        "ordinal": 1,
+        "name": "write",
+        "status": "completed",
+        "target": "inventory.py",
+        "category": null,
+        "start_s": 149.923,
+        "end_s": 150.031,
+        "requested_s": 149.799,
+        "clock_fields": {
+          "created": 149.799,
+          "ran": 149.923,
+          "completed": 150.031
+        },
+        "state_clock_fields": {},
+        "stored_s": 149.799,
+        "updated_s": 150.031,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.108
+      },
+      {
+        "seq": 27,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_public_smoke",
+        "start_s": 160.273,
+        "end_s": 160.444,
+        "requested_s": 160.219,
+        "clock_fields": {
+          "created": 160.219,
+          "ran": 160.273,
+          "completed": 160.444
+        },
+        "state_clock_fields": {},
+        "stored_s": 160.219,
+        "updated_s": 160.444,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.171
+      },
+      {
+        "seq": 37,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 190.656,
+        "end_s": 190.771,
+        "requested_s": 190.614,
+        "clock_fields": {
+          "created": 190.614,
+          "ran": 190.656,
+          "completed": 190.771
+        },
+        "state_clock_fields": {},
+        "stored_s": 190.614,
+        "updated_s": 190.771,
+        "shell_exit": 1,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.115
+      },
+      {
+        "seq": 47,
+        "ordinal": 2,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 238.585,
+        "end_s": 238.684,
+        "requested_s": 238.546,
+        "clock_fields": {
+          "created": 238.546,
+          "ran": 238.585,
+          "completed": 238.684
+        },
+        "state_clock_fields": {},
+        "stored_s": 238.546,
+        "updated_s": 238.684,
+        "shell_exit": 1,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.099
+      },
+      {
+        "seq": 59,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_public_smoke",
+        "start_s": 259.982,
+        "end_s": 260.307,
+        "requested_s": 259.881,
+        "clock_fields": {
+          "created": 259.881,
+          "ran": 259.982,
+          "completed": 260.307
+        },
+        "state_clock_fields": {},
+        "stored_s": 259.881,
+        "updated_s": 260.307,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.325
+      }
+    ],
+    "first_observed_response_s": 43.086,
+    "first_stored_response_s": 43.086,
+    "first_stored_tool_s": 46.093,
+    "first_tool_call_s": 46.093,
+    "first_direct_edit_s": 150.031,
+    "last_direct_edit_s": 150.031,
+    "repeated_reads": {},
+    "truncated": false,
+    "source_changed": true,
+    "post_timeout_acceptance": {
+      "status": "passed",
+      "verification_level": "fresh_sandbox",
+      "independently_verified": false,
+      "returncode": 0,
+      "seconds": 3.604572249983903,
+      "stdout_matched": true,
+      "failure_kind": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "fresh_verification_worker": "orn-exec-verify-02-42ed37",
+      "final_state": "stopped"
+    }
+  },
+  "csv-parser-C": {
+    "workspace_instruction_hashes": [],
+    "source_sha256": "ca872781d867c54ce5bbd98bf2e248ba635017ea1e31103778a1649fd63a5505",
+    "source_mtime_s": 222.285,
+    "source_syntax_valid": true,
+    "messages": [
+      {
+        "seq": 7,
+        "created_s": 0.013,
+        "updated_s": 42.353,
+        "completed_s": 42.352,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 6592,
+          "output": 51,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 17,
+        "created_s": 42.374,
+        "updated_s": 46.921,
+        "completed_s": 46.92,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 169,
+          "output": 75,
+          "reasoning": 0,
+          "cache": {
+            "read": 6588,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 31,
+        "created_s": 46.956,
+        "updated_s": 222.299,
+        "completed_s": 222.297,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 189,
+          "output": 3768,
+          "reasoning": 0,
+          "cache": {
+            "read": 6753,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 43,
+        "created_s": 222.338,
+        "updated_s": 244.658,
+        "completed_s": 244.657,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 363,
+          "output": 422,
+          "reasoning": 0,
+          "cache": {
+            "read": 6938,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 57,
+        "created_s": 244.693,
+        "updated_s": 247.28,
+        "completed_s": null,
+        "finish": null,
+        "tokens": null
+      }
+    ],
+    "parts": [
+      {
+        "seq": 7,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 39.956,
+        "end_s": 42.197,
+        "stored_s": 39.956,
+        "updated_s": 42.197,
+        "clock_fields": {
+          "created": 39.956,
+          "completed": 42.197
+        },
+        "chars": 69
+      },
+      {
+        "seq": 17,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 43.48,
+        "end_s": 46.883,
+        "stored_s": 43.48,
+        "updated_s": 46.883,
+        "clock_fields": {
+          "created": 43.48,
+          "completed": 46.883
+        },
+        "chars": 24
+      },
+      {
+        "seq": 31,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 48.105,
+        "end_s": 222.221,
+        "stored_s": 48.105,
+        "updated_s": 222.221,
+        "clock_fields": {
+          "created": 48.105,
+          "completed": 222.221
+        },
+        "chars": 13802
+      },
+      {
+        "seq": 31,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 206.521,
+        "updated_s": 222.236,
+        "clock_fields": {},
+        "chars": 34
+      },
+      {
+        "seq": 43,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 224.836,
+        "end_s": 244.461,
+        "stored_s": 224.836,
+        "updated_s": 244.461,
+        "clock_fields": {
+          "created": 224.836,
+          "completed": 244.461
+        },
+        "chars": 58
+      },
+      {
+        "seq": 57,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 247.287,
+        "end_s": null,
+        "stored_s": 247.287,
+        "updated_s": 247.287,
+        "clock_fields": {
+          "created": 247.287
+        },
+        "chars": 0
+      }
+    ],
+    "tools": [
+      {
+        "seq": 7,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "other",
+        "start_s": 42.207,
+        "end_s": 42.35,
+        "requested_s": 42.19,
+        "clock_fields": {
+          "created": 42.19,
+          "ran": 42.207,
+          "completed": 42.35
+        },
+        "state_clock_fields": {},
+        "stored_s": 42.19,
+        "updated_s": 42.35,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.143
+      },
+      {
+        "seq": 17,
+        "ordinal": 1,
+        "name": "read",
+        "status": "completed",
+        "target": "inventory.py",
+        "category": null,
+        "start_s": 46.888,
+        "end_s": 46.918,
+        "requested_s": 46.862,
+        "clock_fields": {
+          "created": 46.862,
+          "ran": 46.888,
+          "completed": 46.918
+        },
+        "state_clock_fields": {},
+        "stored_s": 46.862,
+        "updated_s": 46.918,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.03
+      },
+      {
+        "seq": 17,
+        "ordinal": 2,
+        "name": "read",
+        "status": "completed",
+        "target": "smoke.py",
+        "category": null,
+        "start_s": 46.892,
+        "end_s": 46.914,
+        "requested_s": 46.878,
+        "clock_fields": {
+          "created": 46.878,
+          "ran": 46.892,
+          "completed": 46.914
+        },
+        "state_clock_fields": {},
+        "stored_s": 46.878,
+        "updated_s": 46.914,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.022
+      },
+      {
+        "seq": 31,
+        "ordinal": 2,
+        "name": "write",
+        "status": "completed",
+        "target": "inventory.py",
+        "category": null,
+        "start_s": 222.233,
+        "end_s": 222.293,
+        "requested_s": 222.189,
+        "clock_fields": {
+          "created": 222.189,
+          "ran": 222.233,
+          "completed": 222.293
+        },
+        "state_clock_fields": {},
+        "stored_s": 222.189,
+        "updated_s": 222.293,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.06
+      },
+      {
+        "seq": 43,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_public_smoke",
+        "start_s": 244.471,
+        "end_s": 244.654,
+        "requested_s": 244.412,
+        "clock_fields": {
+          "created": 244.412,
+          "ran": 244.471,
+          "completed": 244.654
+        },
+        "state_clock_fields": {},
+        "stored_s": 244.412,
+        "updated_s": 244.654,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.183
+      },
+      {
+        "seq": 43,
+        "ordinal": 2,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 244.481,
+        "end_s": 244.65,
+        "requested_s": 244.446,
+        "clock_fields": {
+          "created": 244.446,
+          "ran": 244.481,
+          "completed": 244.65
+        },
+        "state_clock_fields": {},
+        "stored_s": 244.446,
+        "updated_s": 244.65,
+        "shell_exit": 1,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.169
+      }
+    ],
+    "first_observed_response_s": 39.956,
+    "first_stored_response_s": 39.956,
+    "first_stored_tool_s": 42.19,
+    "first_tool_call_s": 42.19,
+    "first_direct_edit_s": 222.293,
+    "last_direct_edit_s": 222.293,
+    "repeated_reads": {},
+    "truncated": false,
+    "source_changed": true,
+    "post_timeout_acceptance": {
+      "status": "passed",
+      "verification_level": "fresh_sandbox",
+      "independently_verified": false,
+      "returncode": 0,
+      "seconds": 1.9181416250066832,
+      "stdout_matched": true,
+      "failure_kind": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "fresh_verification_worker": "orn-exec-verify-03-687ffa",
+      "final_state": "stopped"
+    }
+  },
+  "csv-parser-D": {
+    "workspace_instruction_hashes": [
+      "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc"
+    ],
+    "source_sha256": "037afe8c4f8f4ae39fe7cdccde824b429d3c81a8c0e5996d4e0b665f696aa316",
+    "source_mtime_s": 191.51,
+    "source_syntax_valid": true,
+    "messages": [
+      {
+        "seq": 7,
+        "created_s": 0.02,
+        "updated_s": 53.237,
+        "completed_s": 53.236,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 6831,
+          "output": 43,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 17,
+        "created_s": 53.322,
+        "updated_s": 57.202,
+        "completed_s": 57.201,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 81,
+          "output": 64,
+          "reasoning": 0,
+          "cache": {
+            "read": 6827,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 31,
+        "created_s": 57.239,
+        "updated_s": 135.013,
+        "completed_s": 135.011,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 156,
+          "output": 1609,
+          "reasoning": 0,
+          "cache": {
+            "read": 6904,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 41,
+        "created_s": 135.047,
+        "updated_s": 180.467,
+        "completed_s": 180.465,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 322,
+          "output": 881,
+          "reasoning": 0,
+          "cache": {
+            "read": 7056,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 53,
+        "created_s": 180.497,
+        "updated_s": 185.543,
+        "completed_s": 185.542,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 130,
+          "output": 74,
+          "reasoning": 0,
+          "cache": {
+            "read": 7374,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 63,
+        "created_s": 185.566,
+        "updated_s": 191.52,
+        "completed_s": 191.519,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 187,
+          "output": 98,
+          "reasoning": 0,
+          "cache": {
+            "read": 7500,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 75,
+        "created_s": 191.556,
+        "updated_s": 207.143,
+        "completed_s": 207.143,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 110,
+          "output": 303,
+          "reasoning": 0,
+          "cache": {
+            "read": 7683,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 85,
+        "created_s": 207.165,
+        "updated_s": 237.518,
+        "completed_s": 237.517,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 66,
+          "output": 610,
+          "reasoning": 0,
+          "cache": {
+            "read": 7789,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 95,
+        "created_s": 237.535,
+        "updated_s": 240.942,
+        "completed_s": null,
+        "finish": null,
+        "tokens": null
+      }
+    ],
+    "parts": [
+      {
+        "seq": 7,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 51.256,
+        "end_s": 53.067,
+        "stored_s": 51.256,
+        "updated_s": 53.067,
+        "clock_fields": {
+          "created": 51.256,
+          "completed": 53.067
+        },
+        "chars": 69
+      },
+      {
+        "seq": 17,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 54.205,
+        "end_s": 57.144,
+        "stored_s": 54.205,
+        "updated_s": 57.144,
+        "clock_fields": {
+          "created": 54.205,
+          "completed": 57.144
+        },
+        "chars": 53
+      },
+      {
+        "seq": 31,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 58.284,
+        "end_s": 134.959,
+        "stored_s": 58.284,
+        "updated_s": 134.959,
+        "clock_fields": {
+          "created": 58.284,
+          "completed": 134.959
+        },
+        "chars": 5520
+      },
+      {
+        "seq": 41,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 137.299,
+        "end_s": 180.384,
+        "stored_s": 137.299,
+        "updated_s": 180.384,
+        "clock_fields": {
+          "created": 137.299,
+          "completed": 180.384
+        },
+        "chars": 3209
+      },
+      {
+        "seq": 41,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 175.406,
+        "updated_s": 180.408,
+        "clock_fields": {},
+        "chars": 50
+      },
+      {
+        "seq": 53,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 181.592,
+        "end_s": 185.201,
+        "stored_s": 181.592,
+        "updated_s": 185.201,
+        "clock_fields": {
+          "created": 181.592,
+          "completed": 185.201
+        },
+        "chars": 121
+      },
+      {
+        "seq": 63,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 186.855,
+        "end_s": 191.474,
+        "stored_s": 186.855,
+        "updated_s": 191.474,
+        "clock_fields": {
+          "created": 186.855,
+          "completed": 191.474
+        },
+        "chars": 53
+      },
+      {
+        "seq": 63,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 187.554,
+        "updated_s": 191.491,
+        "clock_fields": {},
+        "chars": 52
+      },
+      {
+        "seq": 75,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 192.52,
+        "end_s": 207.037,
+        "stored_s": 192.52,
+        "updated_s": 207.037,
+        "clock_fields": {
+          "created": 192.52,
+          "completed": 207.037
+        },
+        "chars": 1025
+      },
+      {
+        "seq": 85,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 207.808,
+        "end_s": 237.371,
+        "stored_s": 207.808,
+        "updated_s": 237.371,
+        "clock_fields": {
+          "created": 207.808,
+          "completed": 237.371
+        },
+        "chars": 386
+      },
+      {
+        "seq": 95,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 240.944,
+        "end_s": null,
+        "stored_s": 240.944,
+        "updated_s": 240.944,
+        "clock_fields": {
+          "created": 240.944
+        },
+        "chars": 0
+      }
+    ],
+    "tools": [
+      {
+        "seq": 7,
+        "ordinal": 1,
+        "name": "glob",
+        "status": "completed",
+        "target": null,
+        "category": null,
+        "start_s": 53.08,
+        "end_s": 53.23,
+        "requested_s": 53.009,
+        "clock_fields": {
+          "created": 53.009,
+          "ran": 53.08,
+          "completed": 53.23
+        },
+        "state_clock_fields": {},
+        "stored_s": 53.009,
+        "updated_s": 53.23,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.15
+      },
+      {
+        "seq": 17,
+        "ordinal": 1,
+        "name": "read",
+        "status": "completed",
+        "target": "inventory.py",
+        "category": null,
+        "start_s": 57.154,
+        "end_s": 57.197,
+        "requested_s": 57.104,
+        "clock_fields": {
+          "created": 57.104,
+          "ran": 57.154,
+          "completed": 57.197
+        },
+        "state_clock_fields": {},
+        "stored_s": 57.104,
+        "updated_s": 57.197,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.043
+      },
+      {
+        "seq": 17,
+        "ordinal": 2,
+        "name": "read",
+        "status": "completed",
+        "target": "smoke.py",
+        "category": null,
+        "start_s": 57.162,
+        "end_s": 57.199,
+        "requested_s": 57.132,
+        "clock_fields": {
+          "created": 57.132,
+          "ran": 57.162,
+          "completed": 57.199
+        },
+        "state_clock_fields": {},
+        "stored_s": 57.132,
+        "updated_s": 57.199,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.037
+      },
+      {
+        "seq": 31,
+        "ordinal": 1,
+        "name": "write",
+        "status": "completed",
+        "target": "inventory.py",
+        "category": null,
+        "start_s": 134.969,
+        "end_s": 135.01,
+        "requested_s": 134.913,
+        "clock_fields": {
+          "created": 134.913,
+          "ran": 134.969,
+          "completed": 135.01
+        },
+        "state_clock_fields": {},
+        "stored_s": 134.913,
+        "updated_s": 135.01,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.041
+      },
+      {
+        "seq": 41,
+        "ordinal": 2,
+        "name": "edit",
+        "status": "completed",
+        "target": "inventory.py",
+        "category": null,
+        "start_s": 180.398,
+        "end_s": 180.462,
+        "requested_s": 180.358,
+        "clock_fields": {
+          "created": 180.358,
+          "ran": 180.398,
+          "completed": 180.462
+        },
+        "state_clock_fields": {},
+        "stored_s": 180.358,
+        "updated_s": 180.462,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.064
+      },
+      {
+        "seq": 53,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_public_smoke",
+        "start_s": 185.207,
+        "end_s": 185.54,
+        "requested_s": 185.183,
+        "clock_fields": {
+          "created": 185.183,
+          "ran": 185.207,
+          "completed": 185.54
+        },
+        "state_clock_fields": {},
+        "stored_s": 185.183,
+        "updated_s": 185.54,
+        "shell_exit": 1,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.333
+      },
+      {
+        "seq": 63,
+        "ordinal": 2,
+        "name": "edit",
+        "status": "completed",
+        "target": "inventory.py",
+        "category": null,
+        "start_s": 191.485,
+        "end_s": 191.517,
+        "requested_s": 191.45,
+        "clock_fields": {
+          "created": 191.45,
+          "ran": 191.485,
+          "completed": 191.517
+        },
+        "state_clock_fields": {},
+        "stored_s": 191.45,
+        "updated_s": 191.517,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.032
+      },
+      {
+        "seq": 75,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_public_smoke",
+        "start_s": 207.047,
+        "end_s": 207.139,
+        "requested_s": 207.014,
+        "clock_fields": {
+          "created": 207.014,
+          "ran": 207.047,
+          "completed": 207.139
+        },
+        "state_clock_fields": {},
+        "stored_s": 207.014,
+        "updated_s": 207.139,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.092
+      },
+      {
+        "seq": 85,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 237.384,
+        "end_s": 237.515,
+        "requested_s": 237.322,
+        "clock_fields": {
+          "created": 237.322,
+          "ran": 237.384,
+          "completed": 237.515
+        },
+        "state_clock_fields": {},
+        "stored_s": 237.322,
+        "updated_s": 237.515,
+        "shell_exit": 1,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.131
+      }
+    ],
+    "first_observed_response_s": 51.256,
+    "first_stored_response_s": 51.256,
+    "first_stored_tool_s": 53.009,
+    "first_tool_call_s": 53.009,
+    "first_direct_edit_s": 135.01,
+    "last_direct_edit_s": 191.517,
+    "repeated_reads": {},
+    "truncated": false,
+    "source_changed": true,
+    "post_timeout_acceptance": {
+      "status": "passed",
+      "verification_level": "fresh_sandbox",
+      "independently_verified": false,
+      "returncode": 0,
+      "seconds": 2.819670041993959,
+      "stdout_matched": true,
+      "failure_kind": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "fresh_verification_worker": "orn-exec-verify-04-b0a2c7",
+      "final_state": "stopped"
+    }
+  },
+  "async-rate-limiter-A": {
+    "workspace_instruction_hashes": [],
+    "source_sha256": "c799ce1d1ad12fe36a6e90048024206a3bb58c72a055b6c9f76a3a57bb9d4d96",
+    "source_mtime_s": -2.404,
+    "source_syntax_valid": true,
+    "messages": [
+      {
+        "seq": 7,
+        "created_s": 0.025,
+        "updated_s": 17.715,
+        "completed_s": 17.714,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 512,
+          "output": 63,
+          "reasoning": 0,
+          "cache": {
+            "read": 6112,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 19,
+        "created_s": 17.75,
+        "updated_s": 21.922,
+        "completed_s": 21.921,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 91,
+          "output": 76,
+          "reasoning": 0,
+          "cache": {
+            "read": 6620,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 33,
+        "created_s": 21.951,
+        "updated_s": 23.369,
+        "completed_s": null,
+        "finish": null,
+        "tokens": null
+      }
+    ],
+    "parts": [
+      {
+        "seq": 7,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 14.883,
+        "end_s": 17.681,
+        "stored_s": 14.883,
+        "updated_s": 17.681,
+        "clock_fields": {
+          "created": 14.883,
+          "completed": 17.681
+        },
+        "chars": 76
+      },
+      {
+        "seq": 7,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 15.61,
+        "updated_s": 17.693,
+        "clock_fields": {},
+        "chars": 87
+      },
+      {
+        "seq": 19,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 18.492,
+        "end_s": 21.882,
+        "stored_s": 18.492,
+        "updated_s": 21.882,
+        "clock_fields": {
+          "created": 18.492,
+          "completed": 21.882
+        },
+        "chars": 24
+      },
+      {
+        "seq": 33,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 23.37,
+        "end_s": null,
+        "stored_s": 23.37,
+        "updated_s": 23.37,
+        "clock_fields": {
+          "created": 23.37
+        },
+        "chars": 0
+      }
+    ],
+    "tools": [
+      {
+        "seq": 7,
+        "ordinal": 2,
+        "name": "read",
+        "status": "completed",
+        "target": "benchmark-case",
+        "category": null,
+        "start_s": 17.691,
+        "end_s": 17.711,
+        "requested_s": 17.67,
+        "clock_fields": {
+          "created": 17.67,
+          "ran": 17.691,
+          "completed": 17.711
+        },
+        "state_clock_fields": {},
+        "stored_s": 17.67,
+        "updated_s": 17.711,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.02
+      },
+      {
+        "seq": 19,
+        "ordinal": 1,
+        "name": "read",
+        "status": "completed",
+        "target": "limiter.py",
+        "category": null,
+        "start_s": 21.89,
+        "end_s": 21.918,
+        "requested_s": 21.868,
+        "clock_fields": {
+          "created": 21.868,
+          "ran": 21.89,
+          "completed": 21.918
+        },
+        "state_clock_fields": {},
+        "stored_s": 21.868,
+        "updated_s": 21.918,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.028
+      },
+      {
+        "seq": 19,
+        "ordinal": 2,
+        "name": "read",
+        "status": "completed",
+        "target": "smoke.py",
+        "category": null,
+        "start_s": 21.894,
+        "end_s": 21.915,
+        "requested_s": 21.874,
+        "clock_fields": {
+          "created": 21.874,
+          "ran": 21.894,
+          "completed": 21.915
+        },
+        "state_clock_fields": {},
+        "stored_s": 21.874,
+        "updated_s": 21.915,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.021
+      }
+    ],
+    "first_observed_response_s": 14.883,
+    "first_stored_response_s": 14.883,
+    "first_stored_tool_s": 17.67,
+    "first_tool_call_s": 17.67,
+    "first_direct_edit_s": null,
+    "last_direct_edit_s": null,
+    "repeated_reads": {},
+    "truncated": false,
+    "source_changed": false,
+    "post_timeout_acceptance": {
+      "status": "mismatch",
+      "verification_level": "fresh_sandbox",
+      "independently_verified": false,
+      "returncode": 1,
+      "seconds": 3.0429015000117943,
+      "stdout_matched": false,
+      "failure_kind": "TypeError",
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "fresh_verification_worker": "orn-exec-verify-05-4b15a2",
+      "final_state": "stopped"
+    }
+  },
+  "async-rate-limiter-B": {
+    "workspace_instruction_hashes": [
+      "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc"
+    ],
+    "source_sha256": "c799ce1d1ad12fe36a6e90048024206a3bb58c72a055b6c9f76a3a57bb9d4d96",
+    "source_mtime_s": -2.402,
+    "source_syntax_valid": true,
+    "messages": [
+      {
+        "seq": 7,
+        "created_s": 0.013,
+        "updated_s": 20.387,
+        "completed_s": 20.386,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 751,
+          "output": 107,
+          "reasoning": 0,
+          "cache": {
+            "read": 6112,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 23,
+        "created_s": 20.408,
+        "updated_s": 21.85,
+        "completed_s": null,
+        "finish": null,
+        "tokens": null
+      }
+    ],
+    "parts": [
+      {
+        "seq": 7,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 15.169,
+        "end_s": 20.354,
+        "stored_s": 15.169,
+        "updated_s": 20.354,
+        "clock_fields": {
+          "created": 15.169,
+          "completed": 20.354
+        },
+        "chars": 119
+      },
+      {
+        "seq": 7,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 16.476,
+        "updated_s": 20.364,
+        "clock_fields": {},
+        "chars": 89
+      },
+      {
+        "seq": 23,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 21.852,
+        "end_s": null,
+        "stored_s": 21.852,
+        "updated_s": 21.852,
+        "clock_fields": {
+          "created": 21.852
+        },
+        "chars": 0
+      }
+    ],
+    "tools": [
+      {
+        "seq": 7,
+        "ordinal": 2,
+        "name": "read",
+        "status": "completed",
+        "target": "limiter.py",
+        "category": null,
+        "start_s": 20.36,
+        "end_s": 20.383,
+        "requested_s": 20.341,
+        "clock_fields": {
+          "created": 20.341,
+          "ran": 20.36,
+          "completed": 20.383
+        },
+        "state_clock_fields": {},
+        "stored_s": 20.341,
+        "updated_s": 20.383,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.023
+      },
+      {
+        "seq": 7,
+        "ordinal": 3,
+        "name": "read",
+        "status": "completed",
+        "target": "smoke.py",
+        "category": null,
+        "start_s": 20.363,
+        "end_s": 20.385,
+        "requested_s": 20.349,
+        "clock_fields": {
+          "created": 20.349,
+          "ran": 20.363,
+          "completed": 20.385
+        },
+        "state_clock_fields": {},
+        "stored_s": 20.349,
+        "updated_s": 20.385,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.022
+      }
+    ],
+    "first_observed_response_s": 15.169,
+    "first_stored_response_s": 15.169,
+    "first_stored_tool_s": 20.341,
+    "first_tool_call_s": 20.341,
+    "first_direct_edit_s": null,
+    "last_direct_edit_s": null,
+    "repeated_reads": {},
+    "truncated": false,
+    "source_changed": false,
+    "post_timeout_acceptance": {
+      "status": "mismatch",
+      "verification_level": "fresh_sandbox",
+      "independently_verified": false,
+      "returncode": 1,
+      "seconds": 4.186779416981153,
+      "stdout_matched": false,
+      "failure_kind": "TypeError",
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "fresh_verification_worker": "orn-exec-verify-06-bab5c5",
+      "final_state": "stopped"
+    }
+  },
+  "async-rate-limiter-C": {
+    "workspace_instruction_hashes": [],
+    "source_sha256": "c799ce1d1ad12fe36a6e90048024206a3bb58c72a055b6c9f76a3a57bb9d4d96",
+    "source_mtime_s": -2.55,
+    "source_syntax_valid": true,
+    "messages": [
+      {
+        "seq": 7,
+        "created_s": 0.015,
+        "updated_s": 44.812,
+        "completed_s": 44.811,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 6624,
+          "output": 68,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 19,
+        "created_s": 44.844,
+        "updated_s": 49.169,
+        "completed_s": 49.168,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 93,
+          "output": 76,
+          "reasoning": 0,
+          "cache": {
+            "read": 6620,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 33,
+        "created_s": 49.19,
+        "updated_s": 52.819,
+        "completed_s": 52.818,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 189,
+          "output": 54,
+          "reasoning": 0,
+          "cache": {
+            "read": 6709,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 43,
+        "created_s": 52.851,
+        "updated_s": 54.016,
+        "completed_s": null,
+        "finish": null,
+        "tokens": null
+      }
+    ],
+    "parts": [
+      {
+        "seq": 7,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 41.71,
+        "end_s": 44.739,
+        "stored_s": 41.71,
+        "updated_s": 44.739,
+        "clock_fields": {
+          "created": 41.71,
+          "completed": 44.739
+        },
+        "chars": 97
+      },
+      {
+        "seq": 7,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 42.512,
+        "updated_s": 44.756,
+        "clock_fields": {},
+        "chars": 96
+      },
+      {
+        "seq": 19,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 45.644,
+        "end_s": 49.115,
+        "stored_s": 45.644,
+        "updated_s": 49.115,
+        "clock_fields": {
+          "created": 45.644,
+          "completed": 49.115
+        },
+        "chars": 24
+      },
+      {
+        "seq": 33,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 50.341,
+        "end_s": 52.786,
+        "stored_s": 50.341,
+        "updated_s": 52.786,
+        "clock_fields": {
+          "created": 50.341,
+          "completed": 52.786
+        },
+        "chars": 72
+      },
+      {
+        "seq": 43,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 54.02,
+        "end_s": null,
+        "stored_s": 54.02,
+        "updated_s": 54.02,
+        "clock_fields": {
+          "created": 54.02
+        },
+        "chars": 0
+      }
+    ],
+    "tools": [
+      {
+        "seq": 7,
+        "ordinal": 2,
+        "name": "read",
+        "status": "completed",
+        "target": "benchmark-case",
+        "category": null,
+        "start_s": 44.751,
+        "end_s": 44.807,
+        "requested_s": 44.716,
+        "clock_fields": {
+          "created": 44.716,
+          "ran": 44.751,
+          "completed": 44.807
+        },
+        "state_clock_fields": {},
+        "stored_s": 44.716,
+        "updated_s": 44.807,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.056
+      },
+      {
+        "seq": 19,
+        "ordinal": 1,
+        "name": "read",
+        "status": "completed",
+        "target": "limiter.py",
+        "category": null,
+        "start_s": 49.119,
+        "end_s": 49.153,
+        "requested_s": 49.086,
+        "clock_fields": {
+          "created": 49.086,
+          "ran": 49.119,
+          "completed": 49.153
+        },
+        "state_clock_fields": {},
+        "stored_s": 49.086,
+        "updated_s": 49.153,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.034
+      },
+      {
+        "seq": 19,
+        "ordinal": 2,
+        "name": "read",
+        "status": "error",
+        "target": "smoke.py",
+        "category": null,
+        "start_s": 49.125,
+        "end_s": 49.165,
+        "requested_s": 49.104,
+        "clock_fields": {
+          "created": 49.104,
+          "ran": 49.125,
+          "completed": 49.165
+        },
+        "state_clock_fields": {},
+        "stored_s": 49.104,
+        "updated_s": 49.165,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.04
+      },
+      {
+        "seq": 33,
+        "ordinal": 1,
+        "name": "read",
+        "status": "completed",
+        "target": "smoke.py",
+        "category": null,
+        "start_s": 52.794,
+        "end_s": 52.814,
+        "requested_s": 52.769,
+        "clock_fields": {
+          "created": 52.769,
+          "ran": 52.794,
+          "completed": 52.814
+        },
+        "state_clock_fields": {},
+        "stored_s": 52.769,
+        "updated_s": 52.814,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.02
+      }
+    ],
+    "first_observed_response_s": 41.71,
+    "first_stored_response_s": 41.71,
+    "first_stored_tool_s": 44.716,
+    "first_tool_call_s": 44.716,
+    "first_direct_edit_s": null,
+    "last_direct_edit_s": null,
+    "repeated_reads": {
+      "smoke.py": 2
+    },
+    "truncated": false,
+    "source_changed": false,
+    "post_timeout_acceptance": {
+      "status": "mismatch",
+      "verification_level": "fresh_sandbox",
+      "independently_verified": false,
+      "returncode": 1,
+      "seconds": 2.839129750005668,
+      "stdout_matched": false,
+      "failure_kind": "TypeError",
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "fresh_verification_worker": "orn-exec-verify-07-cf292d",
+      "final_state": "stopped"
+    }
+  },
+  "async-rate-limiter-D": {
+    "workspace_instruction_hashes": [
+      "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc"
+    ],
+    "source_sha256": "5f2c9cce6817536aaccfa753a4feac73a7fab2491ebae8f269a9dc6f177ba8ad",
+    "source_mtime_s": 106.015,
+    "source_syntax_valid": true,
+    "messages": [
+      {
+        "seq": 7,
+        "created_s": 0.015,
+        "updated_s": 22.377,
+        "completed_s": 22.376,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 783,
+          "output": 93,
+          "reasoning": 0,
+          "cache": {
+            "read": 6080,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 21,
+        "created_s": 22.396,
+        "updated_s": 28.251,
+        "completed_s": 28.251,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 401,
+          "output": 80,
+          "reasoning": 0,
+          "cache": {
+            "read": 6859,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 35,
+        "created_s": 28.28,
+        "updated_s": 106.028,
+        "completed_s": 106.026,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 241,
+          "output": 1659,
+          "reasoning": 0,
+          "cache": {
+            "read": 7256,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 45,
+        "created_s": 106.052,
+        "updated_s": 131.275,
+        "completed_s": 131.274,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 455,
+          "output": 482,
+          "reasoning": 0,
+          "cache": {
+            "read": 7493,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 55,
+        "created_s": 131.301,
+        "updated_s": 194.101,
+        "completed_s": 194.1,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 66,
+          "output": 1348,
+          "reasoning": 0,
+          "cache": {
+            "read": 7944,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 65,
+        "created_s": 194.129,
+        "updated_s": 205.479,
+        "completed_s": 205.478,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 1401,
+          "output": 90,
+          "reasoning": 0,
+          "cache": {
+            "read": 8006,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 75,
+        "created_s": 205.507,
+        "updated_s": 207.444,
+        "completed_s": null,
+        "finish": null,
+        "tokens": null
+      }
+    ],
+    "parts": [
+      {
+        "seq": 7,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 18.232,
+        "end_s": 22.332,
+        "stored_s": 18.232,
+        "updated_s": 22.332,
+        "clock_fields": {
+          "created": 18.232,
+          "completed": 22.332
+        },
+        "chars": 68
+      },
+      {
+        "seq": 21,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 24.59,
+        "end_s": 28.205,
+        "stored_s": 24.59,
+        "updated_s": 28.205,
+        "clock_fields": {
+          "created": 24.59,
+          "completed": 28.205
+        },
+        "chars": 52
+      },
+      {
+        "seq": 35,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 29.72,
+        "end_s": 105.975,
+        "stored_s": 29.72,
+        "updated_s": 105.975,
+        "clock_fields": {
+          "created": 29.72,
+          "completed": 105.975
+        },
+        "chars": 5222
+      },
+      {
+        "seq": 45,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 108.611,
+        "end_s": 130.83,
+        "stored_s": 108.611,
+        "updated_s": 130.83,
+        "clock_fields": {
+          "created": 108.611,
+          "completed": 130.83
+        },
+        "chars": 1678
+      },
+      {
+        "seq": 55,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 131.913,
+        "end_s": 193.841,
+        "stored_s": 131.913,
+        "updated_s": 193.841,
+        "clock_fields": {
+          "created": 131.913,
+          "completed": 193.841
+        },
+        "chars": 76
+      },
+      {
+        "seq": 65,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 201.149,
+        "end_s": 205.218,
+        "stored_s": 201.149,
+        "updated_s": 205.218,
+        "clock_fields": {
+          "created": 201.149,
+          "completed": 205.218
+        },
+        "chars": 89
+      },
+      {
+        "seq": 75,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 207.444,
+        "end_s": null,
+        "stored_s": 207.444,
+        "updated_s": 207.444,
+        "clock_fields": {
+          "created": 207.444
+        },
+        "chars": 0
+      }
+    ],
+    "tools": [
+      {
+        "seq": 7,
+        "ordinal": 1,
+        "name": "read",
+        "status": "completed",
+        "target": "AGENTS.md",
+        "category": null,
+        "start_s": 22.337,
+        "end_s": 22.367,
+        "requested_s": 22.323,
+        "clock_fields": {
+          "created": 22.323,
+          "ran": 22.337,
+          "completed": 22.367
+        },
+        "state_clock_fields": {},
+        "stored_s": 22.323,
+        "updated_s": 22.367,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.03
+      },
+      {
+        "seq": 7,
+        "ordinal": 2,
+        "name": "glob",
+        "status": "completed",
+        "target": "benchmark-case",
+        "category": null,
+        "start_s": 22.34,
+        "end_s": 22.374,
+        "requested_s": 22.328,
+        "clock_fields": {
+          "created": 22.328,
+          "ran": 22.34,
+          "completed": 22.374
+        },
+        "state_clock_fields": {},
+        "stored_s": 22.328,
+        "updated_s": 22.374,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.034
+      },
+      {
+        "seq": 21,
+        "ordinal": 1,
+        "name": "read",
+        "status": "completed",
+        "target": "limiter.py",
+        "category": null,
+        "start_s": 28.214,
+        "end_s": 28.246,
+        "requested_s": 28.19,
+        "clock_fields": {
+          "created": 28.19,
+          "ran": 28.214,
+          "completed": 28.246
+        },
+        "state_clock_fields": {},
+        "stored_s": 28.19,
+        "updated_s": 28.246,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.032
+      },
+      {
+        "seq": 21,
+        "ordinal": 2,
+        "name": "read",
+        "status": "completed",
+        "target": "smoke.py",
+        "category": null,
+        "start_s": 28.22,
+        "end_s": 28.248,
+        "requested_s": 28.201,
+        "clock_fields": {
+          "created": 28.201,
+          "ran": 28.22,
+          "completed": 28.248
+        },
+        "state_clock_fields": {},
+        "stored_s": 28.201,
+        "updated_s": 28.248,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.028
+      },
+      {
+        "seq": 35,
+        "ordinal": 1,
+        "name": "write",
+        "status": "completed",
+        "target": "limiter.py",
+        "category": null,
+        "start_s": 105.982,
+        "end_s": 106.022,
+        "requested_s": 105.944,
+        "clock_fields": {
+          "created": 105.944,
+          "ran": 105.982,
+          "completed": 106.022
+        },
+        "state_clock_fields": {},
+        "stored_s": 105.944,
+        "updated_s": 106.022,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.04
+      },
+      {
+        "seq": 45,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_public_smoke",
+        "start_s": 130.835,
+        "end_s": 131.272,
+        "requested_s": 130.807,
+        "clock_fields": {
+          "created": 130.807,
+          "ran": 130.835,
+          "completed": 131.272
+        },
+        "state_clock_fields": {},
+        "stored_s": 130.807,
+        "updated_s": 131.272,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.437
+      },
+      {
+        "seq": 55,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 193.855,
+        "end_s": 194.098,
+        "requested_s": 193.79,
+        "clock_fields": {
+          "created": 193.79,
+          "ran": 193.855,
+          "completed": 194.098
+        },
+        "state_clock_fields": {},
+        "stored_s": 193.79,
+        "updated_s": 194.098,
+        "shell_exit": 1,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.243
+      },
+      {
+        "seq": 65,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 205.225,
+        "end_s": 205.473,
+        "requested_s": 205.206,
+        "clock_fields": {
+          "created": 205.206,
+          "ran": 205.225,
+          "completed": 205.473
+        },
+        "state_clock_fields": {},
+        "stored_s": 205.206,
+        "updated_s": 205.473,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.248
+      }
+    ],
+    "first_observed_response_s": 18.232,
+    "first_stored_response_s": 18.232,
+    "first_stored_tool_s": 22.323,
+    "first_tool_call_s": 22.323,
+    "first_direct_edit_s": 106.022,
+    "last_direct_edit_s": 106.022,
+    "repeated_reads": {},
+    "truncated": false,
+    "source_changed": true,
+    "post_timeout_acceptance": {
+      "status": "mismatch",
+      "verification_level": "fresh_sandbox",
+      "independently_verified": false,
+      "returncode": 1,
+      "seconds": 3.336998415994458,
+      "stdout_matched": false,
+      "failure_kind": "AssertionError",
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "fresh_verification_worker": "orn-exec-verify-08-56efd2",
+      "final_state": "stopped"
+    }
+  },
+  "03-csv-parser-harness": {
+    "trace_status": "preflight_error (output truncated: False)",
+    "post_timeout_acceptance": {
+      "status": "source_unavailable"
+    }
+  },
+  "04-csv-parser-standalone": {
+    "trace_status": "preflight_error (output truncated: False)",
+    "post_timeout_acceptance": {
+      "status": "source_unavailable"
+    }
+  },
+  "09-async-rate-limiter-standalone": {
+    "trace_status": "preflight_error (output truncated: False)",
+    "post_timeout_acceptance": {
+      "status": "source_unavailable"
+    }
+  },
+  "10-async-rate-limiter-harness": {
+    "trace_status": "preflight_error (output truncated: False)",
+    "post_timeout_acceptance": {
+      "status": "source_unavailable"
+    }
+  },
+  "pilot/csv-parser-A": {
+    "workspace_instruction_hashes": [],
+    "source_sha256": "ae1fd26eb058ce8978baa6c4e2893a3c89599cf939c92b4cb5f9248f2bdc4f99",
+    "source_mtime_s": 414.828,
+    "source_syntax_valid": true,
+    "messages": [
+      {
+        "seq": 7,
+        "created_s": 0.013,
+        "updated_s": 40.959,
+        "completed_s": 40.958,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 6592,
+          "output": 58,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 19,
+        "created_s": 41.0,
+        "updated_s": 44.539,
+        "completed_s": 44.538,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 75,
+          "output": 60,
+          "reasoning": 0,
+          "cache": {
+            "read": 6588,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 33,
+        "created_s": 44.578,
+        "updated_s": 180.533,
+        "completed_s": 180.529,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 156,
+          "output": 2892,
+          "reasoning": 0,
+          "cache": {
+            "read": 6659,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 45,
+        "created_s": 180.635,
+        "updated_s": 187.549,
+        "completed_s": 187.547,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 371,
+          "output": 89,
+          "reasoning": 0,
+          "cache": {
+            "read": 6811,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 57,
+        "created_s": 187.592,
+        "updated_s": 205.397,
+        "completed_s": 205.396,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 90,
+          "output": 367,
+          "reasoning": 0,
+          "cache": {
+            "read": 7178,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 67,
+        "created_s": 205.449,
+        "updated_s": 342.784,
+        "completed_s": 342.783,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 758,
+          "output": 2748,
+          "reasoning": 0,
+          "cache": {
+            "read": 7264,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 79,
+        "created_s": 342.868,
+        "updated_s": 414.856,
+        "completed_s": 414.855,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 671,
+          "output": 1390,
+          "reasoning": 0,
+          "cache": {
+            "read": 8018,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 91,
+        "created_s": 414.967,
+        "updated_s": 494.666,
+        "completed_s": 494.664,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 477,
+          "output": 1564,
+          "reasoning": 0,
+          "cache": {
+            "read": 8685,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 103,
+        "created_s": 494.74,
+        "updated_s": 573.107,
+        "completed_s": 573.103,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 1232,
+          "output": 1445,
+          "reasoning": 0,
+          "cache": {
+            "read": 9158,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 115,
+        "created_s": 573.197,
+        "updated_s": 627.769,
+        "completed_s": 627.767,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 1220,
+          "output": 971,
+          "reasoning": 0,
+          "cache": {
+            "read": 10386,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 127,
+        "created_s": 627.807,
+        "updated_s": 676.554,
+        "completed_s": 676.552,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 1029,
+          "output": 889,
+          "reasoning": 0,
+          "cache": {
+            "read": 11602,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 139,
+        "created_s": 676.579,
+        "updated_s": 691.92,
+        "completed_s": 691.919,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 957,
+          "output": 210,
+          "reasoning": 0,
+          "cache": {
+            "read": 12627,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 151,
+        "created_s": 691.943,
+        "updated_s": 738.161,
+        "completed_s": 738.16,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 202,
+          "output": 919,
+          "reasoning": 0,
+          "cache": {
+            "read": 13580,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 163,
+        "created_s": 738.202,
+        "updated_s": 759.124,
+        "completed_s": 759.124,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 929,
+          "output": 311,
+          "reasoning": 0,
+          "cache": {
+            "read": 13778,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 173,
+        "created_s": 759.15,
+        "updated_s": 769.209,
+        "completed_s": 769.208,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 57,
+          "output": 186,
+          "reasoning": 0,
+          "cache": {
+            "read": 14703,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 185,
+        "created_s": 769.236,
+        "updated_s": 780.327,
+        "completed_s": 780.326,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 104,
+          "output": 195,
+          "reasoning": 0,
+          "cache": {
+            "read": 14756,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 197,
+        "created_s": 780.363,
+        "updated_s": 786.87,
+        "completed_s": 786.869,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 104,
+          "output": 106,
+          "reasoning": 0,
+          "cache": {
+            "read": 14856,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 207,
+        "created_s": 786.901,
+        "updated_s": 796.193,
+        "completed_s": 796.192,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 148,
+          "output": 162,
+          "reasoning": 0,
+          "cache": {
+            "read": 14956,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 219,
+        "created_s": 796.256,
+        "updated_s": 833.336,
+        "completed_s": 833.335,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 265,
+          "output": 694,
+          "reasoning": 0,
+          "cache": {
+            "read": 15100,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 229,
+        "created_s": 833.369,
+        "updated_s": 841.293,
+        "completed_s": 841.293,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 648,
+          "output": 78,
+          "reasoning": 0,
+          "cache": {
+            "read": 15361,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 239,
+        "created_s": 841.314,
+        "updated_s": 849.051,
+        "completed_s": 849.051,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 236,
+          "output": 115,
+          "reasoning": 0,
+          "cache": {
+            "read": 16005,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 251,
+        "created_s": 849.089,
+        "updated_s": 873.917,
+        "completed_s": 873.917,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 127,
+          "output": 459,
+          "reasoning": 0,
+          "cache": {
+            "read": 16237,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 263,
+        "created_s": 873.967,
+        "updated_s": 876.323,
+        "completed_s": null,
+        "finish": null,
+        "tokens": null
+      }
+    ],
+    "parts": [
+      {
+        "seq": 7,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 38.265,
+        "end_s": 40.878,
+        "stored_s": 38.265,
+        "updated_s": 40.878,
+        "clock_fields": {
+          "created": 38.265,
+          "completed": 40.878
+        },
+        "chars": 94
+      },
+      {
+        "seq": 7,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 39.119,
+        "updated_s": 40.897,
+        "clock_fields": {},
+        "chars": 77
+      },
+      {
+        "seq": 19,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 41.758,
+        "end_s": 44.498,
+        "stored_s": 41.758,
+        "updated_s": 44.498,
+        "clock_fields": {
+          "created": 41.758,
+          "completed": 44.498
+        },
+        "chars": 24
+      },
+      {
+        "seq": 33,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 45.584,
+        "end_s": 180.383,
+        "stored_s": 45.584,
+        "updated_s": 180.383,
+        "clock_fields": {
+          "created": 45.584,
+          "completed": 180.383
+        },
+        "chars": 10686
+      },
+      {
+        "seq": 33,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 165.289,
+        "updated_s": 180.422,
+        "clock_fields": {},
+        "chars": 80
+      },
+      {
+        "seq": 45,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 183.297,
+        "end_s": 187.34,
+        "stored_s": 183.297,
+        "updated_s": 187.34,
+        "clock_fields": {
+          "created": 183.297,
+          "completed": 187.34
+        },
+        "chars": 130
+      },
+      {
+        "seq": 45,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 184.698,
+        "updated_s": 187.35,
+        "clock_fields": {},
+        "chars": 71
+      },
+      {
+        "seq": 57,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 188.398,
+        "end_s": 205.297,
+        "stored_s": 188.398,
+        "updated_s": 205.297,
+        "clock_fields": {
+          "created": 188.398,
+          "completed": 205.297
+        },
+        "chars": 33
+      },
+      {
+        "seq": 67,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 209.379,
+        "end_s": 342.564,
+        "stored_s": 209.379,
+        "updated_s": 342.564,
+        "clock_fields": {
+          "created": 209.379,
+          "completed": 342.564
+        },
+        "chars": 9272
+      },
+      {
+        "seq": 67,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 321.24,
+        "updated_s": 342.582,
+        "clock_fields": {},
+        "chars": 195
+      },
+      {
+        "seq": 79,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 346.806,
+        "end_s": 414.708,
+        "stored_s": 346.806,
+        "updated_s": 414.708,
+        "clock_fields": {
+          "created": 346.806,
+          "completed": 414.708
+        },
+        "chars": 4240
+      },
+      {
+        "seq": 79,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 391.614,
+        "updated_s": 414.737,
+        "clock_fields": {},
+        "chars": 285
+      },
+      {
+        "seq": 91,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 418.533,
+        "end_s": 494.405,
+        "stored_s": 418.533,
+        "updated_s": 494.405,
+        "clock_fields": {
+          "created": 418.533,
+          "completed": 494.405
+        },
+        "chars": 1929
+      },
+      {
+        "seq": 91,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 440.983,
+        "updated_s": 494.43,
+        "clock_fields": {},
+        "chars": 71
+      },
+      {
+        "seq": 103,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 501.585,
+        "end_s": 572.709,
+        "stored_s": 501.585,
+        "updated_s": 572.709,
+        "clock_fields": {
+          "created": 501.585,
+          "completed": 572.709
+        },
+        "chars": 1756
+      },
+      {
+        "seq": 103,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 524.04,
+        "updated_s": 572.74,
+        "clock_fields": {},
+        "chars": 197
+      },
+      {
+        "seq": 115,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 580.478,
+        "end_s": 627.603,
+        "stored_s": 580.478,
+        "updated_s": 627.603,
+        "clock_fields": {
+          "created": 580.478,
+          "completed": 627.603
+        },
+        "chars": 341
+      },
+      {
+        "seq": 115,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 584.872,
+        "updated_s": 627.619,
+        "clock_fields": {},
+        "chars": 195
+      },
+      {
+        "seq": 127,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 633.427,
+        "end_s": 676.418,
+        "stored_s": 633.427,
+        "updated_s": 676.418,
+        "clock_fields": {
+          "created": 633.427,
+          "completed": 676.418
+        },
+        "chars": 172
+      },
+      {
+        "seq": 127,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 635.843,
+        "updated_s": 676.435,
+        "clock_fields": {},
+        "chars": 168
+      },
+      {
+        "seq": 139,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 681.845,
+        "end_s": 691.854,
+        "stored_s": 681.845,
+        "updated_s": 691.854,
+        "clock_fields": {
+          "created": 681.845,
+          "completed": 691.854
+        },
+        "chars": 205
+      },
+      {
+        "seq": 139,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 684.277,
+        "updated_s": 691.859,
+        "clock_fields": {},
+        "chars": 166
+      },
+      {
+        "seq": 151,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 693.442,
+        "end_s": 738.08,
+        "stored_s": 693.442,
+        "updated_s": 738.08,
+        "clock_fields": {
+          "created": 693.442,
+          "completed": 738.08
+        },
+        "chars": 73
+      },
+      {
+        "seq": 151,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 694.387,
+        "updated_s": 738.101,
+        "clock_fields": {},
+        "chars": 52
+      },
+      {
+        "seq": 163,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 743.47,
+        "end_s": 759.0,
+        "stored_s": 743.47,
+        "updated_s": 759.0,
+        "clock_fields": {
+          "created": 743.47,
+          "completed": 759.0
+        },
+        "chars": 1104
+      },
+      {
+        "seq": 173,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 759.921,
+        "end_s": 769.149,
+        "stored_s": 759.921,
+        "updated_s": 769.149,
+        "clock_fields": {
+          "created": 759.921,
+          "completed": 769.149
+        },
+        "chars": 415
+      },
+      {
+        "seq": 173,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 765.245,
+        "updated_s": 769.154,
+        "clock_fields": {},
+        "chars": 162
+      },
+      {
+        "seq": 185,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 770.327,
+        "end_s": 780.244,
+        "stored_s": 770.327,
+        "updated_s": 780.244,
+        "clock_fields": {
+          "created": 770.327,
+          "completed": 780.244
+        },
+        "chars": 527
+      },
+      {
+        "seq": 185,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 776.255,
+        "updated_s": 780.257,
+        "clock_fields": {},
+        "chars": 137
+      },
+      {
+        "seq": 197,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 781.464,
+        "end_s": 786.774,
+        "stored_s": 781.464,
+        "updated_s": 786.774,
+        "clock_fields": {
+          "created": 781.464,
+          "completed": 786.774
+        },
+        "chars": 146
+      },
+      {
+        "seq": 207,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 788.065,
+        "end_s": 796.047,
+        "stored_s": 788.065,
+        "updated_s": 796.047,
+        "clock_fields": {
+          "created": 788.065,
+          "completed": 796.047
+        },
+        "chars": 316
+      },
+      {
+        "seq": 207,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 791.678,
+        "updated_s": 796.053,
+        "clock_fields": {},
+        "chars": 127
+      },
+      {
+        "seq": 219,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 798.132,
+        "end_s": 833.274,
+        "stored_s": 798.132,
+        "updated_s": 833.274,
+        "clock_fields": {
+          "created": 798.132,
+          "completed": 833.274
+        },
+        "chars": 303
+      },
+      {
+        "seq": 229,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 837.444,
+        "end_s": 841.154,
+        "stored_s": 837.444,
+        "updated_s": 841.154,
+        "clock_fields": {
+          "created": 837.444,
+          "completed": 841.154
+        },
+        "chars": 79
+      },
+      {
+        "seq": 239,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 843.169,
+        "end_s": 848.937,
+        "stored_s": 843.169,
+        "updated_s": 848.937,
+        "clock_fields": {
+          "created": 843.169,
+          "completed": 848.937
+        },
+        "chars": 91
+      },
+      {
+        "seq": 239,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 844.097,
+        "updated_s": 848.948,
+        "clock_fields": {},
+        "chars": 97
+      },
+      {
+        "seq": 251,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 850.235,
+        "end_s": 873.816,
+        "stored_s": 850.235,
+        "updated_s": 873.816,
+        "clock_fields": {
+          "created": 850.235,
+          "completed": 873.816
+        },
+        "chars": 542
+      },
+      {
+        "seq": 251,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 857.327,
+        "updated_s": 873.842,
+        "clock_fields": {},
+        "chars": 253
+      },
+      {
+        "seq": 263,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 876.326,
+        "end_s": null,
+        "stored_s": 876.326,
+        "updated_s": 876.326,
+        "clock_fields": {
+          "created": 876.326
+        },
+        "chars": 0
+      },
+      {
+        "seq": 263,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 894.688,
+        "updated_s": 894.688,
+        "clock_fields": {},
+        "chars": 0
+      }
+    ],
+    "tools": [
+      {
+        "seq": 7,
+        "ordinal": 2,
+        "name": "read",
+        "status": "completed",
+        "target": ".",
+        "category": null,
+        "start_s": 40.892,
+        "end_s": 40.951,
+        "requested_s": 40.86,
+        "clock_fields": {
+          "created": 40.86,
+          "ran": 40.892,
+          "completed": 40.951
+        },
+        "state_clock_fields": {},
+        "stored_s": 40.86,
+        "updated_s": 40.951,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.059
+      },
+      {
+        "seq": 19,
+        "ordinal": 1,
+        "name": "read",
+        "status": "completed",
+        "target": "inventory.py",
+        "category": null,
+        "start_s": 44.505,
+        "end_s": 44.534,
+        "requested_s": 44.476,
+        "clock_fields": {
+          "created": 44.476,
+          "ran": 44.505,
+          "completed": 44.534
+        },
+        "state_clock_fields": {},
+        "stored_s": 44.476,
+        "updated_s": 44.534,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.029
+      },
+      {
+        "seq": 19,
+        "ordinal": 2,
+        "name": "read",
+        "status": "completed",
+        "target": "smoke.py",
+        "category": null,
+        "start_s": 44.508,
+        "end_s": 44.532,
+        "requested_s": 44.493,
+        "clock_fields": {
+          "created": 44.493,
+          "ran": 44.508,
+          "completed": 44.532
+        },
+        "state_clock_fields": {},
+        "stored_s": 44.493,
+        "updated_s": 44.532,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.024
+      },
+      {
+        "seq": 33,
+        "ordinal": 2,
+        "name": "execute",
+        "status": "completed",
+        "target": null,
+        "category": "other",
+        "start_s": 180.406,
+        "end_s": 180.522,
+        "requested_s": 180.361,
+        "clock_fields": {
+          "created": 180.361,
+          "ran": 180.406,
+          "completed": 180.522
+        },
+        "state_clock_fields": {},
+        "stored_s": 180.361,
+        "updated_s": 180.522,
+        "shell_exit": null,
+        "suspected_python_in_execute": true,
+        "output_chars": 0,
+        "duration_s": 0.116
+      },
+      {
+        "seq": 45,
+        "ordinal": 2,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 187.347,
+        "end_s": 187.543,
+        "requested_s": 187.316,
+        "clock_fields": {
+          "created": 187.316,
+          "ran": 187.347,
+          "completed": 187.543
+        },
+        "state_clock_fields": {},
+        "stored_s": 187.316,
+        "updated_s": 187.543,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.196
+      },
+      {
+        "seq": 57,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 205.303,
+        "end_s": 205.391,
+        "requested_s": 205.282,
+        "clock_fields": {
+          "created": 205.282,
+          "ran": 205.303,
+          "completed": 205.391
+        },
+        "state_clock_fields": {},
+        "stored_s": 205.282,
+        "updated_s": 205.391,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.088
+      },
+      {
+        "seq": 67,
+        "ordinal": 2,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 342.58,
+        "end_s": 342.775,
+        "requested_s": 342.51,
+        "clock_fields": {
+          "created": 342.51,
+          "ran": 342.58,
+          "completed": 342.775
+        },
+        "state_clock_fields": {},
+        "stored_s": 342.51,
+        "updated_s": 342.775,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.195
+      },
+      {
+        "seq": 79,
+        "ordinal": 2,
+        "name": "write",
+        "status": "completed",
+        "target": "inventory.py",
+        "category": null,
+        "start_s": 414.733,
+        "end_s": 414.842,
+        "requested_s": 414.633,
+        "clock_fields": {
+          "created": 414.633,
+          "ran": 414.733,
+          "completed": 414.842
+        },
+        "state_clock_fields": {},
+        "stored_s": 414.633,
+        "updated_s": 414.842,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.109
+      },
+      {
+        "seq": 91,
+        "ordinal": 2,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 494.426,
+        "end_s": 494.658,
+        "requested_s": 494.36,
+        "clock_fields": {
+          "created": 494.36,
+          "ran": 494.426,
+          "completed": 494.658
+        },
+        "state_clock_fields": {},
+        "stored_s": 494.36,
+        "updated_s": 494.658,
+        "shell_exit": 1,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.232
+      },
+      {
+        "seq": 103,
+        "ordinal": 2,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 572.733,
+        "end_s": 573.079,
+        "requested_s": 572.542,
+        "clock_fields": {
+          "created": 572.542,
+          "ran": 572.733,
+          "completed": 573.079
+        },
+        "state_clock_fields": {},
+        "stored_s": 572.542,
+        "updated_s": 573.079,
+        "shell_exit": 1,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.346
+      },
+      {
+        "seq": 115,
+        "ordinal": 2,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 627.613,
+        "end_s": 627.76,
+        "requested_s": 627.569,
+        "clock_fields": {
+          "created": 627.569,
+          "ran": 627.613,
+          "completed": 627.76
+        },
+        "state_clock_fields": {},
+        "stored_s": 627.569,
+        "updated_s": 627.76,
+        "shell_exit": 1,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.147
+      },
+      {
+        "seq": 127,
+        "ordinal": 2,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 676.433,
+        "end_s": 676.549,
+        "requested_s": 676.39,
+        "clock_fields": {
+          "created": 676.39,
+          "ran": 676.433,
+          "completed": 676.549
+        },
+        "state_clock_fields": {},
+        "stored_s": 676.39,
+        "updated_s": 676.549,
+        "shell_exit": 1,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.116
+      },
+      {
+        "seq": 139,
+        "ordinal": 2,
+        "name": "edit",
+        "status": "error",
+        "target": "<other>",
+        "category": null,
+        "start_s": 691.857,
+        "end_s": 691.913,
+        "requested_s": 691.846,
+        "clock_fields": {
+          "created": 691.846,
+          "ran": 691.857,
+          "completed": 691.913
+        },
+        "state_clock_fields": {},
+        "stored_s": 691.846,
+        "updated_s": 691.913,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.056
+      },
+      {
+        "seq": 151,
+        "ordinal": 2,
+        "name": "write",
+        "status": "completed",
+        "target": "<other>",
+        "category": null,
+        "start_s": 738.098,
+        "end_s": 738.156,
+        "requested_s": 738.027,
+        "clock_fields": {
+          "created": 738.027,
+          "ran": 738.098,
+          "completed": 738.156
+        },
+        "state_clock_fields": {},
+        "stored_s": 738.027,
+        "updated_s": 738.156,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.058
+      },
+      {
+        "seq": 163,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 759.011,
+        "end_s": 759.122,
+        "requested_s": 758.961,
+        "clock_fields": {
+          "created": 758.961,
+          "ran": 759.011,
+          "completed": 759.122
+        },
+        "state_clock_fields": {},
+        "stored_s": 758.961,
+        "updated_s": 759.122,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.111
+      },
+      {
+        "seq": 173,
+        "ordinal": 2,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 769.153,
+        "end_s": 769.206,
+        "requested_s": 769.137,
+        "clock_fields": {
+          "created": 769.137,
+          "ran": 769.153,
+          "completed": 769.206
+        },
+        "state_clock_fields": {},
+        "stored_s": 769.137,
+        "updated_s": 769.206,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.053
+      },
+      {
+        "seq": 185,
+        "ordinal": 2,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 780.254,
+        "end_s": 780.322,
+        "requested_s": 780.217,
+        "clock_fields": {
+          "created": 780.217,
+          "ran": 780.254,
+          "completed": 780.322
+        },
+        "state_clock_fields": {},
+        "stored_s": 780.217,
+        "updated_s": 780.322,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.068
+      },
+      {
+        "seq": 197,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 786.782,
+        "end_s": 786.867,
+        "requested_s": 786.721,
+        "clock_fields": {
+          "created": 786.721,
+          "ran": 786.782,
+          "completed": 786.867
+        },
+        "state_clock_fields": {},
+        "stored_s": 786.721,
+        "updated_s": 786.867,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.085
+      },
+      {
+        "seq": 207,
+        "ordinal": 2,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 796.052,
+        "end_s": 796.189,
+        "requested_s": 796.023,
+        "clock_fields": {
+          "created": 796.023,
+          "ran": 796.052,
+          "completed": 796.189
+        },
+        "state_clock_fields": {},
+        "stored_s": 796.023,
+        "updated_s": 796.189,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.137
+      },
+      {
+        "seq": 219,
+        "ordinal": 1,
+        "name": "write",
+        "status": "completed",
+        "target": "<other>",
+        "category": null,
+        "start_s": 833.282,
+        "end_s": 833.33,
+        "requested_s": 833.241,
+        "clock_fields": {
+          "created": 833.241,
+          "ran": 833.282,
+          "completed": 833.33
+        },
+        "state_clock_fields": {},
+        "stored_s": 833.241,
+        "updated_s": 833.33,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.048
+      },
+      {
+        "seq": 229,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 841.157,
+        "end_s": 841.291,
+        "requested_s": 841.141,
+        "clock_fields": {
+          "created": 841.141,
+          "ran": 841.157,
+          "completed": 841.291
+        },
+        "state_clock_fields": {},
+        "stored_s": 841.141,
+        "updated_s": 841.291,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.134
+      },
+      {
+        "seq": 239,
+        "ordinal": 2,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_python",
+        "start_s": 848.946,
+        "end_s": 849.048,
+        "requested_s": 848.913,
+        "clock_fields": {
+          "created": 848.913,
+          "ran": 848.946,
+          "completed": 849.048
+        },
+        "state_clock_fields": {},
+        "stored_s": 848.913,
+        "updated_s": 849.048,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.102
+      },
+      {
+        "seq": 251,
+        "ordinal": 2,
+        "name": "edit",
+        "status": "completed",
+        "target": "<other>",
+        "category": null,
+        "start_s": 873.84,
+        "end_s": 873.914,
+        "requested_s": 873.778,
+        "clock_fields": {
+          "created": 873.778,
+          "ran": 873.84,
+          "completed": 873.914
+        },
+        "state_clock_fields": {},
+        "stored_s": 873.778,
+        "updated_s": 873.914,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.074
+      }
+    ],
+    "first_observed_response_s": 38.265,
+    "first_stored_response_s": 38.265,
+    "first_stored_tool_s": 40.86,
+    "first_tool_call_s": 40.86,
+    "first_direct_edit_s": 414.842,
+    "last_direct_edit_s": 414.842,
+    "repeated_reads": {},
+    "truncated": false,
+    "source_changed": true,
+    "post_timeout_acceptance": {
+      "status": "mismatch",
+      "verification_level": "fresh_sandbox",
+      "independently_verified": false,
+      "returncode": 1,
+      "seconds": 1.870093709003413,
+      "stdout_matched": false,
+      "failure_kind": "missing_value_error_on_empty_input",
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "fresh_verification_worker": "orn-exec-verify-13-e8ecfa",
+      "final_state": "stopped"
+    }
+  },
+  "pilot/async-rate-limiter-A": {
+    "workspace_instruction_hashes": [],
+    "source_sha256": "bf6f94698b7e545b32dcb3578b36dd87ebc04878ba633e0a36ef95b0ff686504",
+    "source_mtime_s": 644.608,
+    "source_syntax_valid": true,
+    "messages": [
+      {
+        "seq": 7,
+        "created_s": 0.044,
+        "updated_s": 47.352,
+        "completed_s": 47.346,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 6624,
+          "output": 68,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 19,
+        "created_s": 47.416,
+        "updated_s": 51.975,
+        "completed_s": 51.974,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 93,
+          "output": 76,
+          "reasoning": 0,
+          "cache": {
+            "read": 6620,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 33,
+        "created_s": 52.004,
+        "updated_s": 644.651,
+        "completed_s": 644.64,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 241,
+          "output": 11393,
+          "reasoning": 0,
+          "cache": {
+            "read": 6709,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 45,
+        "created_s": 644.839,
+        "updated_s": 658.065,
+        "completed_s": 658.059,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 784,
+          "output": 85,
+          "reasoning": 0,
+          "cache": {
+            "read": 6946,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 57,
+        "created_s": 658.192,
+        "updated_s": 827.811,
+        "completed_s": 827.809,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 86,
+          "output": 3488,
+          "reasoning": 0,
+          "cache": {
+            "read": 7726,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 69,
+        "created_s": 827.916,
+        "updated_s": 845.263,
+        "completed_s": null,
+        "finish": null,
+        "tokens": null
+      }
+    ],
+    "parts": [
+      {
+        "seq": 7,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 44.24,
+        "end_s": 47.243,
+        "stored_s": 44.24,
+        "updated_s": 47.243,
+        "clock_fields": {
+          "created": 44.24,
+          "completed": 47.243
+        },
+        "chars": 97
+      },
+      {
+        "seq": 7,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 44.984,
+        "updated_s": 47.259,
+        "clock_fields": {},
+        "chars": 96
+      },
+      {
+        "seq": 19,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 48.369,
+        "end_s": 51.93,
+        "stored_s": 48.369,
+        "updated_s": 51.93,
+        "clock_fields": {
+          "created": 48.369,
+          "completed": 51.93
+        },
+        "chars": 24
+      },
+      {
+        "seq": 33,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 53.473,
+        "end_s": 644.408,
+        "stored_s": 53.473,
+        "updated_s": 644.408,
+        "clock_fields": {
+          "created": 53.473,
+          "completed": 644.408
+        },
+        "chars": 42145
+      },
+      {
+        "seq": 33,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 603.912,
+        "updated_s": 644.463,
+        "clock_fields": {},
+        "chars": 795
+      },
+      {
+        "seq": 45,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 653.148,
+        "end_s": 656.775,
+        "stored_s": 653.148,
+        "updated_s": 656.775,
+        "clock_fields": {
+          "created": 653.148,
+          "completed": 656.775
+        },
+        "chars": 103
+      },
+      {
+        "seq": 45,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 653.841,
+        "updated_s": 656.825,
+        "clock_fields": {},
+        "chars": 95
+      },
+      {
+        "seq": 57,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 659.386,
+        "end_s": 827.657,
+        "stored_s": 659.386,
+        "updated_s": 827.657,
+        "clock_fields": {
+          "created": 659.386,
+          "completed": 827.657
+        },
+        "chars": 255
+      },
+      {
+        "seq": 57,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 661.937,
+        "updated_s": 827.697,
+        "clock_fields": {},
+        "chars": 147
+      },
+      {
+        "seq": 69,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 845.267,
+        "end_s": null,
+        "stored_s": 845.267,
+        "updated_s": 845.267,
+        "clock_fields": {
+          "created": 845.267
+        },
+        "chars": 0
+      },
+      {
+        "seq": 69,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 846.498,
+        "updated_s": 846.498,
+        "clock_fields": {},
+        "chars": 0
+      }
+    ],
+    "tools": [
+      {
+        "seq": 7,
+        "ordinal": 2,
+        "name": "read",
+        "status": "completed",
+        "target": "benchmark-case",
+        "category": null,
+        "start_s": 47.256,
+        "end_s": 47.342,
+        "requested_s": 47.214,
+        "clock_fields": {
+          "created": 47.214,
+          "ran": 47.256,
+          "completed": 47.342
+        },
+        "state_clock_fields": {},
+        "stored_s": 47.214,
+        "updated_s": 47.342,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.086
+      },
+      {
+        "seq": 19,
+        "ordinal": 1,
+        "name": "read",
+        "status": "completed",
+        "target": "limiter.py",
+        "category": null,
+        "start_s": 51.936,
+        "end_s": 51.967,
+        "requested_s": 51.907,
+        "clock_fields": {
+          "created": 51.907,
+          "ran": 51.936,
+          "completed": 51.967
+        },
+        "state_clock_fields": {},
+        "stored_s": 51.907,
+        "updated_s": 51.967,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.031
+      },
+      {
+        "seq": 19,
+        "ordinal": 2,
+        "name": "read",
+        "status": "completed",
+        "target": "smoke.py",
+        "category": null,
+        "start_s": 51.941,
+        "end_s": 51.969,
+        "requested_s": 51.923,
+        "clock_fields": {
+          "created": 51.923,
+          "ran": 51.941,
+          "completed": 51.969
+        },
+        "state_clock_fields": {},
+        "stored_s": 51.923,
+        "updated_s": 51.969,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.028
+      },
+      {
+        "seq": 33,
+        "ordinal": 2,
+        "name": "write",
+        "status": "completed",
+        "target": "limiter.py",
+        "category": null,
+        "start_s": 644.45,
+        "end_s": 644.624,
+        "requested_s": 644.212,
+        "clock_fields": {
+          "created": 644.212,
+          "ran": 644.45,
+          "completed": 644.624
+        },
+        "state_clock_fields": {},
+        "stored_s": 644.212,
+        "updated_s": 644.624,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.174
+      },
+      {
+        "seq": 45,
+        "ordinal": 2,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_public_smoke",
+        "start_s": 656.809,
+        "end_s": 658.047,
+        "requested_s": 656.719,
+        "clock_fields": {
+          "created": 656.719,
+          "ran": 656.809,
+          "completed": 658.047
+        },
+        "state_clock_fields": {},
+        "stored_s": 656.719,
+        "updated_s": 658.047,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 1.238
+      },
+      {
+        "seq": 57,
+        "ordinal": 2,
+        "name": "write",
+        "status": "completed",
+        "target": "<other>",
+        "category": null,
+        "start_s": 827.681,
+        "end_s": 827.802,
+        "requested_s": 827.557,
+        "clock_fields": {
+          "created": 827.557,
+          "ran": 827.681,
+          "completed": 827.802
+        },
+        "state_clock_fields": {},
+        "stored_s": 827.557,
+        "updated_s": 827.802,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.121
+      }
+    ],
+    "first_observed_response_s": 44.24,
+    "first_stored_response_s": 44.24,
+    "first_stored_tool_s": 47.214,
+    "first_tool_call_s": 47.214,
+    "first_direct_edit_s": 644.624,
+    "last_direct_edit_s": 644.624,
+    "repeated_reads": {},
+    "truncated": false,
+    "source_changed": true,
+    "post_timeout_acceptance": {
+      "status": "passed",
+      "verification_level": "fresh_sandbox",
+      "independently_verified": false,
+      "returncode": 0,
+      "seconds": 2.1432778339949436,
+      "stdout_matched": true,
+      "failure_kind": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "fresh_verification_worker": "orn-exec-verify-14-00ec0c",
+      "final_state": "stopped"
+    }
+  },
+  "pilot/async-rate-limiter-B": {
+    "workspace_instruction_hashes": [
+      "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc"
+    ],
+    "source_sha256": "dd09ed500d21cb151c316d14f133694fbff0303d22ad4d4e0f3360aa27d49d8d",
+    "source_mtime_s": 879.501,
+    "source_syntax_valid": true,
+    "messages": [
+      {
+        "seq": 7,
+        "created_s": 0.029,
+        "updated_s": 44.117,
+        "completed_s": 44.116,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 6863,
+          "output": 87,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 21,
+        "created_s": 44.14,
+        "updated_s": 148.67,
+        "completed_s": 148.669,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 241,
+          "output": 2238,
+          "reasoning": 0,
+          "cache": {
+            "read": 6859,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 31,
+        "created_s": 148.697,
+        "updated_s": 157.084,
+        "completed_s": 157.083,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 149,
+          "output": 157,
+          "reasoning": 0,
+          "cache": {
+            "read": 7096,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 41,
+        "created_s": 157.104,
+        "updated_s": 162.12,
+        "completed_s": 162.118,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 191,
+          "output": 80,
+          "reasoning": 0,
+          "cache": {
+            "read": 7241,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 51,
+        "created_s": 162.135,
+        "updated_s": 879.521,
+        "completed_s": 879.517,
+        "finish": "tool-calls",
+        "tokens": {
+          "input": 244,
+          "output": 14036,
+          "reasoning": 0,
+          "cache": {
+            "read": 7428,
+            "write": 0
+          }
+        }
+      },
+      {
+        "seq": 63,
+        "created_s": 879.634,
+        "updated_s": 884.153,
+        "completed_s": null,
+        "finish": null,
+        "tokens": null
+      }
+    ],
+    "parts": [
+      {
+        "seq": 7,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 40.146,
+        "end_s": 44.064,
+        "stored_s": 40.146,
+        "updated_s": 44.064,
+        "clock_fields": {
+          "created": 40.146,
+          "completed": 44.064
+        },
+        "chars": 97
+      },
+      {
+        "seq": 21,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 45.57,
+        "end_s": 148.633,
+        "stored_s": 45.57,
+        "updated_s": 148.633,
+        "clock_fields": {
+          "created": 45.57,
+          "completed": 148.633
+        },
+        "chars": 8875
+      },
+      {
+        "seq": 31,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 149.76,
+        "end_s": 157.008,
+        "stored_s": 149.76,
+        "updated_s": 157.008,
+        "clock_fields": {
+          "created": 149.76,
+          "completed": 157.008
+        },
+        "chars": 37
+      },
+      {
+        "seq": 41,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 158.286,
+        "end_s": 161.875,
+        "stored_s": 158.286,
+        "updated_s": 161.875,
+        "clock_fields": {
+          "created": 158.286,
+          "completed": 161.875
+        },
+        "chars": 37
+      },
+      {
+        "seq": 51,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 163.581,
+        "end_s": 879.348,
+        "stored_s": 163.581,
+        "updated_s": 879.348,
+        "clock_fields": {
+          "created": 163.581,
+          "completed": 879.348
+        },
+        "chars": 56473
+      },
+      {
+        "seq": 51,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 843.248,
+        "updated_s": 879.377,
+        "clock_fields": {},
+        "chars": 37
+      },
+      {
+        "seq": 63,
+        "ordinal": 0,
+        "type": "reasoning",
+        "start_s": 884.159,
+        "end_s": null,
+        "stored_s": 884.159,
+        "updated_s": 884.159,
+        "clock_fields": {
+          "created": 884.159
+        },
+        "chars": 0
+      },
+      {
+        "seq": 63,
+        "ordinal": 1,
+        "type": "text",
+        "start_s": null,
+        "end_s": null,
+        "stored_s": 886.24,
+        "updated_s": 886.24,
+        "clock_fields": {},
+        "chars": 0
+      }
+    ],
+    "tools": [
+      {
+        "seq": 7,
+        "ordinal": 1,
+        "name": "read",
+        "status": "completed",
+        "target": "limiter.py",
+        "category": null,
+        "start_s": 44.071,
+        "end_s": 44.113,
+        "requested_s": 44.028,
+        "clock_fields": {
+          "created": 44.028,
+          "ran": 44.071,
+          "completed": 44.113
+        },
+        "state_clock_fields": {},
+        "stored_s": 44.028,
+        "updated_s": 44.113,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.042
+      },
+      {
+        "seq": 7,
+        "ordinal": 2,
+        "name": "read",
+        "status": "completed",
+        "target": "smoke.py",
+        "category": null,
+        "start_s": 44.084,
+        "end_s": 44.115,
+        "requested_s": 44.049,
+        "clock_fields": {
+          "created": 44.049,
+          "ran": 44.084,
+          "completed": 44.115
+        },
+        "state_clock_fields": {},
+        "stored_s": 44.049,
+        "updated_s": 44.115,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.031
+      },
+      {
+        "seq": 21,
+        "ordinal": 1,
+        "name": "execute",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_public_smoke",
+        "start_s": 148.639,
+        "end_s": 148.666,
+        "requested_s": 148.598,
+        "clock_fields": {
+          "created": 148.598,
+          "ran": 148.639,
+          "completed": 148.666
+        },
+        "state_clock_fields": {},
+        "stored_s": 148.598,
+        "updated_s": 148.666,
+        "shell_exit": null,
+        "suspected_python_in_execute": true,
+        "output_chars": 0,
+        "duration_s": 0.027
+      },
+      {
+        "seq": 31,
+        "ordinal": 1,
+        "name": "execute",
+        "status": "completed",
+        "target": null,
+        "category": "mentions_public_smoke",
+        "start_s": 157.015,
+        "end_s": 157.081,
+        "requested_s": 156.959,
+        "clock_fields": {
+          "created": 156.959,
+          "ran": 157.015,
+          "completed": 157.081
+        },
+        "state_clock_fields": {},
+        "stored_s": 156.959,
+        "updated_s": 157.081,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.066
+      },
+      {
+        "seq": 41,
+        "ordinal": 1,
+        "name": "shell",
+        "status": "completed",
+        "target": null,
+        "category": "other",
+        "start_s": 161.88,
+        "end_s": 162.115,
+        "requested_s": 161.855,
+        "clock_fields": {
+          "created": 161.855,
+          "ran": 161.88,
+          "completed": 162.115
+        },
+        "state_clock_fields": {},
+        "stored_s": 161.855,
+        "updated_s": 162.115,
+        "shell_exit": 0,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.235
+      },
+      {
+        "seq": 51,
+        "ordinal": 2,
+        "name": "write",
+        "status": "completed",
+        "target": "limiter.py",
+        "category": null,
+        "start_s": 879.372,
+        "end_s": 879.511,
+        "requested_s": 879.264,
+        "clock_fields": {
+          "created": 879.264,
+          "ran": 879.372,
+          "completed": 879.511
+        },
+        "state_clock_fields": {},
+        "stored_s": 879.264,
+        "updated_s": 879.511,
+        "shell_exit": null,
+        "suspected_python_in_execute": false,
+        "output_chars": 0,
+        "duration_s": 0.139
+      }
+    ],
+    "first_observed_response_s": 40.146,
+    "first_stored_response_s": 40.146,
+    "first_stored_tool_s": 44.028,
+    "first_tool_call_s": 44.028,
+    "first_direct_edit_s": 879.511,
+    "last_direct_edit_s": 879.511,
+    "repeated_reads": {},
+    "truncated": false,
+    "source_changed": true,
+    "post_timeout_acceptance": {
+      "status": "passed",
+      "verification_level": "fresh_sandbox",
+      "independently_verified": false,
+      "returncode": 0,
+      "seconds": 1.8107427080103662,
+      "stdout_matched": true,
+      "failure_kind": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "fresh_verification_worker": "orn-exec-verify-15-10b229",
+      "final_state": "stopped"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "worker": "orn-exec900-limiter-b",
+  "started_at": "2026-12-01T09:42:56+01:00",
+  "image_digest": "sha256:64c1ff19835714265054b6d615e93e00be9971d52f47a8b9ad0eb626aa3b777b",
+  "warmup": {
+    "residency": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now    \n",
+    "load_duration_ns": null,
+    "preload_seconds": 0.06796720900456421
+  },
+  "agent_started_at": "2026-12-01T09:43:00+01:00",
+  "final_sandbox_state": "stopped",
+  "finished_at": "2026-12-01T09:58:11+01:00"
+}

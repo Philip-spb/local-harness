@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "case": "async-rate-limiter",
+  "sandbox": "orn-exec900-limiter-a",
+  "model": "ollama/ornith-1.5:9b",
+  "mode": "standalone",
+  "profile": null,
+  "profile_sha256": null,
+  "task_sha256": "c69962dc502362efde62cf51e15504183ab4ffa005dcb0d3eded683458b0e356",
+  "starting_files_sha256": "19b5618659b213b269b6ffeb2369e84c341252aa52fe410c0f5eb415d912a771",
+  "status": "timeout",
+  "outcome": "timeout",
+  "error": null,
+  "functional_pass": null,
+  "first_attempt_success": null,
+  "final_success": false,
+  "verification_level": "shared_sandbox",
+  "independently_verified": false,
+  "limits": {
+    "task_timeout_seconds": 930,
+    "agent_timeout_seconds": 900,
+    "attempt_limit": 1,
+    "reactive_budgets_enforced": false,
+    "reactive_budget_targets": {
+      "context_window": 49152,
+      "context_soft_limit": 29000,
+      "max_steps": 12,
+      "max_attempt_generated_tokens": 8192,
+      "max_task_generated_tokens": 8192
+    }
+  },
+  "exhausted_budget": null,
+  "unavailable_budget": null,
+  "duration_seconds": 904.5302024999983,
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 1.5725264590000734,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "cleanup": {
+    "status": "succeeded",
+    "returncode": 0
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "agent": {
+        "events": {
+          "session_id": "ses_dcf2c74d7ffeCFz15ZeaTUuUeS",
+          "tool_calls": [
+            {
+              "name": "read",
+              "call_id": "xnFBIIJATUuH0JetALAAC5GxY3D3zeRg",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "Kqi15ehKBUtoyQQJV8e2AmFcxQbJtAg0",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "UMiRZcyfSbeAJAnZmZHWh0UluBorSRjF",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "4fARflOiYS4cj0GFRwqwE085BAIkmxvQ",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "5o9osBoxO85WZuFJgSfg5kY9Tkf8gVrB",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "Pj99iEMQBs2dxnG20taECl6nFr57nLKG",
+              "status": "completed"
+            }
+          ],
+          "omitted_tool_calls": 0,
+          "tool_errors": 0,
+          "tokens": {
+            "input": 7828,
+            "output": 15110,
+            "reasoning": 0,
+            "cache_read": 28001,
+            "cache_write": 0
+          },
+          "observed_tokens": {
+            "input": 7828,
+            "output": 15110,
+            "reasoning": 0,
+            "cache_read": 28001,
+            "cache_write": 0
+          },
+          "accepted_steps": 5,
+          "budget_usage": {
+            "observed_steps": 5,
+            "latest_context_estimate": 11300,
+            "peak_context_estimate": 18343,
+            "steps_with_context_estimate": 5,
+            "generated_tokens": 15110,
+            "observed_generated_tokens": 15110,
+            "metric_basis": "opencode_ollama_chat_usage"
+          },
+          "missing_token_fields": [],
+          "malformed_token_fields": [],
+          "finish_reason": null,
+          "agent_error": null,
+          "text_tail": "I'll start by exploring the workspace to understand the existing structure and the smoke test.\n\nI have a clear understanding now. Let me analyze the requirements and design a solution.\n\n**Key requirements:**\n- Sliding-window limiter: at check time `t`, count grants where `grant + period > t`; allow up to `limit`.\n- Injected `clock`/`sleep` only \u2014 no real time.\n- Concurrency safety (no oversubscribe), cancellation safety, recheck-with-clock on wake.\n\nThe crucial insight for concurrency is that in the check\u2192grant section there is no `await` between inspecting the shared deque and appending, so under single-threaded `asyncio` only one coroutine can perform the grant per free-slot transition \u2014 guaranteeing no oversubscription. The only `await` point is the `sleep`, so a cancelled waiter raises `CancelledError` there and never mutates shared state.\n\nLet me write the implementation:\n\nNow let me run the smoke check and then validate the trickier requirements with my own tests:\n\nSmoke passes. Now let me write a thorough self-test covering the requirements that `smoke.py` doesn't exercise, to validate my design is correct.\n\n",
+          "invalid_records": 0,
+          "protocol_error": null,
+          "text_truncated": false
+        },
+        "termination_reason": "timeout",
+        "returncode": -9,
+        "protocol_complete": false,
+        "duration_seconds": 902.2288230000122,
+        "stderr_tail": "",
+        "error": null,
+        "sandbox_stop": "succeeded",
+        "cleanup_error": null,
+        "stderr_truncated": false,
+        "budgets": {
+          "context_window": 49152,
+          "context_soft_limit": 29000,
+          "max_steps": 12,
+          "max_attempt_generated_tokens": 8192,
+          "max_task_generated_tokens": 8192
+        },
+        "prior_task_generated_tokens": 0,
+        "exhausted_budget": null,
+        "unavailable_budget": null,
+        "budget_enforcement_seconds": null
+      },
+      "verification": []
+    }
+  ],
+  "attempt_count": 1,
+  "agent_steps": 5,
+  "tool_calls": 6,
+  "tool_errors": 0,
+  "tool_errors_in_completed_sessions": 0,
+  "tokens": {
+    "input": 7828,
+    "output": 15110,
+    "reasoning": 0,
+    "cache_read": 28001,
+    "cache_write": 0
+  },
+  "observed_tokens": {
+    "input": 7828,
+    "output": 15110,
+    "reasoning": 0,
+    "cache_read": 28001,
+    "cache_write": 0
+  },
+  "budget_usage": {
+    "observed_steps": 5,
+    "latest_context_estimate": 11300,
+    "peak_context_estimate": 18343,
+    "steps_with_context_estimate": 5,
+    "generated_tokens": 15110,
+    "observed_generated_tokens": 15110,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "execution_seconds": 902.2288230000122,
+  "verification_seconds": 0
+}
