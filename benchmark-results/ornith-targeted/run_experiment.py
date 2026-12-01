@@ -108,6 +108,8 @@ def assess(
     raw: bytes,
     workers: dict,
     evidence: dict,
+    *,
+    continue_after_canonical_timeout: bool = False,
 ) -> None:
     deadline = time.monotonic() + 180
     worker = pilot.provision(deadline, workers, "verify", False)
@@ -123,7 +125,14 @@ def assess(
         )
         canonical.update(pilot.facts(check))
         pilot.require(
-            check.status in {"passed", "mismatch"}
+            (
+                check.status in {"passed", "mismatch"}
+                or (
+                    continue_after_canonical_timeout
+                    and check.status == "timeout"
+                    and check.sandbox_stop == "succeeded"
+                )
+            )
             and not check.cleanup_error
             and not check.stdout_truncated
             and not check.stderr_truncated,

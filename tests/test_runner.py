@@ -776,3 +776,49 @@ def test_observation_mode_keeps_reading_without_reactive_budget_stops(child):
     assert result.events.tokens.reasoning is None
     assert result.exhausted_budget is None and result.unavailable_budget is None
     stop.assert_not_called()
+
+
+def test_session_observer_starts_after_preflight_and_keeps_budget_enforcement(child):
+    configure, _, _, stop = child
+    observer = Mock()
+    startup = Mock()
+    startup.attach_mock(runner.inspect_sandbox, "inspect")
+    startup.attach_mock(observer.start, "start")
+    observed = []
+    observer.observe.side_effect = lambda events: observed.append(
+        (events.accepted_steps, len(events.tool_calls))
+    )
+    configure(
+        event("step_start")
+        + event("tool_use", tool="write", id="call_1", state={"status": "completed"})
+        + event(
+            "step_finish",
+            reason="tool-calls",
+            tokens={
+                "input": 1,
+                "output": 1,
+                "reasoning": 0,
+                "cache": {"read": 0, "write": 0},
+            },
+        )
+    )
+    result = run(
+        "prompt",
+        RunnerConfig(budgets=BudgetLimits(max_steps=1)),
+        session_observer=observer,
+    )
+    assert [item[0] for item in startup.mock_calls] == ["inspect", "start"]
+    assert observed == [(0, 0), (0, 1)]
+    assert result.termination_reason == "budget_exhausted"
+    stop.assert_called_once()
+
+
+def test_failed_preflight_cannot_start_session_observer(child):
+    _, _, launch, stop = child
+    runner.inspect_sandbox.side_effect = runner.PreflightError("unsafe sandbox")
+    observer = Mock()
+    result = run("prompt", session_observer=observer)
+    assert result.termination_reason == "preflight_error"
+    observer.start.assert_not_called()
+    launch.assert_not_called()
+    stop.assert_not_called()

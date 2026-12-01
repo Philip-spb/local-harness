@@ -7,7 +7,7 @@ import time
 from contextlib import closing
 from dataclasses import dataclass, field
 from threading import Event
-from typing import Literal
+from typing import Literal, Protocol
 
 from .budget import (
     CONTEXT_BUDGETS,
@@ -89,6 +89,18 @@ class _BudgetStop(Exception):
     pass
 
 
+class SessionObserver(Protocol):
+    """Trusted benchmark instrumentation started after sandbox preflight.
+
+    Record observers must treat the parser state as read-only and return promptly.
+    The benchmark owns observer cleanup.
+    """
+
+    def start(self, deadline: float) -> None: ...
+
+    def observe(self, events: RunEvents) -> None: ...
+
+
 def _protocol_failure(events: RunEvents) -> TerminationReason | None:
     if events.protocol_error is not None:
         return "invalid_output"
@@ -130,6 +142,7 @@ def run(
     execution_deadline: float | None = None,
     prior_task_generated_tokens: int = 0,
     observe_only: bool = False,
+    session_observer: SessionObserver | None = None,
 ) -> RunResult:
     """Run one session. Observation mode leaves protocol and budget enforcement off."""
     if not prompt.strip() or "\0" in prompt:
@@ -181,7 +194,15 @@ def run(
             result.budget_enforcement_seconds = time.monotonic() - start
             raise _BudgetStop
 
-    parser = EventParser(result.events, enforce_after_record)
+    def after_record() -> None:
+        enforce_after_record()
+        if session_observer is not None:
+            session_observer.observe(result.events)
+
+    parser = EventParser(
+        result.events,
+        enforce_after_record if session_observer is None else after_record,
+    )
     stage: TerminationReason = "preflight_error"
     try:
         remaining(deadline, cancel)
@@ -199,6 +220,9 @@ def run(
         inspect_sandbox(config.sandbox, deadline, cancel, env)
         remaining(deadline, cancel)
         stage = "launch_error"
+        if session_observer is not None:
+            session_observer.start(deadline)
+            remaining(deadline, cancel)
         proc = subprocess.Popen(
             [
                 "sbx",

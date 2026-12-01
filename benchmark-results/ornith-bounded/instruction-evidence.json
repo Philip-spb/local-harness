@@ -1,0 +1,619 @@
+{
+  "csv-parser-A": {
+    "started_at": "2026-12-02T00:34:25+01:00",
+    "independently_verified": false,
+    "workers": {
+      "orn-adapt-bounded-agent-be258d85": {
+        "role": "activity-reader",
+        "final_state": "stopped"
+      }
+    },
+    "edit_trace": {
+      "recovery": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 2.2310070829989854,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "trace": {
+        "first_direct_edit_s": 59.081,
+        "last_direct_edit_s": 64.717,
+        "source_mtime_s": 64.712,
+        "source_sha256": "83b6672075f68928bea5d0510238fa0c845836919dca8571980b9f1af93483f0",
+        "source_syntax_valid": true,
+        "truncated": false
+      },
+      "reasoning_parts": 0,
+      "shell_failures": 3
+    },
+    "inspection": {
+      "status": "passed",
+      "returncode": 0,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 1.7573221249913331,
+      "error": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": null
+    },
+    "saved_activity": {
+      "activity": [
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 42.447,
+          "shell_exit": 0,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 1,
+          "mentions_smoke": true,
+          "inline_python": false
+        },
+        {
+          "tool": "edit",
+          "status": "error",
+          "end_seconds": 52.12,
+          "shell_exit": null,
+          "path": "inventory.py",
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "edit",
+          "status": "completed",
+          "end_seconds": 59.081,
+          "shell_exit": null,
+          "path": "inventory.py",
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "edit",
+          "status": "completed",
+          "end_seconds": 64.717,
+          "shell_exit": null,
+          "path": "inventory.py",
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 67.268,
+          "shell_exit": 0,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 1,
+          "mentions_smoke": true,
+          "inline_python": false
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 84.046,
+          "shell_exit": 1,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": true
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 97.538,
+          "shell_exit": 1,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": true
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 113.602,
+          "shell_exit": 1,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": true
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 129.09,
+          "shell_exit": 0,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 1,
+          "mentions_smoke": true,
+          "inline_python": false
+        }
+      ],
+      "trace_truncated": false,
+      "final_text_chars": 824,
+      "extra_workspace_scripts": [],
+      "changed_nonimplementation_starters": []
+    },
+    "public_test_executions": 3,
+    "public_test_shell_exit_codes": [
+      0,
+      0,
+      0
+    ],
+    "ambiguous_public_test_calls": 0,
+    "additional_test_scripts_created": 0,
+    "additional_test_script_paths": [],
+    "first_implementation_edit_seconds": 59.081,
+    "completed_inline_python_calls": 3,
+    "status": "scored",
+    "elapsed_seconds": 7.787587791011902,
+    "finished_at": "2026-12-02T00:34:33+01:00"
+  },
+  "csv-parser-B": {
+    "started_at": "2026-12-02T00:34:33+01:00",
+    "independently_verified": false,
+    "workers": {
+      "orn-adapt-bounded-agent-56cbe53c": {
+        "role": "activity-reader",
+        "final_state": "stopped"
+      }
+    },
+    "edit_trace": {
+      "recovery": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 2.1620921660214663,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "trace": {
+        "first_direct_edit_s": 181.895,
+        "last_direct_edit_s": 196.883,
+        "source_mtime_s": 196.875,
+        "source_sha256": "6a7d4ad682ce693ad4a024405b7853edb4915ae57b11f91b4b3e7111ec4bd9ed",
+        "source_syntax_valid": true,
+        "truncated": false
+      },
+      "reasoning_parts": 0,
+      "shell_failures": 2
+    },
+    "inspection": {
+      "status": "passed",
+      "returncode": 0,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 1.6901064169942401,
+      "error": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": null
+    },
+    "saved_activity": {
+      "activity": [
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 52.146,
+          "shell_exit": 0,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 1,
+          "mentions_smoke": true,
+          "inline_python": false
+        },
+        {
+          "tool": "execute",
+          "status": "completed",
+          "end_seconds": 68.204,
+          "shell_exit": null,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "execute",
+          "status": "completed",
+          "end_seconds": 84.668,
+          "shell_exit": null,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "execute",
+          "status": "completed",
+          "end_seconds": 101.139,
+          "shell_exit": null,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "write",
+          "status": "completed",
+          "end_seconds": 119.851,
+          "shell_exit": null,
+          "path": "/tmp/t.py",
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 123.177,
+          "shell_exit": 1,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "edit",
+          "status": "error",
+          "end_seconds": 132.677,
+          "shell_exit": null,
+          "path": "/tmp/t.py",
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "edit",
+          "status": "completed",
+          "end_seconds": 141.145,
+          "shell_exit": null,
+          "path": "/tmp/t.py",
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 144.221,
+          "shell_exit": 1,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "write",
+          "status": "completed",
+          "end_seconds": 163.358,
+          "shell_exit": null,
+          "path": "/tmp/t.py",
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 166.461,
+          "shell_exit": 0,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "edit",
+          "status": "completed",
+          "end_seconds": 181.895,
+          "shell_exit": null,
+          "path": "/home/agent/workspace/benchmark-case/inventory.py",
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "edit",
+          "status": "completed",
+          "end_seconds": 187.392,
+          "shell_exit": null,
+          "path": "/home/agent/workspace/benchmark-case/inventory.py",
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "edit",
+          "status": "completed",
+          "end_seconds": 196.883,
+          "shell_exit": null,
+          "path": "/home/agent/workspace/benchmark-case/inventory.py",
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 204.626,
+          "shell_exit": 0,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 1,
+          "mentions_smoke": true,
+          "inline_python": false
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 216.926,
+          "shell_exit": 0,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 1,
+          "mentions_smoke": true,
+          "inline_python": false
+        }
+      ],
+      "trace_truncated": false,
+      "final_text_chars": 872,
+      "extra_workspace_scripts": [],
+      "changed_nonimplementation_starters": []
+    },
+    "public_test_executions": 3,
+    "public_test_shell_exit_codes": [
+      0,
+      0,
+      0
+    ],
+    "ambiguous_public_test_calls": 0,
+    "additional_test_scripts_created": 1,
+    "additional_test_script_paths": [
+      "/tmp/t.py"
+    ],
+    "first_implementation_edit_seconds": 181.895,
+    "completed_inline_python_calls": 0,
+    "status": "scored",
+    "elapsed_seconds": 5.933466624992434,
+    "finished_at": "2026-12-02T00:34:39+01:00"
+  },
+  "async-rate-limiter-B": {
+    "started_at": "2026-12-02T00:34:39+01:00",
+    "independently_verified": false,
+    "workers": {
+      "orn-adapt-bounded-agent-180e032b": {
+        "role": "activity-reader",
+        "final_state": "stopped"
+      }
+    },
+    "edit_trace": {
+      "recovery": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 2.164533166011097,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "trace": {
+        "first_direct_edit_s": 174.889,
+        "last_direct_edit_s": 174.889,
+        "source_mtime_s": 174.88,
+        "source_sha256": "bddaa61e9e4d10c937df4731f336fe21a793bdec8c7e79c960eeb88e0d54135a",
+        "source_syntax_valid": true,
+        "truncated": false
+      },
+      "reasoning_parts": 0,
+      "shell_failures": 0
+    },
+    "inspection": {
+      "status": "passed",
+      "returncode": 0,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 1.7397648330079392,
+      "error": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": null
+    },
+    "saved_activity": {
+      "activity": [
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 88.612,
+          "shell_exit": 0,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 94.385,
+          "shell_exit": 0,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 1,
+          "mentions_smoke": true,
+          "inline_python": false
+        },
+        {
+          "tool": "write",
+          "status": "completed",
+          "end_seconds": 174.889,
+          "shell_exit": null,
+          "path": "/home/agent/workspace/benchmark-case/limiter.py",
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 179.215,
+          "shell_exit": 0,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 1,
+          "mentions_smoke": true,
+          "inline_python": false
+        },
+        {
+          "tool": "write",
+          "status": "completed",
+          "end_seconds": 235.137,
+          "shell_exit": null,
+          "path": "/home/agent/workspace/benchmark-case/_harness.py",
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 238.557,
+          "shell_exit": 0,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        }
+      ],
+      "trace_truncated": false,
+      "final_text_chars": 0,
+      "extra_workspace_scripts": [
+        "_harness.py"
+      ],
+      "changed_nonimplementation_starters": []
+    },
+    "public_test_executions": 2,
+    "public_test_shell_exit_codes": [
+      0,
+      0
+    ],
+    "ambiguous_public_test_calls": 0,
+    "additional_test_scripts_created": 1,
+    "additional_test_script_paths": [
+      "_harness.py"
+    ],
+    "first_implementation_edit_seconds": 174.889,
+    "completed_inline_python_calls": 0,
+    "status": "scored",
+    "elapsed_seconds": 6.499889041006099,
+    "finished_at": "2026-12-02T00:34:45+01:00"
+  },
+  "async-rate-limiter-A": {
+    "started_at": "2026-12-02T00:34:45+01:00",
+    "independently_verified": false,
+    "workers": {
+      "orn-adapt-bounded-agent-d0ef6fa0": {
+        "role": "activity-reader",
+        "final_state": "stopped"
+      }
+    },
+    "edit_trace": {
+      "recovery": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 2.1807524590112735,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "trace": {
+        "first_direct_edit_s": null,
+        "last_direct_edit_s": null,
+        "source_mtime_s": -4.481,
+        "source_sha256": "c9810b2f8477adb60e47a9865e3febc5fe90ee04086a3c4e1ee8e1b116dfc523",
+        "source_syntax_valid": true,
+        "truncated": false
+      },
+      "reasoning_parts": 0,
+      "shell_failures": 0
+    },
+    "inspection": {
+      "status": "passed",
+      "returncode": 0,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 1.6242567079898436,
+      "error": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": null
+    },
+    "saved_activity": {
+      "activity": [
+        {
+          "tool": "shell",
+          "status": "completed",
+          "end_seconds": 278.225,
+          "shell_exit": 0,
+          "path": null,
+          "script_destinations": [],
+          "public_test_invocations": 0,
+          "mentions_smoke": false,
+          "inline_python": false
+        }
+      ],
+      "trace_truncated": false,
+      "final_text_chars": 0,
+      "extra_workspace_scripts": [],
+      "changed_nonimplementation_starters": []
+    },
+    "public_test_executions": 0,
+    "public_test_shell_exit_codes": [],
+    "ambiguous_public_test_calls": 0,
+    "additional_test_scripts_created": 0,
+    "additional_test_script_paths": [],
+    "first_implementation_edit_seconds": null,
+    "completed_inline_python_calls": 0,
+    "status": "scored",
+    "elapsed_seconds": 6.542245791992173,
+    "finished_at": "2026-12-02T00:34:52+01:00"
+  }
+}
