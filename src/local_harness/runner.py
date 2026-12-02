@@ -157,6 +157,7 @@ def run(
     observe_only: bool = False,
     session_observer: SessionObserver | None = None,
     _cleanup: CleanupCapture | None = None,
+    _opencode_command: tuple[str, ...] = ("opencode",),
 ) -> RunResult:
     """Run one session. Observation mode leaves protocol and budget enforcement off."""
     if _cleanup is not None:
@@ -260,7 +261,7 @@ def run(
                 "-w",
                 config.workdir,
                 config.sandbox,
-                "opencode",
+                *_opencode_command,
                 "run",
                 "--standalone",
                 "--model",

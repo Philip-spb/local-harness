@@ -1,9 +1,10 @@
 """Fixed guest code and bounded transports for exact artifact bytes."""
 
 import base64
-import json
 import zlib
 from pathlib import Path
+
+from local_harness.artifact_transport import argument_chunks, artifact_arguments
 
 from . import artifacts
 
@@ -49,27 +50,19 @@ exec(compile(script, "<operator guest script>", "exec"))
 """
 
 
-def argument_chunks(payload: str) -> tuple[str, ...]:
-    return tuple(
-        payload[start : start + 4096] for start in range(0, len(payload), 4096)
-    )
-
-
 def packed_script(source: str, *args: str) -> tuple[str, ...]:
     encoded = base64.b64encode(zlib.compress(source.encode())).decode("ascii")
     return (UNPACK_SCRIPT, *argument_chunks(encoded), "--", *args)
 
 
 def stage_args(files: dict[str, bytes], overlay: str) -> tuple[str, ...]:
-    if not files.keys() <= {*artifacts.MODULES, "AGENTS.md", "smoke.py"}:
-        raise ValueError("unexpected staged artifact")
-    if any(len(raw) > artifacts.MAX_BYTES for raw in files.values()):
-        raise ValueError("staged artifact exceeds the size limit")
-    payload = json.dumps(
-        {name: base64.b64encode(raw).decode("ascii") for name, raw in files.items()},
-        separators=(",", ":"),
+    return (
+        overlay,
+        *artifact_arguments(
+            files,
+            allowed_names=frozenset((*artifacts.MODULES, "AGENTS.md", "smoke.py")),
+        ),
     )
-    return (overlay, *argument_chunks(payload))
 
 
 def unpack_recovery(stdout: str) -> bytes:

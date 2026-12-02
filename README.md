@@ -128,6 +128,37 @@ result = run("Reply with OK.", RunnerConfig(timeout_seconds=120), cancel=cancel)
 print(result.returncode, result.protocol_complete, result.events.tokens)
 ```
 
+Use `stage_runtime_settings()` and `run_configured()` from
+`local_harness.runtime_settings` for explicit settings. Pass the same
+`RunnerConfig`, `RuntimeSettings`, absolute monotonic deadline, and cancellation
+event to both calls. The configured runtime assumes trusted host-side callers
+and exclusive sandbox ownership. Staging requires a fresh, disposable sandbox
+with a recorded ID and an existing directory under `/home/agent/workspace`.
+Successful staging with confirmed cleanup issues a process-bound,
+non-transferable admission. The host process that staged the settings can
+consume it once. The launcher checks the sandbox identity and rechecks the
+staged files in the guest before starting OpenCode. The staging result's
+`operation` carries the execution outcome and cleanup diagnostics.
+
+After successful staging, discard the sandbox once the configured run ends or
+as soon as the launch is abandoned. Also discard it after any failed or
+interrupted staging attempt. Staged files can persist after the sandbox stops.
+Use a fresh sandbox for subsequent work, including legacy `run()` calls that
+expect clean defaults. `thinking="default"` and `profile="none"` leave existing
+guest configuration in effect.
+
+`thinking="off"` supports the shipped OpenCode 2.4.3 Python kit and its exact
+configuration for `ollama/ornith-1.5:9b`. The workspace overlay sets only that
+model's `body.reasoning_effort` to `"none"`. Staging and launch reject additional
+configuration sources, including managed and user config, competing project
+config, existing OpenCode user state, and environment overrides. The launch uses
+the release's bundled model catalog. Managed configuration stays in place.
+`profile="python-lightweight"` stages the exact packaged `AGENTS.md` and reports
+its SHA-256 digest.
+[Validated overlay](benchmark-results/ornith-no-thinking/REPORT.md) ·
+[OpenCode 2.4.3 config loading](https://github.com/anomalyco/opencode/blob/v2.4.3/packages/core/src/config.ts#L310-L394) ·
+[OpenCode 2.4.3 provider merge](https://github.com/anomalyco/opencode/blob/v2.4.3/packages/core/src/config/plugin/provider.ts#L170-L224)
+
 ```sh
 uv run --locked pytest -q
 uv run --locked ruff check .
