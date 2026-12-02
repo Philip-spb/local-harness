@@ -2,16 +2,64 @@
 
 import os
 import selectors
+import signal
 import subprocess
 import time
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from threading import Event
-from typing import Literal
+from threading import Event, Lock, current_thread, main_thread
+from types import FrameType
+from typing import Literal, Never
 
 type SandboxStop = Literal["not_requested", "succeeded", "failed"]
 
 _CLEANUP_TIMEOUT_SECONDS = 40
+_process_marker = object()
+
+
+def _refresh_process_marker() -> None:
+    global _process_marker
+    _process_marker = object()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_refresh_process_marker)
+
+
+class _SingleUseAdmission[Binding]:
+    """An in-process claim bound to one set of trusted operation inputs."""
+
+    def __init__(self, label: str, binding: Binding) -> None:
+        self._label = label
+        self._binding = binding
+        self._owner = (os.getpid(), _process_marker)
+        self._lock = Lock()
+        self._used = False
+
+    def __reduce_ex__(self, protocol: int) -> Never:
+        raise TypeError(f"{self._label} cannot be copied or serialized")
+
+    def _check_process(self) -> None:
+        # Check before acquiring a mutex that may have been held at fork.
+        if self._owner != (os.getpid(), _process_marker):
+            raise ValueError(f"{self._label} requires its originating process")
+
+    def _check_binding(self, binding: Binding) -> None:
+        if self._binding != binding:
+            raise ValueError(f"{self._label} does not match the launch")
+
+    def _claim(
+        self, binding: Binding, validate: Callable[[], object] | None = None
+    ) -> None:
+        self._check_process()
+        with self._lock:
+            if self._used:
+                raise ValueError(f"{self._label} was already used")
+            self._check_binding(binding)
+            if validate is not None:
+                validate()
+            self._used = True
 
 
 @dataclass
@@ -28,6 +76,17 @@ class CleanupReceipt:
     readers_closed: bool = False
     deadline_met: bool = False
     errors: list[str] = field(default_factory=list)
+    interrupted: bool = False
+
+    def _mark_interrupt(self, exc: BaseException) -> None:
+        if isinstance(exc, KeyboardInterrupt) or isinstance(
+            exc.__cause__, KeyboardInterrupt
+        ):
+            self.interrupted = True
+
+    def _record_error(self, label: str, exc: BaseException) -> None:
+        self._mark_interrupt(exc)
+        self.errors.append(f"{label}: {cleanup_detail(exc)}")
 
     @property
     def legacy_stop(self) -> SandboxStop:
@@ -40,6 +99,7 @@ class CleanupReceipt:
         return (
             valid_sandbox_id(self.sandbox_id)
             and self.identity_confirmed_before_stop is True
+            and type(self.stop_command) is str
             and self.stop_command == "succeeded"
             and self.termination_confirmed is True
             and self.stopped_confirmed is True
@@ -47,6 +107,8 @@ class CleanupReceipt:
             and self.client_reaped is True
             and self.readers_closed is True
             and self.deadline_met is True
+            and self.interrupted is False
+            and type(self.errors) is list
             and not self.errors
         )
 
@@ -89,6 +151,35 @@ class CleanupCapture:
         if not receipt.deadline_met:
             receipt.errors.append("cleanup deadline reached (DeadlineExpired)")
         self.receipt = receipt
+
+
+@contextmanager
+def _defer_cleanup_sigint(capture: CleanupCapture | None) -> Iterator[None]:
+    """Keep default SIGINT from unwinding launched, main-thread strict cleanup."""
+    if capture is None or current_thread() is not main_thread():
+        yield
+        return
+    previous = signal.getsignal(signal.SIGINT)
+    if previous is not signal.default_int_handler:
+        yield
+        return
+
+    interrupted = False
+
+    def defer(_signum: int, _frame: FrameType | None) -> None:
+        nonlocal interrupted
+        interrupted = True
+
+    try:
+        signal.signal(signal.SIGINT, defer)
+        yield
+    finally:
+        signal.signal(signal.SIGINT, previous)
+        # Sample after restoration so a signal during publication still lands
+        # in the published receipt and its caller's cleanup diagnostics.
+        if interrupted and capture.receipt is not None:
+            capture.receipt.interrupted = True
+            capture.receipt.errors.append("cleanup interrupted by SIGINT")
 
 
 class Cancelled(Exception):
@@ -148,12 +239,17 @@ def cleanup_detail(exc: BaseException) -> str:
 
 
 def _kill_and_reap(
-    proc: subprocess.Popen[bytes], label: str, deadline: float | None
+    proc: subprocess.Popen[bytes],
+    label: str,
+    deadline: float | None,
+    mark_interrupt: Callable[[KeyboardInterrupt], None] | None = None,
 ) -> tuple[bool, list[str]]:
     errors = []
     try:
         proc.kill()
     except (OSError, subprocess.SubprocessError, KeyboardInterrupt) as exc:
+        if mark_interrupt is not None and isinstance(exc, KeyboardInterrupt):
+            mark_interrupt(exc)
         errors.append(f"{label} kill: {cleanup_detail(exc)}")
     try:
         timeout = _cleanup_timeout(5, deadline)
@@ -166,24 +262,80 @@ def _kill_and_reap(
             # client a bounded emergency reap even when the receipt is incomplete.
             proc.wait(timeout=5)
     except (OSError, subprocess.SubprocessError, KeyboardInterrupt) as exc:
+        if mark_interrupt is not None and isinstance(exc, KeyboardInterrupt):
+            mark_interrupt(exc)
         errors.append(f"{label} reap: {cleanup_detail(exc)}")
         return False, errors
     return True, errors
 
 
-def kill_and_reap(proc: subprocess.Popen[bytes], label: str) -> list[str]:
-    return _kill_and_reap(proc, label, None)[1]
+def kill_and_reap(
+    proc: subprocess.Popen[bytes],
+    label: str,
+    mark_interrupt: Callable[[KeyboardInterrupt], None] | None = None,
+) -> list[str]:
+    return _kill_and_reap(proc, label, None, mark_interrupt)[1]
 
 
-def close_pipes(proc: subprocess.Popen[bytes]) -> list[str]:
+def close_pipes(
+    proc: subprocess.Popen[bytes],
+    mark_interrupt: Callable[[KeyboardInterrupt], None] | None = None,
+) -> list[str]:
     errors = []
     for pipe in (proc.stdout, proc.stderr):
         if pipe is not None:
             try:
                 pipe.close()
             except (OSError, ValueError, KeyboardInterrupt) as exc:
+                if mark_interrupt is not None and isinstance(exc, KeyboardInterrupt):
+                    mark_interrupt(exc)
                 errors.append(f"pipe close: {cleanup_detail(exc)}")
     return errors
+
+
+def collect_stop_receipt(
+    stop: Callable[[], CleanupReceipt],
+    proc: subprocess.Popen[bytes],
+    sandbox_id: str | None,
+    deadline: float | None,
+) -> CleanupReceipt:
+    """Validate stop evidence before finalization and independently reap on failure."""
+    failed = CleanupReceipt(sandbox_id, stop_command="failed")
+    try:
+        receipt = stop()
+    except KeyboardInterrupt as exc:
+        failed._record_error("sandbox cleanup interrupted", exc)
+    else:
+        if (
+            type(receipt) is CleanupReceipt
+            and getattr(receipt, "sandbox_id", object()) == sandbox_id
+            and type(receipt.stop_command) is str
+            and receipt.stop_command in ("not_requested", "succeeded", "failed")
+            and all(
+                type(flag) is bool
+                for flag in (
+                    receipt.identity_confirmed_before_stop,
+                    receipt.stopped_confirmed,
+                    receipt.zero_sessions_confirmed,
+                    receipt.termination_confirmed,
+                    receipt.client_reaped,
+                    receipt.readers_closed,
+                    receipt.deadline_met,
+                    receipt.interrupted,
+                )
+            )
+            and type(errors := getattr(receipt, "errors", None)) is list
+            and all(type(error) is str for error in errors)
+        ):
+            return receipt
+        failed.errors.append("malformed cleanup receipt from sandbox stop")
+        if type(receipt) is CleanupReceipt and receipt.interrupted is True:
+            failed.interrupted = True
+    failed.client_reaped, errors = _kill_and_reap(
+        proc, "sbx exec", deadline, failed._mark_interrupt
+    )
+    failed.errors.extend(errors)
+    return failed
 
 
 def stop_and_reap(
@@ -207,9 +359,7 @@ def stop_and_reap(
             remaining(identity_deadline, None)
         receipt.identity_confirmed_before_stop = True
     except (Exception, KeyboardInterrupt) as exc:  # noqa: BLE001
-        receipt.errors.append(
-            f"sandbox identity unresolved; stop skipped: {cleanup_detail(exc)}"
-        )
+        receipt._record_error("sandbox identity unresolved; stop skipped", exc)
     else:
         receipt.stop_command = "failed"
         try:
@@ -227,8 +377,10 @@ def stop_and_reap(
             subprocess.SubprocessError,
             KeyboardInterrupt,
         ) as exc:
-            receipt.errors.append(f"sbx stop launch: {cleanup_detail(exc)}")
-    receipt.client_reaped, errors = _kill_and_reap(proc, "sbx exec", deadline)
+            receipt._record_error("sbx stop launch", exc)
+    receipt.client_reaped, errors = _kill_and_reap(
+        proc, "sbx exec", deadline, receipt._mark_interrupt
+    )
     receipt.errors.extend(errors)
     if stop is not None:
         try:
@@ -238,6 +390,8 @@ def stop_and_reap(
             else:
                 receipt.errors.append(f"sbx stop exited {code}")
         except (OSError, subprocess.SubprocessError, KeyboardInterrupt) as exc:
-            receipt.errors.append(f"sbx stop wait: {cleanup_detail(exc)}")
-            receipt.errors.extend(_kill_and_reap(stop, "sbx stop", deadline)[1])
+            receipt._record_error("sbx stop wait", exc)
+            receipt.errors.extend(
+                _kill_and_reap(stop, "sbx stop", deadline, receipt._mark_interrupt)[1]
+            )
     return receipt

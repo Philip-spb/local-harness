@@ -8,7 +8,7 @@ from typing import cast
 from . import preflight
 from .json_data import json_object
 from .preflight import VERSION, PreflightError, valid_sandbox_id
-from .process import CleanupReceipt, cleanup_detail, remaining, stop_and_reap
+from .process import CleanupReceipt, remaining, stop_and_reap
 
 IMAGE_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 
@@ -117,7 +117,7 @@ def stop_execution(
             )
             remaining(deadline, None)
         except (Exception, KeyboardInterrupt) as exc:  # noqa: BLE001
-            receipt.errors.append(f"sandbox stop inspection: {cleanup_detail(exc)}")
+            receipt._record_error("sandbox stop inspection", exc)
         else:
             receipt.stopped_confirmed = report["state"] == "stopped"
             receipt.zero_sessions_confirmed = report["sessions"] == 0

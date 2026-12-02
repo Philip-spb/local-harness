@@ -492,8 +492,8 @@ def test_pipe_close_failure_preserves_primary_error_and_attempts_stop(
     client = simulate(f"raise SystemExit({exit_code})")
     close = verification.close_pipes
 
-    def close_with_failure(proc):
-        assert close(proc) == []
+    def close_with_failure(proc, receipt):
+        assert close(proc, receipt) == []
         return ["pipe close: synthetic failure"]
 
     monkeypatch.setattr(verification, "close_pipes", close_with_failure)

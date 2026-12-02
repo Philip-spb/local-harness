@@ -15,7 +15,7 @@ from local_harness import cli, executor, preflight, process, runner, verificatio
 from local_harness.budget import BudgetLimits
 from local_harness.events import EventParser
 from local_harness.preflight import check_sandbox_identity
-from local_harness.process import CleanupCapture
+from local_harness.process import CleanupCapture, CleanupReceipt
 from local_harness.runner import RunnerConfig, run
 from local_harness.task import TaskDefinition, VerificationCommand
 from local_harness.verification import VerificationResult
@@ -929,6 +929,51 @@ def cleanup_operation(request, child, monkeypatch):
 
 
 @pytest.mark.parametrize(
+    "diagnostics",
+    [None, (), "diagnostic", [None]],
+    ids=["none", "tuple", "str", "item"],
+)
+@pytest.mark.parametrize("strict", [True, False])
+def test_malformed_stop_receipt_preserves_primary_and_reaps_locally(
+    child, cleanup_operation, monkeypatch, diagnostics, strict
+):
+    api, invoke = cleanup_operation
+    configure, proc, _, _ = child
+    code = 4 if strict else 125
+    configure(step() if strict else b"bad\n", code=code)
+    malformed = CleanupReceipt(
+        WORKER_ID,
+        identity_confirmed_before_stop=True,
+        stop_command="succeeded",
+        stopped_confirmed=True,
+        zero_sessions_confirmed=True,
+        termination_confirmed=True,
+        client_reaped=True,
+        errors=diagnostics,
+    )
+    stop = Mock(return_value=malformed)
+    monkeypatch.setattr(api, "stop_execution", stop)
+    capture = CleanupCapture() if strict else None
+    result, outcome = invoke(_cleanup=capture)
+
+    if api is runner:
+        assert outcome == ("nonzero_exit" if strict else "invalid_output")
+    else:
+        assert outcome == ("mismatch" if strict else "client_error")
+    assert result.returncode == code
+    assert result.sandbox_stop == "failed"
+    assert "malformed cleanup receipt" in result.cleanup_error
+    assert malformed.errors is diagnostics
+    assert proc.stdout.closed and proc.stderr.closed
+    proc.kill.assert_called_once()
+    proc.wait.assert_called_once_with(timeout=5)
+    stop.assert_called_once()
+    if capture is not None:
+        assert not capture.receipt.complete
+        assert capture.receipt.client_reaped and capture.receipt.readers_closed
+
+
+@pytest.mark.parametrize(
     ("final", "stopped", "quiescent", "diagnostic"),
     [
         (lifecycle_report(), True, True, None),
@@ -1356,6 +1401,62 @@ def test_strict_cleanup_checks_deadline_at_publication(
     assert capture.receipt.readers_closed and capture.receipt.termination_confirmed
     assert not capture.receipt.deadline_met and not capture.receipt.complete
     assert "cleanup deadline reached" in result.cleanup_error
+
+
+@pytest.mark.parametrize("with_event", [False, True])
+@pytest.mark.parametrize("stop_code", [0, 7])
+def test_sigint_during_runner_receipt_publication(monkeypatch, with_event, stop_code):
+    local_popen = subprocess.Popen
+    clients = []
+
+    def launch_cli(argv, **kwargs):
+        if argv[2] == "stop":
+            script = f"raise SystemExit({stop_code})"
+        else:
+            assert argv[2] == "exec"
+            script = (
+                f"import sys; sys.stdout.buffer.write({step()!r}); "
+                "print('child diagnostic', file=sys.stderr); raise SystemExit(4)"
+            )
+        client = local_popen([sys.executable, "-c", script], **kwargs)
+        clients.append(client)
+        return client
+
+    monkeypatch.setattr(subprocess, "Popen", launch_cli)
+    monkeypatch.setattr(runner, "inspect_sandbox", Mock(return_value=WORKER_ID))
+    monkeypatch.setattr(preflight, "check_sandbox_identity", Mock())
+    monkeypatch.setattr(preflight, "_read_cli", Mock(return_value=lifecycle_report()))
+    capture = CleanupCapture()
+    publish = capture._publish
+
+    def publish_with_sigint(receipt, deadline):
+        signal.raise_signal(signal.SIGINT)
+        publish(receipt, deadline)
+
+    monkeypatch.setattr(capture, "_publish", publish_with_sigint)
+    cancel = Event() if with_event else None
+    previous = signal.signal(signal.SIGINT, signal.default_int_handler)
+    try:
+        result = run("prompt", cancel=cancel, _cleanup=capture)
+        assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+    finally:
+        signal.signal(signal.SIGINT, previous)
+
+    assert result.termination_reason == "nonzero_exit"
+    assert result.returncode == 4 and result.protocol_complete
+    assert result.stderr_tail == "child diagnostic\n"
+    assert cancel is None or not cancel.is_set()
+    assert result.sandbox_stop == ("failed" if stop_code else "succeeded")
+    receipt = capture.receipt
+    assert receipt.interrupted and not receipt.complete
+    assert receipt.termination_confirmed and receipt.deadline_met
+    assert receipt.client_reaped and receipt.readers_closed
+    assert result.cleanup_error == (
+        "sbx stop exited 7; cleanup interrupted by SIGINT"
+        if stop_code
+        else "cleanup interrupted by SIGINT"
+    )
+    assert [client.returncode for client in clients] == [4, stop_code]
 
 
 @pytest.mark.parametrize("reaped", [True, False])

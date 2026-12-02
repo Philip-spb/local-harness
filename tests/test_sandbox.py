@@ -15,6 +15,7 @@ VALID_IMAGE = "sha256:" + "a" * 64
         ("sandbox_id", None),
         ("sandbox_id", "malformed"),
         ("identity_confirmed_before_stop", False),
+        ("identity_confirmed_before_stop", 1),
         ("stop_command", "not_requested"),
         ("stop_command", "failed"),
         ("termination_confirmed", False),
@@ -24,6 +25,12 @@ VALID_IMAGE = "sha256:" + "a" * 64
         ("readers_closed", False),
         ("deadline_met", False),
         ("errors", ["synthetic cleanup failure"]),
+        ("errors", None),
+        ("errors", False),
+        ("errors", 0),
+        ("errors", ""),
+        ("errors", ()),
+        ("errors", {}),
     ],
 )
 def test_cleanup_receipt_requires_every_item_of_evidence(field, value):
@@ -39,7 +46,10 @@ def test_cleanup_receipt_requires_every_item_of_evidence(field, value):
         deadline_met=True,
     )
     assert receipt.complete
-    assert not replace(receipt, **{field: value}).complete
+    rejected = replace(receipt, **{field: value})
+    assert not rejected.complete
+    if field == "errors":
+        assert rejected.legacy_stop == "succeeded"
 
 
 @pytest.mark.parametrize(

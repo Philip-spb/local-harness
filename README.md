@@ -114,7 +114,25 @@ Ctrl-C, SIGTERM, deadline expiry, or a failed active stream trigger sandbox clea
 
 `sandbox_stop` reports `not_requested`, `succeeded`, or `failed`. Success records a zero exit from the stop command. A failed stop leaves remote termination unconfirmed. `cleanup_error` retains cleanup failures alongside the original outcome. Normal command completion leaves the sandbox lifecycle to Docker, and detached guest work may survive the command.
 
-Internal callers can pass a `CleanupCapture` as `_cleanup` to `run` or `verify` at an operation boundary. This requests a stop even after normal completion. The receipt binds fresh inspections before and after the stop to the recorded sandbox ID and checks the image digest across both. `complete` requires a successful stop command, confirmed stopped state and zero sessions, a reaped local exec client, positive closure evidence for both required exec readers, and no cleanup diagnostics. The cleanup deadline runs for 40 seconds through receipt publication. Local clients can still receive a bounded emergency reap after expiry. Strict cleanup failures appear in `cleanup_error` alongside the primary outcome. The receipt stays outside the serialized result.
+Internal callers can pass a `CleanupCapture` as `_cleanup` to `run` or `verify` at an operation boundary. This requests a stop even after normal completion. The receipt binds fresh inspections before and after the stop to the recorded sandbox ID and checks the image digest across both. `complete` requires a successful stop command, confirmed stopped state and zero sessions, a reaped local exec client, positive closure evidence for both required exec readers, and cleanup without interruption or diagnostics. The cleanup deadline runs for 40 seconds through receipt publication. Local clients can still receive a bounded emergency reap after expiry. Strict cleanup failures appear in `cleanup_error` alongside the primary outcome. The receipt stays outside the serialized result.
+
+For a launched operation using strict cleanup on the main thread with Python's
+default SIGINT handler, the harness temporarily defers SIGINT from the start
+of cleanup through receipt publication. Signals received while that handler
+is active are recorded once, including repeated SIGINTs. Cleanup retains its
+original deadlines and returns the established execution outcome and cleanup
+facts. The receipt records `interrupted` and is incomplete, and `cleanup_error`
+includes the signal alongside any other cleanup diagnostics. Requirement
+verification blocks subsequent checks and correction feedback at that boundary.
+
+The harness restores the default handler when the scope exits. Callers with a
+custom SIGINT handler, callers running in worker threads, and legacy operations
+retain their signal handling. Explicit cancellation events keep their existing
+behavior, and the temporary handler records interruption without setting a
+caller event. A caught `KeyboardInterrupt` during inspection cleanup is
+preserved through exception translation. Deferral applies only while the
+temporary handler is installed and provides no guarantee for arbitrary
+asynchronous exceptions.
 
 ## Python API and development
 
@@ -166,6 +184,83 @@ uv run --locked ruff format --check .
 ```
 
 The tests use synthetic configuration reports, mocked clients, and local pipes. The first CLI example exercises the real sandbox.
+
+### Requirement-level verification
+
+Trusted task JSON can include a `requirements` array with up to 16 entries.
+Each entry has a unique `requirement_id`, a public `description`, and a
+`command` using the existing verification command schema. IDs use up to 64
+lowercase ASCII letters or digits, with optional single dots, underscores or
+hyphens between groups. Descriptions use up to 512 UTF-8 bytes of printable
+single-line text. Keep probe source and private fixture details in the command
+or verifier setup. The current task executor continues to use
+`verification_commands` for acceptance and retries.
+
+Requirement commands use the default expected exit code `[0]` and omit
+`expected_stdout`. Normal completion requires exactly two stdout lines,
+`requirement:passed` with exit code 0 or `requirement:mismatch` with exit code
+10, followed by `requirement:completed`. The watchdog emits
+`requirement:watchdog` and exits with 124. Each line ends in a newline.
+`python_requirement_command()` builds a Python-kit probe that arms the
+watchdog before loading the candidate and reports assertions raised by the
+trusted test body. The wrapper reports unexpected exceptions with a final
+`requirement:exception` line and exit code 11. Exceptions and missing,
+contradictory, or truncated completion evidence yield an operational failure.
+The host command timeout and task deadline also apply.
+
+Canonical checks still use the configured exit codes and exact stdout
+expectation for acceptance. Staged correction additionally requires a failed
+canonical check to report a confirmed functional mismatch. The supported
+contract uses the unchanged command produced by `python_requirement_command()`
+with exit code 0 accepted, codes 10, 11, and 124 rejected, and no expected stdout.
+Arbitrary canonical commands can satisfy acceptance through their existing
+criteria. A failed command without the supported contract is ineligible for
+correction, even if its output resembles a verifier verdict.
+
+`RequirementVerifier` in `local_harness.requirements` collects one sequential
+assessment for an exact artifact SHA-256 or artifact-set SHA-256. Call
+`verify_canonical()` by one-based check index and `verify_requirement()` by ID.
+Each call consumes a fresh staged worker within the assessment and returns
+evidence bound to the candidate digest and `verification_fingerprint()`.
+The fingerprint covers the canonical commands, requirement definitions and
+commands, protocol version, and pinned verifier environment. The result
+reports `passed`, `mismatch`, `timeout`, `cancelled`, `operational_failure`,
+or `cleanup_failed`. It retains the execution outcome, completion evidence,
+per-command diagnostics, and cleanup evidence for the operator. Cancellation
+observed during cleanup is recorded alongside the original execution outcome
+and any cleanup failure. Either condition ends the assessment. Evidence reports
+`verification_level="shared_sandbox"` and `independently_verified=false`.
+The candidate can influence the guest and, for Python probes, shares the
+probe's interpreter.
+
+`correction_feedback()` requires the current candidate digest and verifier
+fingerprint. It returns a message only after every check has a confirmed
+outcome and at least one canonical check mismatched. It renders normalized
+canonical facts and the trusted requirement IDs, public descriptions and
+verdicts in task order. The assessment retains those bounded facts.
+Diagnostics and probe source stay outside the feedback. A message exceeding
+16 KiB is withheld in full.
+
+Fresh verifier provisioning and artifact-set staging are integration work
+for adaptive execution. The trusted staging owner must recover and identify
+the exact candidate bytes, provision a fresh disposable worker for each
+check, and stage and confirm those bytes and trusted fixtures. After
+successful staging and complete staging cleanup, the owner calls the
+internal `_issue_staged_verifier()` once to create the admitted handoff.
+`VerifierEnvironment.setup_sha256` identifies the effective preparation
+inputs, including fixtures, staging configuration, and network policy.
+The owner retains exclusive use in the verifier's process and owns
+disposal.
+
+Verification requires both complete staging cleanup evidence and an
+unconsumed admission bound to that receipt instance, the sandbox name and ID,
+candidate digest, and effective verifier environment. Receipt construction
+and serialization only produce lifecycle evidence. Shallow handoff copies
+and dataclass replacements carry the same claim. Admission can be consumed
+once, in its originating process. Verification checks the staged identity
+and pinned image and requires complete execution cleanup before continuing
+the assessment. An observed SIGINT blocks subsequent checks and correction
+feedback while preserving the execution outcome and any cleanup failure.
 
 ## Python development sandbox
 

@@ -1,6 +1,7 @@
 """Trusted operator task definitions."""
 
 import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -9,6 +10,9 @@ from .json_data import json_object
 MAX_OUTPUT_BYTES = 8192
 MAX_ARGV_BYTES = 32 * 1024
 MAX_TASK_BYTES = 1024 * 1024
+MAX_REQUIREMENTS = 16
+MAX_REQUIREMENT_DESCRIPTION_BYTES = 512
+_REQUIREMENT_ID = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*")
 
 
 def _text(value: object, label: str, limit: int) -> str:
@@ -82,6 +86,41 @@ class VerificationCommand:
 
 
 @dataclass(frozen=True)
+class RequirementDefinition:
+    requirement_id: str
+    description: str
+    command: VerificationCommand
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.requirement_id, str)
+            or len(self.requirement_id) > 64
+            or _REQUIREMENT_ID.fullmatch(self.requirement_id) is None
+        ):
+            raise ValueError(
+                "invalid requirement ID (expected 1 to 64 ASCII characters)"
+            )
+        description = _text(
+            self.description,
+            "requirement description",
+            MAX_REQUIREMENT_DESCRIPTION_BYTES,
+        )
+        if not description.isprintable():
+            raise ValueError(
+                "requirement description must be printable single-line text"
+            )
+        if not isinstance(self.command, VerificationCommand):
+            raise TypeError("requirement command must be a VerificationCommand")
+        if (
+            self.command.expected_exit_codes != (0,)
+            or self.command.expected_stdout is not None
+        ):
+            raise ValueError(
+                "requirement commands use the requirement completion protocol"
+            )
+
+
+@dataclass(frozen=True)
 class TaskDefinition:
     task_id: str
     description: str
@@ -90,6 +129,7 @@ class TaskDefinition:
     agent_timeout_seconds: float = 300
     max_attempts: int = 1
     task_timeout_seconds: float = 600
+    requirements: tuple[RequirementDefinition, ...] = ()
 
     def __post_init__(self) -> None:
         _text(self.task_id, "task_id", 256)
@@ -108,12 +148,45 @@ class TaskDefinition:
         _timeout(self.task_timeout_seconds, "task_timeout_seconds")
         if type(self.max_attempts) is not int or not 1 <= self.max_attempts <= 16:
             raise ValueError("max_attempts must be an integer from 1 to 16")
+        if (
+            not isinstance(self.requirements, tuple)
+            or len(self.requirements) > MAX_REQUIREMENTS
+            or any(
+                not isinstance(item, RequirementDefinition)
+                for item in self.requirements
+            )
+        ):
+            raise ValueError(
+                f"requirements must contain up to {MAX_REQUIREMENTS} definitions"
+            )
+        if len({item.requirement_id for item in self.requirements}) != len(
+            self.requirements
+        ):
+            raise ValueError("duplicate requirement ID")
 
 
 def _array(value: object) -> list:
     if not isinstance(value, list):
         raise TypeError("expected a JSON array")
     return value
+
+
+def _command(value: object) -> VerificationCommand:
+    if not isinstance(value, dict):
+        raise TypeError("verification command must be an object")
+    obj = value.copy()
+    obj["argv"] = tuple(_array(obj["argv"]))
+    if "expected_exit_codes" in obj:
+        obj["expected_exit_codes"] = tuple(_array(obj["expected_exit_codes"]))
+    return VerificationCommand(**obj)
+
+
+def _requirement(value: object) -> RequirementDefinition:
+    if not isinstance(value, dict):
+        raise TypeError("requirement must be an object")
+    obj = value.copy()
+    obj["command"] = _command(obj["command"])
+    return RequirementDefinition(**obj)
 
 
 def load_task(path: str | Path) -> TaskDefinition:
@@ -123,14 +196,18 @@ def load_task(path: str | Path) -> TaskDefinition:
         if len(raw) > MAX_TASK_BYTES:
             raise ValueError("task file exceeds 1 MiB")
         data = json_object(raw)
-        commands = []
-        for obj in _array(data.pop("verification_commands")):
-            if not isinstance(obj, dict):
-                raise TypeError("verification command must be an object")
-            obj["argv"] = tuple(_array(obj["argv"]))
-            if "expected_exit_codes" in obj:
-                obj["expected_exit_codes"] = tuple(_array(obj["expected_exit_codes"]))
-            commands.append(VerificationCommand(**obj))
-        return TaskDefinition(verification_commands=tuple(commands), **data)
+        commands = _array(data.pop("verification_commands"))
+        requirements = _array(data.pop("requirements", []))
+        if not 1 <= len(commands) <= 16:
+            raise ValueError("verification_commands must contain 1 to 16 commands")
+        if len(requirements) > MAX_REQUIREMENTS:
+            raise ValueError(
+                f"requirements must contain up to {MAX_REQUIREMENTS} definitions"
+            )
+        return TaskDefinition(
+            verification_commands=tuple(_command(obj) for obj in commands),
+            requirements=tuple(_requirement(obj) for obj in requirements),
+            **data,
+        )
     except (OSError, ValueError, TypeError, KeyError, RecursionError) as exc:
         raise ValueError(f"invalid task definition: {str(exc)[:512]}") from exc

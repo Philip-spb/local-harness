@@ -3,18 +3,23 @@
 import hashlib
 import json
 import math
-import os
 import secrets
 import time
 from dataclasses import dataclass, field
 from importlib.resources import files
 from pathlib import PurePosixPath
-from threading import Event, Lock
-from typing import Literal, Never
+from threading import Event
+from typing import Literal
 
 from .artifact_transport import MAX_ARTIFACT_BYTES, artifact_arguments
 from .preflight import valid_sandbox_id
-from .process import Cancelled, CleanupCapture, DeadlineExpired, remaining
+from .process import (
+    Cancelled,
+    CleanupCapture,
+    DeadlineExpired,
+    _SingleUseAdmission,
+    remaining,
+)
 from .runner import RunnerConfig, RunResult, run
 from .task import VerificationCommand
 from .verification import VerificationResult, verify
@@ -30,17 +35,6 @@ _ARTIFACTS = frozenset((_PROFILE_FILE, _OVERLAY_FILE))
 _PYTHON = ("/usr/local/bin/python3", "-I", "-B", "-c")
 # The source kit pins the OpenCode 2.4.3 executable and installs these config bytes.
 _KIT_SHA256 = "b28eddacc31e15706d66b338f4e6b9016e261709543bfd682f9b34775b5b18df"
-
-_process_marker = object()
-
-
-def _refresh_process_marker() -> None:
-    global _process_marker
-    _process_marker = object()
-
-
-if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=_refresh_process_marker)
 
 _STAGE = (
     f"MAX_BYTES = {MAX_ARTIFACT_BYTES}\nKIT_SHA256 = {_KIT_SHA256!r}\n"
@@ -200,7 +194,9 @@ class RuntimeSettings:
             raise ValueError("unsupported instruction profile")
 
 
-class _LaunchAdmission:
+class _LaunchAdmission(
+    _SingleUseAdmission[tuple[RunnerConfig, RuntimeSettings, float, int]]
+):
     def __init__(
         self,
         config: RunnerConfig,
@@ -209,17 +205,11 @@ class _LaunchAdmission:
         cancel: Event | None,
         command: tuple[str, ...],
     ) -> None:
-        self._config = config
-        self._settings = settings
-        self._deadline = deadline
+        super().__init__(
+            "runtime staging admission", (config, settings, deadline, id(cancel))
+        )
         self._cancel = cancel
         self._command = command
-        self._owner = (os.getpid(), _process_marker)
-        self._lock = Lock()
-        self._used = False
-
-    def __reduce_ex__(self, protocol: int) -> Never:
-        raise TypeError("runtime staging admission cannot be copied or serialized")
 
     def consume(
         self,
@@ -228,25 +218,11 @@ class _LaunchAdmission:
         deadline: float,
         cancel: Event | None,
     ) -> tuple[str, ...]:
-        # A child may inherit a locked mutex. The marker also guards against
-        # PID reuse in descendants of a Python fork.
-        if self._owner != (os.getpid(), _process_marker):
-            raise ValueError(
-                "runtime staging admission requires its originating process"
-            )
-        with self._lock:
-            if self._used:
-                raise ValueError("runtime staging admission was already used")
-            if (
-                config != self._config
-                or settings != self._settings
-                or deadline != self._deadline
-                or cancel is not self._cancel
-            ):
-                raise ValueError("runtime staging admission does not match the launch")
-            remaining(self._deadline, self._cancel)
-            self._used = True
-            return self._command
+        self._claim(
+            (config, settings, deadline, id(cancel)),
+            lambda: remaining(deadline, self._cancel),
+        )
+        return self._command
 
 
 @dataclass(frozen=True)

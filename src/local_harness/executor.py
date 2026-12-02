@@ -16,7 +16,7 @@ from .events import TokenUsage, ToolCall
 from .process import Cancelled, DeadlineExpired, remaining
 from .runner import RunnerConfig, RunResult, run
 from .task import TaskDefinition
-from .verification import VerificationResult, verify
+from .verification import VerificationResult, canonical_mismatch_fact, verify
 
 MAX_HISTORY_BYTES = 128 * 1024
 MAX_HISTORY_TOOL_CALLS = 256
@@ -118,26 +118,13 @@ class _HistoryBudget:
 def _retry_prompt(
     original: str, task: TaskDefinition, checks: list[VerificationResult]
 ) -> str:
-    lines = []
-    for index, (command, check) in enumerate(
-        zip(task.verification_commands, checks, strict=True), 1
-    ):
-        if check.status != "mismatch":
-            continue
-        actual = check.returncode
-        if type(actual) is not int or not 0 <= actual <= 255:
-            actual = None
-        category = (
-            "exit_code" if actual not in command.expected_exit_codes else "stdout"
+    lines = [
+        canonical_mismatch_fact(index, command, check)
+        for index, (command, check) in enumerate(
+            zip(task.verification_commands, checks, strict=True), 1
         )
-        expected = ",".join(str(code) for code in sorted(command.expected_exit_codes))
-        stdout_match = {True: "yes", False: "no", None: "not_checked"}[
-            check.stdout_matched if type(check.stdout_matched) is bool else None
-        ]
-        lines.append(
-            f"Check {index}: mismatch={category}; expected_exit_codes=[{expected}]; "
-            f"actual_exit_code={actual}; stdout_matched={stdout_match}"
-        )
+        if check.status == "mismatch"
+    ]
     return (
         original
         + "\n\nCorrect the implementation using these functional check facts.\n"

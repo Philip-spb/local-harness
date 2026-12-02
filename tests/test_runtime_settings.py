@@ -530,8 +530,8 @@ def test_cancellation_at_stage_completion_preserves_cancellation(guest, monkeypa
     cancel = Event()
     close_pipes = verification.close_pipes
 
-    def cancel_after_close(proc):
-        issues = close_pipes(proc)
+    def cancel_after_close(proc, receipt):
+        issues = close_pipes(proc, receipt)
         cancel.set()
         return issues
 
@@ -577,8 +577,8 @@ def test_final_reader_closure_can_interrupt_stage_with_complete_cleanup(
     monkeypatch.setattr(verification.time, "monotonic", clock)
     close_pipes = verification.close_pipes
 
-    def interrupt_after_close(proc):
-        issues = close_pipes(proc)
+    def interrupt_after_close(proc, receipt):
+        issues = close_pipes(proc, receipt)
         if interruption == "cancelled":
             cancel.set()
         else:
@@ -610,8 +610,8 @@ def test_late_interruption_preserves_stage_failure_and_cleanup_diagnostics(
     cancel = Event()
     close_pipes = verification.close_pipes
 
-    def fail_after_close(proc):
-        issues = close_pipes(proc)
+    def fail_after_close(proc, receipt):
+        issues = close_pipes(proc, receipt)
         cancel.set()
         return [*issues, "synthetic reader-close diagnostic"]
 
