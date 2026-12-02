@@ -33,7 +33,9 @@ Total time includes provisioning, inference, recovery, offline scoring and clean
 
 Both CSV runs fixed record and quantity behavior and continued to fail strict CSV handling. The lightweight limiter left its implementation unchanged. The bounded limiter edited its implementation and changed no requirement outcome. Canonical and requirement checks are shared-sandbox evidence with independent verification false.
 
-## Instruction compliance
+## Historical instruction-compliance measurements
+
+The table retains the original measurements. A [separate correction](SMOKE-METRIC-CORRECTION.md) explains the smoke-test counts and the limits of the saved traces.
 
 | Run | Public test executions | Additional test scripts created | First observed implementation edit (s) | Final response (chars) |
 | --- | ---: | --- | ---: | ---: |
@@ -42,9 +44,9 @@ Both CSV runs fixed record and quantity behavior and continued to fail strict CS
 | Limiter B | 2 | 1 (`_harness.py`) | 174.9 | — |
 | Limiter A | 0 | 0 | — | — |
 
-The bounded CSV run exceeded the advisory two-execution limit. The bounded limiter stayed within the limit. Both bounded runs created an additional test script. The lightweight CSV run executed three supplemental inline Python checks without writing a test file. These are behavior observations from the saved sessions. The acceptance scores come from the offline checks on the recovered implementation bytes. [Saved-session evidence](instruction-evidence.json)
+Both bounded runs had evidence of an additional test script. The lightweight CSV run had three completed supplemental inline Python tool calls. The acceptance scores come from offline checks on the recovered implementation bytes. [Saved-session evidence](instruction-evidence.json)
 
-The saved instructions matched the assigned profile in every session. Public-test counts use the direct invocations visible in saved shell commands. First-edit timing uses the first completed implementation write observed in the trace and starts at the saved user message. Saved-session inspection ran after the four scores, with its own elapsed times and confirmed guest cleanup recorded in the evidence.
+The saved instructions matched the assigned profile in every session. First-edit timing uses the first completed implementation write observed in the trace and starts at the saved user message. Saved-session inspection ran after the four scores, with its own elapsed times and confirmed guest cleanup recorded in the evidence.
 
 The pilot used two selected snapshots and one run per profile per snapshot. The feedback prompt already asked both profiles to stop after the public smoke check. These results leave the effect on other snapshots and repeat runs unresolved. The experiment ended after the four planned runs.
 

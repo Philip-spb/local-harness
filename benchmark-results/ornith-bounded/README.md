@@ -6,13 +6,18 @@ Each run gets a fresh 2-CPU, 2-GiB guest, Ornith 1.5 9B (Ollama ID `e5df7dcdd8a2
 
 A normal completion requires the runner to report `completed`, a complete protocol with finish reason `stop`, and client exit code zero. Canonical and requirement outcomes are recorded separately. Canonical acceptance after agent timeout is recorded explicitly. If a canonical check times out, its acceptance remains unknown and requirement probes can still run after confirmed verifier cleanup. Regressions compare each outcome with the corresponding failing snapshot's baseline.
 
-The saved-session reader checks which profile OpenCode loaded and collects bounded evidence after the runs. Public-test counts cover recognized direct Python invocations in shell calls with recorded exit status, including commands joined by shell operators. A compound shell exit code can mask the smoke test's exit code. Other tool calls mentioning the smoke test are flagged for review. The script count uses observed successful writes and new Python or shell scripts retained in the task directory. Tool evidence can miss indirect or deleted files and in-flight calls. First-edit timing uses recognized completed implementation writes relative to the stored user message. Token and step counts use accepted stream finishes, and the stream tool count can differ from stored tool history. Total elapsed time includes staging, inference, recovery, offline scoring and cleanup. The saved-session analysis has its own elapsed time.
+The saved-session reader checks which profile OpenCode loaded. It reports direct smoke-test command mentions and the number of tool calls that mention the smoke script. Compound tools can skip command branches, and a shell status applies to the whole call. The stored traces leave exact smoke executions and individual outcomes unknown. The [historical metric correction](SMOKE-METRIC-CORRECTION.md) documents the revised interpretation. First-edit timing uses recognized completed implementation writes relative to the stored user message. Token and step counts use accepted stream finishes, and the stream tool count can differ from stored tool history.
+
+Resume requires an exact match of the effective verification fingerprint, including the canonical command, guest watchdog, and host deadlines.
 
 ## Run from the repository root
 
+Use the [experimental benchmark prerequisites](../README.md).
+
 ```sh
-uv run --locked python benchmark-results/ornith-bounded/run_comparison.py
-uv run --locked python benchmark-results/ornith-bounded/collect_evidence.py
+output_dir="$(mktemp -d "$HOME/ornith-bounded.XXXXXXXX")"
+uv run --locked python benchmark-results/ornith-bounded/run_comparison.py --output-dir "$output_dir"
+uv run --locked python benchmark-results/ornith-bounded/collect_evidence.py --output-dir "$output_dir"
 ```
 
-The comparison reserves each of its four rows before launch. A repeated invocation with the same output directory skips existing rows after checking their conditions. The evidence command reads the stopped guests and leaves the original scores intact.
+The comparison writes a reservation before each of its four launches. Only a scored record with matching conditions and confirmed cleanup counts as completed. An incomplete reservation requires operator inspection before starting a fresh reproduction in another directory. The evidence command checks that each original guest is stopped and still has its recorded daemon ID, then publishes per-run activity records separately.

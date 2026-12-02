@@ -1,30 +1,51 @@
 """Run benchmark-only adaptive arms with the existing standalone client."""
 
 import argparse
-import base64
-import fcntl
 import hashlib
 import json
-import os
 import signal
 import subprocess
 import sys
 import time
-import uuid
-import zlib
 from dataclasses import asdict
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent
-sys.path.insert(0, str(OUT.parent / "ornith-execution-analysis"))
+sys.path[:0] = [str(OUT.parent), str(OUT.parent / "ornith-execution-analysis")]
+from benchmark_support.artifacts import decode_artifact
+from benchmark_support.lifecycle import invoke_client, journaled, publish_record, seal
+from benchmark_support.output import OutputDirectory, benchmark_lock
+from benchmark_support.sandbox import (  # noqa: F401 - shared sibling entry points
+    CANCEL,
+    IMAGE,
+    PilotFailure,
+    checked_workload,
+    cleanup_confirmed,
+    cleanup_workers,
+    command,
+    provision,
+    require,
+    stop,
+    stop_after,
+)
+from benchmark_support.transport import (
+    ARTIFACT_CAPTURE,
+    ARTIFACT_SOURCE,
+    RECOVER,
+    STAGE,
+    TRACE_CAPTURE,
+    packed_script,
+    stage_args,
+    unpack_recovery,
+)
 from decode_trace import decode_trace
-from pilot import CANCEL, HTTP, IMAGE, SBX, bench, confirmed_stop, now
+from pilot import bench, now
 
 from local_harness.budget import BudgetLimits
-from local_harness.preflight import PreflightError, client_env, inspect_sandbox
-from local_harness.process import Cancelled, DeadlineExpired, remaining
+from local_harness.preflight import PreflightError
+from local_harness.process import Cancelled, DeadlineExpired
 from local_harness.runner import RunnerConfig, run
-from local_harness.task import VerificationCommand, load_task
+from local_harness.task import MAX_OUTPUT_BYTES, VerificationCommand, load_task
 from local_harness.verification import verify
 
 PLAN = {
@@ -49,76 +70,45 @@ INITIAL_SECONDS = 180
 VERIFY_RESERVE = 45
 PROFILE = bench.PROFILES / "python-lightweight" / "AGENTS.md"
 OVERLAY = (OUT.parent / "ornith-no-thinking/opencode.json").read_text()
-TRACE = (OUT.parent / "ornith-execution-analysis/trace_guest.py").read_bytes()
-READER = """
-import base64, os, stat, sys, zlib
-flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-fd = os.open('/', flags)
-for component in ('home', 'agent', 'workspace', 'benchmark-case'):
-    parent = fd
-    try:
-        fd = os.open(component, flags, dir_fd=parent)
-    finally:
-        os.close(parent)
-os.fchdir(fd)
-os.close(fd)
-script = zlib.decompress(base64.b64decode(sys.argv.pop(1)))
-with os.fdopen(os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as f:
-    s = os.fstat(f.fileno())
-    if not stat.S_ISREG(s.st_mode) or s.st_nlink != 1 or s.st_size > 8192:
-        raise ValueError('artifact type or size rejected')
-exec(compile(script, '<operator trace>', 'exec'))
-"""
-STAGE = """
-import base64, json, pathlib, sys
-root = pathlib.Path('benchmark-case')
-root.mkdir()
-for name, data in json.loads(sys.argv[1]).items():
-    (root / name).write_bytes(base64.b64decode(data, validate=True))
-if sys.argv[2]:
-    p = pathlib.Path.home() / '.config/opencode/opencode.json'
-    with p.open('x') as out:
-        out.write(sys.argv[2])
-"""
+TRACE = (
+    ARTIFACT_SOURCE
+    + "\n"
+    + (OUT.parent / "ornith-execution-analysis/trace_guest.py").read_text()
+)
 
 
-class PilotFailure(RuntimeError):
-    """Stop the arm after a failed operational check."""
+def cmd(deadline, *argv, timeout=30):
+    return command(deadline, argv, timeout=timeout).decode()
 
 
-def require(condition, reason):
-    if not condition:
-        raise PilotFailure(reason)
-
-
-def json_write(path, data):
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(data, indent=2) + "\n")
-    temporary.replace(path)
-
-
-def cmd(deadline, *argv, timeout=30, env=None):
-    return subprocess.run(
-        argv,
-        check=True,
-        capture_output=True,
-        text=True,
-        stdin=subprocess.DEVNULL,
-        timeout=min(timeout, remaining(deadline, CANCEL)),
-        env=env,
-    ).stdout
-
-
-def config(worker, workdir=bench.WORKDIR, timeout=TASK_SECONDS):
+def config(worker, sandbox_id, workdir=bench.WORKDIR, timeout=TASK_SECONDS):
     return RunnerConfig(
-        sandbox=worker, workdir=workdir, timeout_seconds=timeout, budgets=LIMITS
+        sandbox=worker,
+        sandbox_id=sandbox_id,
+        workdir=workdir,
+        timeout_seconds=timeout,
+        budgets=LIMITS,
     )
 
 
-def guest(worker, deadline, code, *args):
-    return verify(
-        VerificationCommand(("/usr/local/bin/python3", "-I", "-B", "-c", code, *args)),
-        config(worker, bench.ROOT),
+def guest(
+    worker,
+    deadline,
+    code,
+    *args,
+    sandbox_id,
+    workdir=bench.ROOT,
+    timeout=30,
+    capture=MAX_OUTPUT_BYTES,
+):
+    return invoke_client(
+        verify,
+        VerificationCommand(
+            ("/usr/local/bin/python3", "-I", "-B", "-c", code, *args),
+            timeout_seconds=timeout,
+        ),
+        config(worker, sandbox_id, workdir),
+        capture_limit=capture,
         execution_deadline=deadline,
         cancel=CANCEL,
     )
@@ -132,130 +122,73 @@ def facts(check):
     }
 
 
-def audit(deadline, worker, expected):
-    rules = json.loads(cmd(deadline, *SBX, "policy", "ls", worker, "--json"))["rules"]
-    require(
-        any(
-            rule["id"] == "default-deny-all"
-            and rule["decision"] == "deny"
-            and rule["status"] == "active"
-            and rule["resources"] == ["**"]
-            for rule in rules
-        ),
-        "missing global network deny",
+def check_outcome(check):
+    if check.status == "cancelled":
+        raise Cancelled
+    return (
+        not check.cleanup_error
+        and check.sandbox_stop != "failed"
+        and not check.stdout_truncated
+        and not check.stderr_truncated
     )
-    allows = [
-        rule
-        for rule in rules
-        if rule["decision"] == "allow"
-        and not rule["resource_type"].startswith("filesystem:")
-    ]
-    require(len(allows) == len(expected), "unexpected egress allowance")
-    for method, path in expected:
-        require(
-            sum(
-                rule["resource_type"] == "http"
-                and rule["scope"] == f"sandbox:{worker}"
-                and rule["status"] == "active"
-                and rule["methods"] == [method]
-                and rule["http_targets"] == [{"host": "localhost:11434", "path": path}]
-                and rule["resources"] == ["localhost:11434"]
-                for rule in allows
-            )
-            == 1,
-            "unexpected Ollama route policy",
-        )
 
 
-def provision(deadline, workers, role, network):
-    worker = f"orn-adapt-{role}-{uuid.uuid4().hex[:8]}"
-    workers[worker] = {"role": role}
-    cmd(
-        deadline,
-        *SBX,
-        "create",
-        "--name",
-        worker,
-        "--cpus",
-        "2",
-        "--memory",
-        "2g",
-        "--skills",
-        "off",
-        "--static-mcp",
-        "none",
-        "./kits/opencode",
-        timeout=120,
-        env={**os.environ, "SBX_KIT_BUILDER": "sandbox"},
+def stage(worker, deadline, files, overlay, evidence, *, sandbox_id):
+    check = guest(
+        worker, deadline, STAGE, *stage_args(files, overlay), sandbox_id=sandbox_id
     )
-    workers[worker]["created"] = True
-    audit(deadline, worker, ())
-    if network:
-        for method, path in HTTP:
-            cmd(
-                deadline,
-                *SBX,
-                "policy",
-                "allow",
-                "network",
-                "--sandbox",
-                worker,
-                "--method",
-                method,
-                "--path",
-                path,
-                "localhost:11434",
-            )
-    audit(deadline, worker, HTTP if network else ())
-    info = json.loads(cmd(deadline, *SBX, "inspect", worker, "--json"))
-    if info.get("mcp_mode") is None:
-        cmd(deadline, *SBX, "exec", worker, "--", "/bin/true")
-    inspect_sandbox(worker, deadline, CANCEL, client_env())
-    require(info["image_digest"] == IMAGE, "unexpected kit image")
-    require((info["cpus"], info["memory"]) == (2, "2g"), "unexpected worker resources")
-    return worker
-
-
-def stage(worker, deadline, files, overlay, evidence):
-    payload = json.dumps(
-        {name: base64.b64encode(raw).decode() for name, raw in files.items()}
-    )
-    check = guest(worker, deadline, STAGE, payload, overlay)
     evidence["setup"] = facts(check)
     require(
-        check.status == "passed" and not check.cleanup_error, f"staging {check.status}"
+        check_outcome(check) and check.status == "passed", f"staging {check.status}"
     )
 
 
-def stop(worker, workers):
-    try:
-        confirmed_stop(worker)
-        workers[worker]["final_state"] = "stopped"
-    except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as exc:
-        workers[worker].pop("final_state", None)
-        workers[worker]["cleanup_error"] = str(exc)[:512]
-        raise
-
-
-def candidate(worker, deadline, module, session, row, profile_hash):
-    script = base64.b64encode(zlib.compress(TRACE)).decode()
-    check = guest(worker, deadline, READER, script, module, session, "source")
-    row["recovery"] = facts(check)
+def recover(worker, deadline, module, evidence, *, sandbox_id):
+    check = guest(
+        worker,
+        deadline,
+        RECOVER,
+        module,
+        sandbox_id=sandbox_id,
+        capture=ARTIFACT_CAPTURE,
+    )
+    evidence.update(facts(check))
     require(
-        check.status == "passed"
-        and not check.stdout_truncated
-        and not check.cleanup_error,
+        check_outcome(check) and check.status == "passed",
+        "bounded artifact recovery failed",
+    )
+    return unpack_recovery(check.stdout)
+
+
+def trace_source(worker, deadline, module, session, *, sandbox_id, timeout=30):
+    check = guest(
+        worker,
+        deadline,
+        *packed_script(TRACE, module, session, "source"),
+        sandbox_id=sandbox_id,
+        workdir=bench.WORKDIR,
+        timeout=timeout,
+        capture=TRACE_CAPTURE,
+    )
+    require(
+        check_outcome(check) and check.status == "passed",
         "artifact or evidence recovery rejected",
     )
+    return check
+
+
+def candidate(worker, deadline, module, session, row, profile_hash, *, sandbox_id):
+    check = trace_source(worker, deadline, module, session, sandbox_id=sandbox_id)
+    row["recovery"] = facts(check)
     trace = decode_trace(check.stdout)
     source = trace.pop("source")
     require(
         trace["workspace_instruction_hashes"] == [profile_hash], "instruction mismatch"
     )
     require(source is not None, "artifact recovery rejected")
-    raw = base64.b64decode(source, validate=True)
+    raw = decode_artifact(source)
     require(
-        len(raw) <= 8192 and hashlib.sha256(raw).hexdigest() == trace["source_sha256"],
+        hashlib.sha256(raw).hexdigest() == trace["source_sha256"],
         "artifact length or digest mismatch",
     )
     row["trace"] = {
@@ -280,24 +213,49 @@ def verify_candidate(deadline, workers, command, module, raw, row):
     worker = provision(deadline, workers, "verify", False)
     evidence = {"worker": worker, "independently_verified": False}
     row["verification"] = evidence
-    try:
-        stage(worker, deadline, {module: raw}, "", evidence)
-        check = verify(
-            command, config(worker), execution_deadline=deadline, cancel=CANCEL
+    sandbox_id = workers[worker]["sandbox_id"]
+    with stop_after(worker, workers):
+        stage(worker, deadline, {module: raw}, "", evidence, sandbox_id=sandbox_id)
+        check = invoke_client(
+            verify,
+            command,
+            config(worker, sandbox_id),
+            execution_deadline=deadline,
+            cancel=CANCEL,
         )
         evidence.update(facts(check))
-        require(
-            not check.cleanup_error and check.sandbox_stop != "failed",
-            "verification cleanup failed",
-        )
+        if check.status in {"passed", "mismatch"}:
+            row["functional_acceptance"] = check.status
+        require(check_outcome(check), "verification cleanup failed")
         require(check.status in {"passed", "mismatch"}, f"verification {check.status}")
-        require(
-            not check.stdout_truncated and not check.stderr_truncated,
-            "verification output exceeded bounds",
-        )
         return check.status
-    finally:
-        stop(worker, workers)
+
+
+def require_agent(agent, *, recovery_outcomes=frozenset({"timeout"})):
+    if agent.termination_reason == "cancelled":
+        raise Cancelled
+    events = agent.events
+    normal = (
+        agent.termination_reason == "completed"
+        and agent.protocol_complete
+        and events.finish_reason == "stop"
+        and agent.returncode == 0
+    )
+    interrupted = (
+        agent.termination_reason in recovery_outcomes
+        and agent.sandbox_stop == "succeeded"
+    )
+    require(
+        (normal or interrupted)
+        and agent.returncode is not None
+        and agent.sandbox_stop != "failed"
+        and not agent.cleanup_error
+        and not events.protocol_error
+        and not events.invalid_records
+        and not events.agent_error
+        and bool(events.session_id),
+        f"ineligible agent outcome or cleanup: {agent.termination_reason}",
+    )
 
 
 def run_session(
@@ -317,8 +275,16 @@ def run_session(
     worker = provision(deadline, workers, "fix" if correction else "initial", True)
     row = {"worker": worker, "thinking": thinking, "correction": correction}
     data["sessions"].append(row)
-    try:
-        stage(worker, deadline, files, "" if thinking else OVERLAY, row)
+    sandbox_id = workers[worker]["sandbox_id"]
+    with stop_after(worker, workers):
+        stage(
+            worker,
+            deadline,
+            files,
+            "" if thinking else OVERLAY,
+            row,
+            sandbox_id=sandbox_id,
+        )
         load = json.loads(
             cmd(
                 deadline,
@@ -352,9 +318,10 @@ def run_session(
         )
         prompt = f"{task.description}\n\n{task.implementation_prompt}{feedback}"
         started = time.monotonic()
-        agent = run(
+        agent = invoke_client(
+            run,
             prompt,
-            config(worker, timeout=initial_cap),
+            config(worker, sandbox_id, timeout=initial_cap),
             cancel=CANCEL,
             execution_deadline=deadline - VERIFY_RESERVE,
             prior_task_generated_tokens=prior,
@@ -391,38 +358,20 @@ def run_session(
             sandbox_stop=agent.sandbox_stop,
             error=agent.error,
         )
-        require(
-            not agent.cleanup_error and agent.sandbox_stop != "failed",
-            "agent cleanup failed",
-        )
-        require(
-            not events.protocol_error
-            and not events.invalid_records
-            and not events.agent_error,
-            "agent stream integrity or provider error",
-        )
-        if agent.termination_reason == "cancelled":
-            raise Cancelled
-        if not normal and agent.termination_reason not in {
-            "timeout",
-            "budget_exhausted",
-        }:
-            raise PilotFailure(f"agent {agent.termination_reason}")
-        require(
-            normal or agent.sandbox_stop == "succeeded", "missing interruption cleanup"
-        )
-        require(events.session_id is not None, "missing bound session")
-    finally:
-        stop(worker, workers)
+        require_agent(agent, recovery_outcomes={"timeout", "budget_exhausted"})
     if agent.termination_reason == "budget_exhausted":
         return None, "budget_exhausted"
-    workers[worker].pop("final_state", None)
-    try:
+    checked_workload(deadline, worker, workers[worker], stopped=True)
+    with stop_after(worker, workers):
         raw = candidate(
-            worker, deadline, module, events.session_id, row, data["profile_sha256"]
+            worker,
+            deadline,
+            module,
+            events.session_id,
+            row,
+            data["profile_sha256"],
+            sandbox_id=sandbox_id,
         )
-    finally:
-        stop(worker, workers)
     row["artifact_changed"] = raw != files[module]
     status = verify_candidate(
         deadline, workers, task.verification_commands[0], module, raw, row
@@ -431,7 +380,8 @@ def run_session(
     return raw, status
 
 
-def run_arm(case, arm):
+@journaled("adaptive arm")
+def run_arm(case, arm, output):
     module, requirements = PLAN[case]
     case_dir = bench.CASES / case
     task_path = case_dir / "task.json"
@@ -503,7 +453,7 @@ def run_arm(case, arm):
                     feedback=feedback,
                 )
                 data["correction_acceptance"] = data["status"]
-    except Cancelled:
+    except (Cancelled, KeyboardInterrupt):
         data["status"] = "cancelled"
     except DeadlineExpired:
         data["status"] = "deadline"
@@ -511,28 +461,26 @@ def run_arm(case, arm):
         PilotFailure,
         PreflightError,
         AssertionError,
-        ValueError,
         OSError,
+        ValueError,
+        TypeError,
+        KeyError,
+        RecursionError,
         subprocess.SubprocessError,
     ) as exc:
         data.update(status="operational_failure", error=str(exc)[:512])
     finally:
-        for worker, state in data["workers"].items():
-            if state.get("created") and state.get("final_state") != "stopped":
-                try:
-                    stop(worker, data["workers"])
-                except (RuntimeError, ValueError, OSError, subprocess.SubprocessError):
-                    data["status"] = "cleanup_failure"
+        cleanup_workers(data)
         data["total_seconds"] = time.monotonic() - start
         data["finished_at"] = now()
-        data["final_functional_acceptance"] = (
-            True
-            if data.get("status") == "passed"
-            else False
-            if data.get("status") == "mismatch"
-            else None
+        verdict = data.get("status")
+        if data["sessions"]:
+            verdict = data["sessions"][-1].get("functional_acceptance", verdict)
+        data["final_functional_acceptance"] = {"passed": True, "mismatch": False}.get(
+            verdict
         )
-        json_write(OUT / f"{case}-{arm}.json", data)
+        seal(data)
+        publish_record(output, f"{case}-{arm}.json", data)
     return data
 
 
@@ -541,12 +489,19 @@ def main():
     parser.add_argument(
         "--phase", choices=("regression", "pilot", "all"), default="all"
     )
+    parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: CANCEL.set())
-    lock_path = Path.home() / ".local-harness-benchmark/lock"
-    with lock_path.open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with OutputDirectory(args.output_dir) as output, benchmark_lock(output):
+        for case in PLAN:
+            for arm in "ABC":
+                name = f"{case}-{arm}.json"
+                if output.exists(name):
+                    require(
+                        cleanup_confirmed(output.read_json(name)),
+                        f"sandbox cleanup unresolved for {name}",
+                    )
         for case in PLAN:
             if (args.phase == "regression" and case != "calculator") or (
                 args.phase == "pilot" and case == "calculator"
@@ -555,13 +510,21 @@ def main():
             for arm in "ABC":
                 if CANCEL.is_set():
                     return
-                path = OUT / f"{case}-{arm}.json"
-                if path.exists():
-                    result = json.loads(path.read_text())
+                name = f"{case}-{arm}.json"
+                if output.exists(name):
+                    result = output.read_json(name)
+                    require(
+                        result.get("status")
+                        in {"passed", "mismatch", "budget_exhausted"},
+                        f"review incomplete or failed record {name}",
+                    )
                 else:
                     print(now(), "starting", case, arm, flush=True)
-                    result = run_arm(case, arm)
+                    result = run_arm(case, arm, output)
                     print(now(), case, arm, result["status"], flush=True)
+                require(
+                    cleanup_confirmed(result), f"sandbox cleanup unresolved for {name}"
+                )
                 if case == "calculator":
                     require(
                         result["status"] == "passed",

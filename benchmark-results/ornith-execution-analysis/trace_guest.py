@@ -5,10 +5,8 @@ import base64
 import collections
 import hashlib
 import json
-import os
 import re
 import sqlite3
-import stat
 import sys
 import zlib
 from pathlib import Path
@@ -199,21 +197,16 @@ source_sha256 = None
 source_mtime = None
 source_syntax_valid = None
 try:
-    fd = os.open(module, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as stream:
-        info = os.fstat(stream.fileno())
-        if stat.S_ISREG(info.st_mode):
-            candidate = stream.read(8193)
-            if len(candidate) <= 8192:
-                source = base64.b64encode(candidate).decode("ascii")
-                source_sha256 = hashlib.sha256(candidate).hexdigest()
-                source_mtime = rel(info.st_mtime_ns // 1_000_000)
-                try:
-                    ast.parse(candidate)
-                    source_syntax_valid = True
-                except (SyntaxError, ValueError):
-                    source_syntax_valid = False
-except OSError:
+    candidate, info = snapshot_metadata(module)  # noqa: F821 - fixed guest source
+    source = base64.b64encode(candidate).decode("ascii")
+    source_sha256 = hashlib.sha256(candidate).hexdigest()
+    source_mtime = rel(info.st_mtime_ns // 1_000_000)
+    try:
+        ast.parse(candidate)
+        source_syntax_valid = True
+    except (SyntaxError, ValueError):
+        source_syntax_valid = False
+except (OSError, ValueError):
     pass
 
 edits = [
@@ -269,6 +262,8 @@ report = {
 }
 payload = json.dumps(report, separators=(",", ":")).encode()
 if options:
+    if len(payload) > 262144:
+        raise ValueError("trace exceeds its transport bound")
     print(base64.b64encode(zlib.compress(payload)).decode())
 else:
     while len(payload) > 8000:

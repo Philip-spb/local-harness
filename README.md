@@ -4,7 +4,7 @@ Run an OpenCode prompt or a task with functional checks in a dedicated Docker Sa
 
 ## Run a prompt
 
-Use Python 3.12+, uv, the local Docker Sandboxes CLI, and an existing sandbox configured for OpenCode 2.4.3. Give the runner **exclusive use of the sandbox** for the full inspection, execution, and cleanup interval.
+Use Python 3.12+, uv, the local Docker Sandboxes CLI, and an existing sandbox configured for OpenCode 2.4.3. Give the runner **exclusive use of the sandbox** for the full inspection, execution, and cleanup interval. The runtime records the daemon’s sandbox ID and checks it before emergency stop. If the ID is missing or has changed, it reaps the local client and reports the sandbox as unresolved. Name-based sbx operations can still race a replacement between the check and the operation.
 
 ```sh
 uv sync --locked
@@ -110,7 +110,7 @@ The result retains up to 256 tool events, the number omitted, the final 8,192 te
 
 ## Interruption and cleanup
 
-Ctrl-C, SIGTERM, deadline expiry, or a failed active stream trigger a stop request for the entire sandbox. The runner launches `sbx stop` first, then independently attempts to kill and reap its exec client. It waits up to 5 seconds to reap the client and up to 30 seconds for the stop command. A stuck stop client gets its own kill and bounded reap attempt. Cancellation takes precedence when the deadline also expires.
+Ctrl-C, SIGTERM, deadline expiry, or a failed active stream trigger sandbox cleanup. The runner allows up to 5 seconds to check the recorded sandbox identity before launching `sbx stop`. It independently attempts to kill and reap its exec client even when identity confirmation or the stop request fails. It waits up to 5 seconds to reap the client and up to 30 seconds for the stop command. A stuck stop client gets its own kill and bounded reap attempt. Cancellation takes precedence when the deadline also expires.
 
 `sandbox_stop` reports `not_requested`, `succeeded`, or `failed`. Success records a zero exit from the stop command. A failed stop leaves remote termination unconfirmed. `cleanup_error` retains cleanup failures alongside the original outcome. Normal command completion leaves the sandbox lifecycle to Docker, and detached guest work may survive the command.
 

@@ -1,22 +1,33 @@
 """Collect unscored evidence from confirmed reactive budget stops."""
 
-import fcntl
-import json
+import argparse
+import hashlib
 import re
+import signal
+import sys
 import time
+import uuid
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from benchmark_support.lifecycle import (
+    operation,
+    prior_assessments,
+    publish_record,
+    seal,
+)
+from benchmark_support.output import OutputDirectory, benchmark_lock
 from run_pilot import (
-    HTTP,
-    OUT,
+    CANCEL,
     PLAN,
-    audit,
     bench,
     candidate,
+    checked_workload,
+    cleanup_confirmed,
     guest,
-    json_write,
     require,
-    stop,
+    stop_after,
     verify_candidate,
 )
 
@@ -36,24 +47,47 @@ print(rows[0][0])
 """
 
 
-def review(result, session):
+def review(result, session, evidence=None):
+    if evidence is None:
+        evidence = {}
+    case = result["case"]
+    module = PLAN[case][0]
+    task_path = bench.CASES / case / "task.json"
+    require(
+        hashlib.sha256(task_path.read_bytes()).hexdigest() == result["task_sha256"],
+        "historical task differs",
+    )
+    task = load_task(task_path)
     deadline = time.monotonic() + 120
     worker = session["worker"]
-    evidence = {
-        "worker": worker,
-        "workers": {worker: dict(result["workers"][worker])},
-        "scored": False,
-        "independently_verified": False,
-        "correction": session["correction"],
-    }
-    require(session["sandbox_stop"] == "succeeded", "missing runtime stop")
+    evidence.update(
+        {
+            "worker": worker,
+            "workers": {worker: dict(result["workers"][worker])},
+            "scored": False,
+            "independently_verified": False,
+            "correction": session["correction"],
+        }
+    )
+    require(
+        session["termination_reason"] == "budget_exhausted"
+        and session["sandbox_stop"] == "succeeded"
+        and type(session.get("returncode")) is int
+        and not session.get("protocol_error")
+        and session.get("invalid_records") == 0,
+        "missing confirmed budget stop",
+    )
     require(not session["cleanup_error"], "runtime cleanup error")
     workers = evidence["workers"]
-    stop(worker, workers)
-    audit(deadline, worker, HTTP)
-    workers[worker].pop("final_state")
-    try:
-        check = guest(worker, deadline, GET_SESSION)
+    require(
+        cleanup_confirmed(result),
+        "missing historical cleanup evidence",
+    )
+    checked_workload(deadline, worker, workers[worker], stopped=True)
+    with stop_after(worker, workers):
+        check = guest(
+            worker, deadline, GET_SESSION, sandbox_id=workers[worker]["sandbox_id"]
+        )
         session_id = check.stdout.strip()
         require(
             check.status == "passed"
@@ -62,18 +96,17 @@ def review(result, session):
             and re.fullmatch(r"[a-zA-Z0-9_-]{8,128}", session_id) is not None,
             "unable to identify a unique stored session",
         )
-    finally:
-        stop(worker, workers)
-    case = result["case"]
-    module = PLAN[case][0]
-    workers[worker].pop("final_state")
-    try:
+    checked_workload(deadline, worker, workers[worker], stopped=True)
+    with stop_after(worker, workers):
         raw = candidate(
-            worker, deadline, module, session_id, evidence, result["profile_sha256"]
+            worker,
+            deadline,
+            module,
+            session_id,
+            evidence,
+            result["profile_sha256"],
+            sandbox_id=workers[worker]["sandbox_id"],
         )
-    finally:
-        stop(worker, workers)
-    task = load_task(bench.CASES / case / "task.json")
     evidence["functional_acceptance"] = verify_candidate(
         deadline, workers, task.verification_commands[0], module, raw, evidence
     )
@@ -81,25 +114,45 @@ def review(result, session):
 
 
 def main():
-    lock_path = Path.home() / ".local-harness-benchmark/lock"
-    with lock_path.open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    args = parser.parse_args()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: CANCEL.set())
+    with OutputDirectory(args.output_dir) as output, benchmark_lock(output):
         for case in PLAN:
             for arm in "ABC":
                 key = f"{case}-{arm}"
-                path = OUT / f"{key}.json"
-                if not path.exists():
+                name = f"{key}.json"
+                if not output.exists(name):
                     continue
-                result = json.loads(path.read_text())
+                result = output.read_json(name)
                 for session in result["sessions"]:
                     if session["termination_reason"] != "budget_exhausted":
                         continue
                     label = "correction" if session["correction"] else "initial"
-                    target = OUT / f"{key}-{label}-offline.json"
-                    if target.exists():
+                    target = f"{key}-{label}-offline.json"
+                    prior_assessments(output, target)
+                    if output.exists(target):
+                        require(
+                            cleanup_confirmed(output.read_json(target)),
+                            f"incomplete budget-stop review {target}",
+                        )
                         continue
-                    evidence = review(result, session)
-                    json_write(target, evidence)
+                    evidence = {}
+                    with operation(f"budget-stop review {target}"):
+                        try:
+                            review(result, session, evidence)
+                        except BaseException as exc:
+                            evidence["error_type"] = type(exc).__name__
+                            target = (
+                                target.removesuffix(".json")
+                                + f".failed-{uuid.uuid4().hex}.json"
+                            )
+                            raise
+                        finally:
+                            seal(evidence)
+                            publish_record(output, target, evidence)
                     print(key, label, evidence["functional_acceptance"], flush=True)
 
 

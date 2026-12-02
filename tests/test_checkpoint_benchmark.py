@@ -14,7 +14,8 @@ EXPERIMENT = (
 @pytest.fixture
 def checkpoint_reader(monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(str(EXPERIMENT))
-    reader = importlib.import_module("read_checkpoint")
+    monkeypatch.syspath_prepend(str(EXPERIMENT.parent))
+    reader = importlib.import_module("benchmark_support.artifacts")
     directory = tmp_path.resolve() / "workspace"
     directory.mkdir()
     monkeypatch.setattr(reader, "DIRECTORIES", directory.parts[1:])

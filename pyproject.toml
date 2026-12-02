@@ -1,6 +1,6 @@
 [project]
 name = "local-harness"
-version = "0.3.0"
+version = "0.5.0"
 description = "Run OpenCode in a local Docker Sandbox"
 readme = "README.md"
 requires-python = ">=3.12"

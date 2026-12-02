@@ -1,11 +1,11 @@
 """Run one case against a fresh, operator-provisioned Python kit sandbox."""
 
 import argparse
-import fcntl
 import hashlib
 import json
 import signal
 import subprocess
+import sys
 import time
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -14,11 +14,31 @@ from threading import Event
 from local_harness.budget import BudgetLimits, BudgetUsage
 from local_harness.events import TokenUsage
 from local_harness.executor import AttemptResult, TaskExecutor
-from local_harness.preflight import client_env
+from local_harness.preflight import PreflightError, valid_sandbox_id
 from local_harness.process import Cancelled, DeadlineExpired, remaining
 from local_harness.runner import RunnerConfig, run
 from local_harness.task import TaskDefinition, VerificationCommand, load_task
 from local_harness.verification import VerificationResult, verify
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmark-results"))
+from benchmark_support.lifecycle import (
+    ACTIVE,
+    case_clients_finished,
+    client_finished,
+    enroll,
+    invoke_client,
+    note_issue,
+    operation,
+    publish_record,
+)
+from benchmark_support.output import OutputDirectory, benchmark_lock
+from benchmark_support.sandbox import (
+    CANCEL,
+    check_daemon,
+    inspect_identity,
+    inventory_id,
+)
+from benchmark_support.sandbox import stop as stop_worker
 
 CASES = Path(__file__).resolve().parent / "cases"
 PROFILES = Path(__file__).resolve().parents[1] / "profiles"
@@ -43,7 +63,8 @@ def standalone(
     task: TaskDefinition, config: RunnerConfig, cancel: Event | None
 ) -> tuple[str, list[AttemptResult]]:
     deadline = time.monotonic() + task.task_timeout_seconds
-    agent = run(
+    agent = invoke_client(
+        run,
         f"{task.description}\n\n{task.implementation_prompt}",
         replace(config, timeout_seconds=task.agent_timeout_seconds),
         execution_deadline=deadline,
@@ -51,7 +72,7 @@ def standalone(
         observe_only=True,
     )
     attempt = AttemptResult(1, agent)
-    if agent.cleanup_error or agent.sandbox_stop == "failed":
+    if not client_finished(vars(agent)):
         return "cleanup_failed", [attempt]
     if agent.termination_reason in ("timeout", "cancelled"):
         return agent.termination_reason, [attempt]
@@ -59,9 +80,11 @@ def standalone(
         return "agent_failed", [attempt]
 
     for command in task.verification_commands:
-        check = verify(command, config, execution_deadline=deadline, cancel=cancel)
+        check = invoke_client(
+            verify, command, config, execution_deadline=deadline, cancel=cancel
+        )
         attempt.verification.append(check)
-        if check.cleanup_error or check.sandbox_stop == "failed":
+        if not client_finished(vars(check)):
             return "cleanup_failed", [attempt]
         if check.status in ("timeout", "cancelled"):
             return check.status, [attempt]
@@ -139,24 +162,32 @@ def metrics(attempts: list[AttemptResult]) -> dict[str, object]:
     }
 
 
-def stop(name: str) -> dict[str, object]:
+def stop(name: str, sandbox_id: str | None) -> dict[str, object]:
+    active = ACTIVE.get()
+    state = active.workers.get(name) if active is not None else None
+    if state is None:
+        state = {"sandbox_id": sandbox_id}
     try:
-        completed = subprocess.run(
-            ["sbx", "--no-input", "stop", name],
-            env=client_env(),
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=30,
-            start_new_session=True,
-            check=False,
-        )
+        if state.get("sandbox_id") != sandbox_id:
+            raise PreflightError("benchmark case cleanup identity changed")
+        stop_worker(name, {name: state})
+    except (
+        RuntimeError,
+        PreflightError,
+        DeadlineExpired,
+        OSError,
+        ValueError,
+        RecursionError,
+        subprocess.SubprocessError,
+        KeyboardInterrupt,
+    ) as exc:
+        note_issue("benchmark case sandbox stop could not be confirmed")
         return {
-            "status": "succeeded" if completed.returncode == 0 else "failed",
-            "returncode": completed.returncode,
+            "status": "failed",
+            "identity_unresolved": True,
+            "error": (str(exc) or type(exc).__name__)[:1024],
         }
-    except (OSError, subprocess.SubprocessError, KeyboardInterrupt) as exc:
-        return {"status": "failed", "error": str(exc)[:1024]}
+    return {"status": "succeeded", "returncode": 0}
 
 
 def owns_guest(setup: VerificationResult) -> bool:
@@ -174,6 +205,7 @@ def run_case(
     *,
     cancel: Event | None = None,
     profile: str | None = None,
+    sandbox_id: str | None = None,
 ) -> dict[str, object]:
     task_path = case / "task.json"
     task = load_task(task_path)
@@ -190,9 +222,16 @@ def run_case(
         content = (PROFILES / profile / "AGENTS.md").read_bytes()
         staged["AGENTS.md"] = content.decode("utf-8")
         profile_hash = hashlib.sha256(content).hexdigest()
-    config = RunnerConfig(sandbox=sandbox, model=model, workdir=WORKDIR, budgets=LIMITS)
+    config = RunnerConfig(
+        sandbox=sandbox,
+        sandbox_id=sandbox_id,
+        model=model,
+        workdir=WORKDIR,
+        budgets=LIMITS,
+    )
     start = time.monotonic()
-    setup = verify(
+    setup = invoke_client(
+        verify,
         VerificationCommand(
             (
                 "/usr/local/bin/python3",
@@ -206,6 +245,9 @@ def run_case(
         replace(config, workdir=ROOT),
         cancel=cancel,
     )
+    if sandbox_id is None:
+        sandbox_id = setup.sandbox_id
+        config = replace(config, sandbox_id=sandbox_id)
     attempts: list[AttemptResult] = []
     status = setup.status if setup.status in ("timeout", "cancelled") else "setup_error"
     error = None
@@ -213,7 +255,7 @@ def run_case(
     unavailable = None
     cleanup: dict[str, object] = {"status": "not_requested"}
     try:
-        if setup.status == "passed":
+        if setup.status == "passed" and client_finished(vars(setup)):
             if mode == "standalone":
                 status, attempts = standalone(task, config, cancel)
             else:
@@ -227,14 +269,15 @@ def run_case(
         status = "cancelled"
     finally:
         if owns_guest(setup):
-            cleanup = stop(sandbox)
+            cleanup = stop(sandbox, sandbox_id)
 
     passed = status == "functional_checks_passed"
     scored = {"functional_checks_passed": True, "attempts_exhausted": False}
-    return {
+    record = {
         "schema_version": 1,
         "case": task.task_id,
         "sandbox": sandbox,
+        "sandbox_id": sandbox_id,
         "model": model,
         "mode": mode,
         "profile": profile,
@@ -271,6 +314,9 @@ def run_case(
         "attempts": [asdict(attempt) for attempt in attempts],
         **metrics(attempts),
     }
+    if not case_clients_finished(record):
+        note_issue("benchmark case has unconfirmed local client cleanup")
+    return record
 
 
 def main() -> int:
@@ -285,25 +331,46 @@ def main() -> int:
         "--output", required=True, type=Path, help="new JSON result file"
     )
     parser.add_argument("--profile", choices=PROFILE_NAMES)
+    parser.add_argument("--sandbox-id", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    state = Path.home() / ".local-harness-benchmark"
+    from benchmark_support.output import state_directory
+
+    state = state_directory()
     state.mkdir(mode=0o700, exist_ok=True)
     name_hash = hashlib.sha256(args.fresh_sandbox.encode()).hexdigest()
     claim = state / name_hash
-    cancel = Event()
+    cancel = CANCEL
+    cancel.clear()
     previous = {
         sig: signal.signal(sig, lambda *_: cancel.set())
         for sig in (signal.SIGINT, signal.SIGTERM)
     }
     try:
-        with (state / "lock").open("a") as lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                parser.error("another benchmark case is running")
+        with (
+            OutputDirectory(args.output.absolute().parent) as output,
+            benchmark_lock(output),
+        ):
             if claim.exists():
                 parser.error("sandbox name already used by the benchmark")
-            with args.output.open("x", encoding="utf-8") as output:
+            if output.exists(args.output.name):
+                parser.error("benchmark output already exists")
+            with operation(f"benchmark case {args.case}"):
+                deadline = time.monotonic() + 15
+                check_daemon(deadline, cancel)
+                sandbox_id = inventory_id(deadline, args.fresh_sandbox, cancel)
+                if not valid_sandbox_id(sandbox_id) or args.sandbox_id not in (
+                    None,
+                    sandbox_id,
+                ):
+                    parser.error("sandbox identity is unconfirmed")
+                report = inspect_identity(
+                    deadline, args.fresh_sandbox, sandbox_id, cancel=cancel
+                )
+                worker_state = {
+                    "sandbox_id": sandbox_id,
+                    "expected_image": report["image_digest"],
+                }
+                enroll(args.fresh_sandbox, worker_state, phase="operator-provisioned")
                 claim.touch(mode=0o600, exist_ok=False)
                 result = run_case(
                     CASES / args.case,
@@ -312,9 +379,9 @@ def main() -> int:
                     args.fresh_sandbox,
                     cancel=cancel,
                     profile=args.profile,
+                    sandbox_id=sandbox_id,
                 )
-                json.dump(result, output, indent=2)
-                output.write("\n")
+                publish_record(output, args.output.name, result)
     finally:
         for sig, handler in previous.items():
             signal.signal(sig, handler)

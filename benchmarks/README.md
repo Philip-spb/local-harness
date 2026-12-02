@@ -172,6 +172,10 @@ Add `--profile python-lightweight` to either benchmark mode to stage
 OpenCode starts. Omit the option for a baseline run. Results record the profile
 name and SHA-256 separately from the starter-file digest.
 
+Use a private, operator-owned parent directory for `--output`. The
+[benchmark reproduction guide](../benchmark-results/README.md) describes the
+shared lifecycle journal, private output directories and operator resolution.
+
 The [controlled Ornith round](../benchmark-results/ornith-lightweight/run_round.py)
 runs the calculator pilot first. Its post-run read-only inspection uses OpenCode's
 stored initial instruction state to check the loaded path and content hash. It

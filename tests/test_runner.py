@@ -11,12 +11,15 @@ from unittest.mock import Mock
 
 import pytest
 
-from local_harness import cli, executor, process, runner
+from local_harness import cli, executor, preflight, process, runner
 from local_harness.budget import BudgetLimits
 from local_harness.events import EventParser
 from local_harness.runner import RunnerConfig, run
 from local_harness.task import TaskDefinition, VerificationCommand
 from local_harness.verification import VerificationResult
+
+WORKER_ID = "c552b500-78cc-429a-8ee8-c4784ae9a69d"
+OTHER_ID = "90b1c88a-6c8c-4368-a849-4ae3baa16cd4"
 
 
 def event(kind, message="m", **part):
@@ -60,7 +63,8 @@ def child(monkeypatch):
     stop = Mock()
     stop.return_value.wait.return_value = 0
     launch = Mock(return_value=proc)
-    monkeypatch.setattr(runner, "inspect_sandbox", Mock())
+    monkeypatch.setattr(runner, "inspect_sandbox", Mock(return_value=WORKER_ID))
+    monkeypatch.setattr(runner, "check_sandbox_identity", Mock())
     monkeypatch.setattr(
         subprocess,
         "Popen",
@@ -461,7 +465,7 @@ def test_task_deadline_caps_agent_stream_and_allows_emergency_cleanup(
 ):
     configure, proc, _, stop = child
     configure(step(), hold=("stderr",))
-    clock = Mock(side_effect=[10.0, 10.0, 10.0, 12.0, 13.0])
+    clock = Mock(side_effect=[10.0, 10.0, 10.0, 12.0, 12.0, 13.0])
     monkeypatch.setattr(time, "monotonic", clock)
     result = run("prompt", RunnerConfig(timeout_seconds=300), execution_deadline=12.0)
     assert result.termination_reason == "timeout"
@@ -820,5 +824,49 @@ def test_failed_preflight_cannot_start_session_observer(child):
     result = run("prompt", session_observer=observer)
     assert result.termination_reason == "preflight_error"
     observer.start.assert_not_called()
+    launch.assert_not_called()
+    stop.assert_not_called()
+
+
+@pytest.mark.parametrize("recorded", [WORKER_ID, None])
+def test_emergency_stop_skips_unresolved_worker_but_reaps_client(
+    child, monkeypatch, recorded
+):
+    configure, proc, _, stop = child
+    configure(step(), code=None)
+    monkeypatch.setattr(
+        runner, "check_sandbox_identity", preflight.check_sandbox_identity
+    )
+    runner.inspect_sandbox.return_value = recorded
+    monkeypatch.setattr(preflight, "check_daemon_environment", Mock())
+    read = Mock(
+        side_effect=[
+            b"sbx version v0.55.0 hash",
+            json.dumps([{"name": "local-worker", "id": OTHER_ID}]).encode(),
+        ]
+    )
+    monkeypatch.setattr(preflight, "_read_cli", read)
+    result = run("prompt", RunnerConfig(timeout_seconds=0.1))
+    assert result.termination_reason == "timeout"
+    assert result.sandbox_stop == "failed"
+    assert "identity unresolved" in result.cleanup_error
+    assert read.call_count == (2 if recorded else 0)
+    stop.assert_not_called()
+    proc.kill.assert_called_once_with()
+    proc.wait.assert_called_once_with(timeout=5)
+
+
+def test_replacement_during_observer_start_prevents_agent_launch(child, monkeypatch):
+    _, _, launch, stop = child
+    observer = Mock()
+    identity = Mock(
+        side_effect=runner.PreflightError("sandbox identity no longer matches")
+    )
+    monkeypatch.setattr(runner, "check_sandbox_identity", identity)
+    result = run("prompt", session_observer=observer)
+    observer.start.assert_called_once()
+    identity.assert_called_once()
+    assert result.termination_reason == "launch_error"
+    assert result.sandbox_id == WORKER_ID and "identity" in result.error
     launch.assert_not_called()
     stop.assert_not_called()

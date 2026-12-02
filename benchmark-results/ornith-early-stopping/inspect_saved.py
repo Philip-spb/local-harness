@@ -1,13 +1,20 @@
 """Look for persisted snapshot references in the stopped correction guests."""
 
 import argparse
-import fcntl
 import json
 import re
+import signal
+import sys
 import time
 from pathlib import Path
 
-from run_checkpoints import CASES, OUT, pilot
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from benchmark_support.output import OutputDirectory, benchmark_lock
+from run_checkpoints import CASES, pilot, reader_complete, targeted
+
+from local_harness.json_data import json_object
+from local_harness.process import Cancelled, remaining
 
 # Count metadata only. Tool arguments, output, and snapshot paths stay in the guest.
 SAVED_METADATA = """\
@@ -85,60 +92,69 @@ with closing(sqlite3.connect(db, uri=True)) as conn:
 """
 
 
-def inspect(row: dict) -> dict:
+def inspect(row: dict, evidence: dict) -> None:
     worker = row["agent_worker"]
-    workers = {worker: {"role": "stopped-checkpoint-agent"}}
+    agent_state = row["workers"][worker]
     pilot.require(
-        re.fullmatch(r"orn-adapt-checkpoint-agent-[0-9a-f]{8}", worker)
-        and row["status"] == "scored"
-        and row["workers"][worker]["role"] == "checkpoint-agent"
-        and row["workers"][worker]["final_state"] == "stopped",
-        "expected a scored run with confirmed cleanup",
+        re.fullmatch(r"orn-adapt-checkpoint-agent-[0-9a-f]{32}", worker)
+        and row["status"] == "collected"
+        and agent_state["role"] == "checkpoint-agent"
+        and pilot.cleanup_confirmed(row)
+        and reader_complete(row.get("collection")),
+        "expected a collection with confirmed cleanup and sandbox identity",
     )
     deadline = time.monotonic() + 45
-    info = json.loads(pilot.cmd(deadline, *pilot.SBX, "inspect", worker, "--json"))
-    pilot.require(info["state"] == "stopped", "checkpoint agent sandbox still active")
-    pilot.audit(deadline, worker, pilot.HTTP)
+    pilot.checked_workload(deadline, worker, agent_state, stopped=True)
+    workers = evidence["workers"]
+    workers[worker] = {**agent_state, "role": "stopped-checkpoint-agent"}
     ids = list(dict.fromkeys(point["tool_call_id"] for point in row["checkpoints"]))
     module, _ = pilot.PLAN[row["case"]]
-    evidence = {"workers": workers}
-    try:
-        check = pilot.guest(worker, deadline, SAVED_METADATA, json.dumps(ids), module)
+    with pilot.stop_after(worker, workers):
+        check = pilot.guest(
+            worker,
+            deadline,
+            SAVED_METADATA,
+            json.dumps(ids),
+            module,
+            sandbox_id=agent_state["sandbox_id"],
+        )
         evidence["inspection"] = pilot.facts(check)
-        if (
-            check.status == "passed"
-            and not check.stdout_truncated
-            and not check.stderr_truncated
-            and not check.cleanup_error
-        ):
-            metadata = json.loads(check.stdout)
-            observed_session = row["agent"].get("session_id")
-            pilot.require(
-                observed_session is None or metadata["session_id"] == observed_session,
-                "saved session ID does not match the observed session",
-            )
-            evidence["metadata"] = metadata
-        elif check.stderr:
+        if check.stderr:
             evidence["stderr_excerpt"] = check.stderr[-512:]
-    finally:
-        pilot.stop(worker, workers)
-    return evidence
+        pilot.require(
+            pilot.check_outcome(check) and check.status == "passed",
+            f"saved session inspection incomplete: {check.status}",
+        )
+        metadata = json_object(check.stdout.encode("utf-8"))
+        observed_session = row["agent"].get("session_id")
+        pilot.require(
+            isinstance(observed_session, str)
+            and bool(observed_session)
+            and metadata.get("session_id") == observed_session,
+            "saved session ID does not match the observed session",
+        )
+        evidence["metadata"] = metadata
+        pilot.require(
+            metadata.get("metadata_query_capped") is False,
+            "saved session metadata query did not complete within its bounds",
+        )
+        remaining(deadline, pilot.CANCEL)
+    if pilot.CANCEL.is_set():
+        raise Cancelled
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, default=OUT)
+    parser.add_argument("--output-dir", type=Path, required=True)
     options = parser.parse_args()
-    output = options.output_dir / "saved-session-metadata.json"
-    with (Path.home() / ".local-harness-benchmark/lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if output.exists():
-            parser.error(f"result already exists: {output}")
-        data = {}
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: pilot.CANCEL.set())
+    with OutputDirectory(options.output_dir) as output, benchmark_lock(output):
         for case in CASES:
-            row = json.loads((options.output_dir / f"{case}-B.json").read_text())
-            data[case] = inspect(row)
-            pilot.json_write(output, data)
+            name = f"{case}.saved-session-metadata.json"
+            pilot.require(not output.exists(name), f"result already exists: {name}")
+            row = output.read_json(f"{case}-B.json")
+            targeted.record(output, name, {"case": case}, inspect, row)
 
 
 if __name__ == "__main__":

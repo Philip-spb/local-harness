@@ -7,7 +7,6 @@ import os
 import re
 import shlex
 import sqlite3
-import stat
 import sys
 import time
 from contextlib import closing
@@ -46,7 +45,7 @@ script_destinations = re.compile(
 )
 
 
-def smoke_invocations(command: str) -> int:
+def smoke_command_mentions(command: str) -> int:
     if "\n" in command:
         return 0
     scanner = shlex.shlex(command, posix=True, punctuation_chars=";&|")
@@ -132,7 +131,7 @@ for kind, raw in rows[:512]:
             "shell_exit": exit_code,
             "path": path,
             "script_destinations": sorted(destinations)[:8],
-            "public_test_invocations": smoke_invocations(command)
+            "public_test_command_mentions": smoke_command_mentions(command)
             if name == "shell" and smoke_mentioned
             else 0,
             "mentions_smoke": smoke_mentioned,
@@ -156,12 +155,7 @@ extra_workspace_scripts = sorted(
 starter_changes = []
 for name, expected in starter_hashes.items():
     try:
-        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(fd, "rb") as stream:
-            info = os.fstat(stream.fileno())
-            if not stat.S_ISREG(info.st_mode):
-                raise ValueError("unexpected starter file type")
-            actual = hashlib.sha256(stream.read(8193)).hexdigest()
+        actual = hashlib.sha256(snapshot(name)).hexdigest()  # noqa: F821 - fixed guest source
     except (OSError, ValueError):
         actual = None
     if actual != expected:

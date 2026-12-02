@@ -1,7 +1,6 @@
 """Compare two instruction profiles on the initial targeted correction snapshots."""
 
 import argparse
-import fcntl
 import json
 import signal
 import subprocess
@@ -12,10 +11,12 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent
 HISTORY = OUT.parent / "ornith-targeted"
-sys.path.insert(0, str(HISTORY))
+sys.path[:0] = [str(OUT.parent), str(HISTORY)]
 import run_experiment as targeted
+from benchmark_support.lifecycle import invoke_client
+from benchmark_support.output import OutputDirectory, benchmark_lock
 
-from local_harness.process import Cancelled, DeadlineExpired, remaining
+from local_harness.process import DeadlineExpired, remaining
 from local_harness.runner import run
 from local_harness.task import TaskDefinition, load_task
 
@@ -35,18 +36,16 @@ def starting_conditions(
 ) -> tuple[TaskDefinition, bytes, bytes, str, dict]:
     task_path = pilot.bench.CASES / case / "task.json"
     task = load_task(task_path)
-    meta = json.loads((HISTORY / f"{case}-B.snapshot.json").read_text())
-    with (HISTORY / f"{case}-B.snapshot").open("rb") as stream:
-        raw = stream.read(8193)
+    raw, baseline = targeted.load_snapshot(case, "B", task_path)
     historical = json.loads((HISTORY / f"{case}-B-B.json").read_text())
-    baseline = meta["before"]
     profile = (pilot.bench.PROFILES / PROFILES[arm] / "AGENTS.md").read_bytes()
     prompt = targeted.correction_prompt(case, "B", task, baseline)
     conditions = {
         "snapshot_sha256": targeted.sha(raw),
         "task_sha256": targeted.sha(task_path.read_bytes()),
         "starting_files_sha256": targeted.starter_sha(task_path),
-        "probe_sha256": targeted.probe_sha(case),
+        "probe_sha256": targeted.legacy_probe_sha(case),
+        "verification_sha256": targeted.verification_sha(case, task, True),
         "prompt_sha256": targeted.sha(prompt.encode()),
         "profile": PROFILES[arm],
         "profile_sha256": targeted.sha(profile),
@@ -64,14 +63,8 @@ def starting_conditions(
     }
     pilot.require(
         len(task.verification_commands) == 1
-        and len(raw) <= 8192
-        and meta["status"] == historical["status"] == "scored"
-        and conditions["snapshot_sha256"]
-        == meta["sha256"]
-        == historical["snapshot_sha256"]
-        and conditions["task_sha256"] == meta["task_sha256"]
-        and conditions["starting_files_sha256"] == meta["starting_files_sha256"]
-        and targeted.sha(pilot.PROFILE.read_bytes()) == meta["profile_sha256"]
+        and historical["status"] == "scored"
+        and conditions["snapshot_sha256"] == historical["snapshot_sha256"]
         and conditions["probe_sha256"] == baseline["probe_sha256"]
         and conditions["prompt_sha256"] == historical["prompt_sha256"]
         and conditions["limits"] == historical["limits"]
@@ -101,13 +94,15 @@ def execute(
     row["ollama_version"] = pilot.cmd(deadline, "ollama", "--version").strip()
     worker = pilot.provision(deadline, workers, "bounded-agent", True)
     row["agent_worker"] = worker
-    try:
-        pilot.stage(worker, deadline, files, pilot.OVERLAY, row)
+    sandbox_id = workers[worker]["sandbox_id"]
+    with pilot.stop_after(worker, workers):
+        pilot.stage(worker, deadline, files, pilot.OVERLAY, row, sandbox_id=sandbox_id)
         targeted.preload(deadline)
-        config = pilot.config(worker, timeout=targeted.CORRECTION_SECONDS)
+        config = pilot.config(worker, sandbox_id, timeout=targeted.CORRECTION_SECONDS)
         pilot.require(config.model == f"ollama/{MODEL[0]}", "unexpected runner model")
         started = time.monotonic()
-        agent = run(
+        agent = invoke_client(
+            run,
             prompt,
             config,
             execution_deadline=started + targeted.CORRECTION_SECONDS,
@@ -147,28 +142,20 @@ def execute(
             protocol_error=events.protocol_error,
             invalid_records=events.invalid_records,
         )
-    finally:
-        pilot.stop(worker, workers)
+        pilot.require_agent(agent)
     print(pilot.now(), case, row["arm"], agent.termination_reason, flush=True)
-    if agent.termination_reason == "cancelled":
-        raise Cancelled
-    pilot.require(
-        agent.returncode is not None
-        and not agent.cleanup_error
-        and agent.sandbox_stop != "failed",
-        "agent cleanup unconfirmed",
-    )
 
     deadline = time.monotonic() + 45
     remaining(deadline, pilot.CANCEL)
-    pilot.audit(deadline, worker, pilot.HTTP)
-    workers[worker].pop("final_state")
-    try:
+    pilot.checked_workload(deadline, worker, workers[worker], stopped=True)
+    with pilot.stop_after(worker, workers):
         corrected = targeted.recover(
-            worker, deadline, module, row.setdefault("recovery", {})
+            worker,
+            deadline,
+            module,
+            row.setdefault("recovery", {}),
+            sandbox_id=sandbox_id,
         )
-    finally:
-        pilot.stop(worker, workers)
     row.update(
         artifact_changed=corrected != raw, artifact_sha256=targeted.sha(corrected)
     )
@@ -196,35 +183,38 @@ def execute(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, default=OUT)
+    parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: pilot.CANCEL.set())
     initial = [starting_conditions(case, arm) for case, arm in PLAN]
-    lock_path = Path.home() / ".local-harness-benchmark/lock"
-    lock_path.parent.mkdir(mode=0o700, exist_ok=True)
-    with lock_path.open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        args.output_dir.mkdir(parents=True, exist_ok=True)
+    with OutputDirectory(args.output_dir) as output, benchmark_lock(output):
         for order, ((case, arm), inputs) in enumerate(
             zip(PLAN, initial, strict=True), 1
         ):
             task, raw, profile, prompt, conditions = inputs
-            path = args.output_dir / f"{case}-{arm}.json"
+            name = f"{case}-{arm}.json"
+            reservation = f"{case}-{arm}.reservation.json"
             row = {"case": case, "arm": arm, "order": order, **conditions}
-            if path.exists():
-                saved = json.loads(path.read_text())
+            if output.exists(name):
+                saved = output.read_json(name)
                 pilot.require(
-                    all(saved.get(key) == value for key, value in row.items()),
-                    f"recorded conditions differ in {path.name}",
+                    all(saved.get(key) == value for key, value in row.items())
+                    and saved.get("status") == "scored"
+                    and pilot.cleanup_confirmed(saved),
+                    f"incomplete or mismatched record {name}",
                 )
                 continue
+            pilot.require(
+                not output.exists(reservation), f"incomplete reservation {reservation}"
+            )
             if pilot.CANCEL.is_set():
                 return
-            pilot.json_write(path, {**row, "status": "reserved"})
             print(pilot.now(), "starting", case, arm, flush=True)
             try:
-                targeted.record(path, row, execute, case, task, raw, profile, prompt)
+                targeted.record(
+                    output, name, row, execute, case, task, raw, profile, prompt
+                )
             except (
                 DeadlineExpired,
                 pilot.PilotFailure,
@@ -234,7 +224,7 @@ def main() -> None:
                 subprocess.SubprocessError,
             ) as exc:
                 print(pilot.now(), case, arm, type(exc).__name__, flush=True)
-                if row["status"] == "cleanup_failure":
+                if not pilot.cleanup_confirmed(row):
                     raise
                 continue
             print(pilot.now(), case, arm, row["after"]["canonical"], flush=True)

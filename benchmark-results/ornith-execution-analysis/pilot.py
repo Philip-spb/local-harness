@@ -1,16 +1,12 @@
 """Run four sequential 900-second standalone comparisons from the repo root."""
 
-import base64
-import fcntl
+import argparse
 import json
-import os
 import signal
 import sys
 import time
-import zlib
 from dataclasses import replace
 from pathlib import Path
-from threading import Event
 
 from decode_trace import decode_trace
 
@@ -24,10 +20,29 @@ class TraceExtractionError(RuntimeError):
 
 
 OUT = Path(__file__).resolve().parent
-sys.path[:0] = ["benchmarks", "benchmark-results/ornith-2026-12-01"]
+sys.path[:0] = ["benchmarks", "benchmark-results/ornith-2026-12-01", str(OUT.parent)]
 
 import run_case as bench
-from run_round import HTTP, MODEL, SBX, audit, command, now, record
+from benchmark_support.lifecycle import (
+    invoke_client,
+    journaled,
+    operation,
+    publish_record,
+    saved_case,
+    seal,
+)
+from benchmark_support.output import OutputDirectory, benchmark_lock
+from benchmark_support.sandbox import (
+    CANCEL,
+    checked_workload,
+    cleanup_confirmed,
+    configure_workload,
+    require,
+    stop,  # noqa: F401 - used by historical.py
+    stop_after,
+)
+from benchmark_support.transport import ARTIFACT_SOURCE, TRACE_CAPTURE, packed_script
+from run_round import MODEL, command, create_worker, now
 
 PLAN = (
     ("csv-parser", "a", "csv"),
@@ -36,7 +51,6 @@ PLAN = (
     ("async-rate-limiter", "a", "limiter"),
 )
 IMAGE = "sha256:64c1ff19835714265054b6d615e93e00be9971d52f47a8b9ad0eb626aa3b777b"
-CANCEL = Event()
 
 
 def task_with_pilot_deadline(path):
@@ -48,65 +62,16 @@ def task_with_pilot_deadline(path):
 original_load = bench.load_task
 
 
-def inspect(worker):
-    return json.loads(command(*SBX, "inspect", worker, "--json"))
-
-
-def confirmed_stop(worker):
-    if inspect(worker)["state"] != "stopped":
-        result = bench.stop(worker)
-        if result["status"] != "succeeded":
-            raise RuntimeError(f"stop failed for {worker}")
-    if inspect(worker)["state"] != "stopped":
-        raise RuntimeError(f"stop not confirmed for {worker}")
-
-
-def provision(worker):
-    command(
-        *SBX,
-        "create",
-        "--name",
-        worker,
-        "--cpus",
-        "2",
-        "--memory",
-        "2g",
-        "--skills",
-        "off",
-        "--static-mcp",
-        "none",
-        "./kits/opencode",
-        timeout=240,
-        env={**os.environ, "SBX_KIT_BUILDER": "sandbox"},
-    )
-
-
-def configure(worker):
-    audit(worker, ())
-    # Explicit baseline route policy. No interactive or agent-requested approvals.
-    for method, path in HTTP:
-        command(
-            *SBX,
-            "policy",
-            "allow",
-            "network",
-            "--sandbox",
-            worker,
-            "--method",
-            method,
-            "--path",
-            path,
-            "localhost:11434",
-        )
-    audit(worker, HTTP)
-    info = inspect(worker)
-    if info.get("mcp_mode") is None:
-        command(*SBX, "exec", worker, "--", "/bin/true")
-        info = inspect(worker)
-    assert info["image_digest"] == IMAGE
-    assert (info["cpus"], info["memory"]) == (2, "2g")
-    assert info["runtime_mounts"] == info["host_mounts"] == []
-    assert info["mcp_mode"] == "static" and info["mcp_servers"] == []
+def historical_worker(worker, sandbox_id, *, expected_image=IMAGE):
+    deadline = time.monotonic() + 45
+    state = {
+        "sandbox_id": sandbox_id,
+        "network": True,
+        "final_state": "stopped",
+        "expected_image": expected_image,
+    }
+    checked_workload(deadline, worker, state, stopped=True)
+    return state
 
 
 def warm():
@@ -144,107 +109,132 @@ def warm():
     }
 
 
-def collect(worker, module, session, *, include_source=False):
-    script = base64.b64encode(
-        zlib.compress((OUT / "trace_guest.py").read_bytes())
-    ).decode("ascii")
-    check = verify(
+def collect(worker, module, session, *, sandbox_id, include_source=False):
+    script = ARTIFACT_SOURCE + "\n" + (OUT / "trace_guest.py").read_text()
+    check = invoke_client(
+        verify,
         VerificationCommand(
             (
                 "/usr/local/bin/python3",
                 "-I",
                 "-B",
                 "-c",
-                "import base64, sys, zlib; exec(zlib.decompress(base64.b64decode(sys.argv.pop(1))))",
-                script,
-                module,
-                session,
-                "source" if include_source else "trace",
+                *packed_script(
+                    script, module, session, "source" if include_source else "trace"
+                ),
             ),
             timeout_seconds=30,
         ),
-        RunnerConfig(sandbox=worker, workdir=bench.WORKDIR),
+        RunnerConfig(sandbox=worker, sandbox_id=sandbox_id, workdir=bench.WORKDIR),
         cancel=CANCEL,
+        capture_limit=TRACE_CAPTURE,
     )
-    if check.status != "passed" or check.stdout_truncated:
+    if (
+        check.status != "passed"
+        or check.stdout_truncated
+        or check.stderr_truncated
+        or check.cleanup_error
+        or check.sandbox_stop == "failed"
+    ):
+        details = "; ".join(
+            value[:256] for value in (check.error, check.cleanup_error) if value
+        )
         raise TraceExtractionError(
-            f"{check.status} (output truncated: {check.stdout_truncated})"
+            f"{check.status} (output truncated: {check.stdout_truncated or check.stderr_truncated})"
+            + (f": {details}" if details else "")
         )
     return decode_trace(check.stdout)
 
 
-def run(case, arm, short):
+@journaled("execution-analysis arm")
+def run(case, arm, short, output):
     key = f"{case}-{arm.upper()}"
     worker = f"orn-exec900-{short}-{arm}"
-    meta = {"worker": worker, "started_at": now(), "image_digest": IMAGE}
+    workers = {}
+    meta = {
+        "worker": worker,
+        "workers": workers,
+        "started_at": now(),
+        "image_digest": IMAGE,
+    }
     print(now(), "provisioning", key, flush=True)
-    ready = False
     try:
-        provision(worker)
-        ready = True
-        configure(worker)
-        meta["warmup"] = warm()
-        meta["agent_started_at"] = now()
-        record(OUT / f"{key}.meta.json", meta)
-        print(now(), "starting", key, flush=True)
-        data = bench.run_case(
-            bench.CASES / case,
-            bench.MODELS["ornith"],
-            "standalone",
-            worker,
-            profile="python-lightweight" if arm == "b" else None,
-            cancel=CANCEL,
+        worker_id = create_worker(worker, workers, 240, expected_image=IMAGE)
+        state = workers[worker]
+        state["network"] = True
+        meta["sandbox_id"] = worker_id
+        with stop_after(worker, workers):
+            configure_workload(time.monotonic() + 45, worker, state)
+            meta["warmup"] = warm()
+            meta["agent_started_at"] = now()
+            print(now(), "starting", key, flush=True)
+            data = bench.run_case(
+                bench.CASES / case,
+                bench.MODELS["ornith"],
+                "standalone",
+                worker,
+                profile="python-lightweight" if arm == "b" else None,
+                cancel=CANCEL,
+                sandbox_id=worker_id,
+            )
+            publish_record(output, f"{key}.json", data)
+            print(now(), key, data["status"], flush=True)
+        seal(meta)
+        require(
+            cleanup_confirmed(meta, benchmark_result=data), "benchmark cleanup failed"
         )
-        record(OUT / f"{key}.json", data)
-        print(now(), key, data["status"], flush=True)
-        assert data["cleanup"]["status"] == "succeeded"
-        assert inspect(worker)["state"] == "stopped"
         if not CANCEL.is_set():
-            collect_pilot(key, short, data)
+            collect_pilot(key, short, data, output, workers=workers)
     finally:
-        if ready:
-            confirmed_stop(worker)
-            meta["final_sandbox_state"] = "stopped"
+        meta["final_sandbox_state"] = workers.get(worker, {}).get("final_state")
         meta["finished_at"] = now()
-        record(OUT / f"{key}.meta.json", meta)
+        seal(meta)
+        publish_record(output, f"{key}.meta.json", meta)
 
 
-def collect_pilot(key, short, data):
+def collect_pilot(key, short, data, output, *, workers=None):
     if not data["attempts"]:
         return
     session = data["attempts"][0]["agent"]["events"]["session_id"]
     if not session:
         return
     worker = data["sandbox"]
-    assert inspect(worker)["state"] == "stopped"
+    state = historical_worker(worker, data.get("sandbox_id"))
     module = "inventory.py" if short == "csv" else "limiter.py"
-    try:
-        trace = collect(worker, module, session)
+    if workers is None:
+        workers = {worker: state}
+    require(
+        workers[worker]["sandbox_id"] == state["sandbox_id"],
+        "sandbox identity differs from owned worker",
+    )
+    with stop_after(worker, workers):
+        trace = collect(worker, module, session, sandbox_id=state["sandbox_id"])
         trace.pop("source", None)
-        record(OUT / f"{key}.trace.json", trace)
-    finally:
-        confirmed_stop(worker)
+    publish_record(output, f"{key}.trace.json", trace)
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    options = parser.parse_args()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: CANCEL.set())
-    state = Path.home() / ".local-harness-benchmark"
-    with (state / "lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with OutputDirectory(options.output_dir) as output, benchmark_lock():
+        prior = {
+            (case, arm): saved_case(output, f"{case}-{arm.upper()}")
+            for case, arm, _ in PLAN
+        }
         for case, arm, short in PLAN:
             if CANCEL.is_set():
                 break
             key = f"{case}-{arm.upper()}"
-            result = OUT / f"{key}.json"
-            if result.exists():
-                data = json.loads(result.read_text())
-                assert data["cleanup"]["status"] == "succeeded"
-                assert inspect(data["sandbox"])["state"] == "stopped"
-                if not (OUT / f"{key}.trace.json").exists():
-                    collect_pilot(key, short, data)
-                continue
-            run(case, arm, short)
+            data = prior[case, arm]
+            if data is not None:
+                if not output.exists(f"{key}.trace.json"):
+                    with operation(f"execution-analysis trace {key}"):
+                        collect_pilot(key, short, data, output)
+            else:
+                run(case, arm, short, output)
 
 
 if __name__ == "__main__":

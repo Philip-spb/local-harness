@@ -1,15 +1,18 @@
 """Read instruction compliance evidence from the stopped comparison sessions."""
 
 import argparse
-import base64
-import fcntl
 import json
 import posixpath
 import re
+import signal
+import sys
 import time
-import zlib
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from benchmark_support.output import OutputDirectory, benchmark_lock
+from benchmark_support.transport import ARTIFACT_SOURCE, packed_script
 from run_comparison import OUT, PLAN, pilot, starting_conditions, targeted
 
 WORKSPACE = pilot.bench.WORKDIR + "/"
@@ -20,20 +23,17 @@ def workspace_relative(path: str) -> str:
 
 
 def summarize(module: str, activity: dict, edit_trace: dict) -> dict:
-    public = []
-    ambiguous = 0
+    mentions = 0
+    calls_with_mentions = 0
     scripts = set(activity["extra_workspace_scripts"])
     edits = [edit_trace["first_direct_edit_s"]]
     for call in activity["activity"]:
         passed = call["status"] == "completed" and call["shell_exit"] in (None, 0)
-        if call["public_test_invocations"] and call["shell_exit"] not in (
-            None,
-            126,
-            127,
-        ):
-            public.extend([call["shell_exit"]] * call["public_test_invocations"])
-        elif call["mentions_smoke"]:
-            ambiguous += 1
+        if call["mentions_smoke"]:
+            calls_with_mentions += 1
+        mentions += call.get(
+            "public_test_command_mentions", call.get("public_test_invocations", 0)
+        )
         if not passed:
             continue
         destinations = {
@@ -45,9 +45,9 @@ def summarize(module: str, activity: dict, edit_trace: dict) -> dict:
             edits.append(call["end_seconds"])
         scripts.update(destinations - {module, "smoke.py"})
     return {
-        "public_test_executions": len(public),
-        "public_test_shell_exit_codes": public,
-        "ambiguous_public_test_calls": ambiguous,
+        "public_test_executions": None,
+        "public_test_command_mentions": mentions,
+        "tool_calls_mentioning_smoke": calls_with_mentions,
         "additional_test_scripts_created": len(scripts),
         "additional_test_script_paths": sorted(scripts),
         "first_implementation_edit_seconds": min(
@@ -65,9 +65,10 @@ def collect(row: dict, profile: bytes, evidence: dict) -> None:
     worker = row["agent_worker"]
     agent_state = row["workers"][worker]
     pilot.require(
-        re.fullmatch(r"orn-adapt-bounded-agent-[0-9a-f]{8}", worker)
+        re.fullmatch(r"orn-adapt-bounded-agent-[0-9a-f]{32}", worker)
         and agent_state["role"] == "bounded-agent"
-        and agent_state.get("final_state") == "stopped",
+        and row.get("status") == "scored"
+        and pilot.cleanup_confirmed(row),
         "expected the stopped comparison guest",
     )
     module, _ = pilot.PLAN[case]
@@ -77,11 +78,10 @@ def collect(row: dict, profile: bytes, evidence: dict) -> None:
         "AGENTS.md": targeted.sha(profile),
     }
     deadline = time.monotonic() + 60
-    pilot.confirmed_stop(worker)
-    pilot.audit(deadline, worker, pilot.HTTP)
+    pilot.checked_workload(deadline, worker, agent_state, stopped=True)
     workers = evidence["workers"]
-    workers[worker] = {"role": "activity-reader"}
-    try:
+    workers[worker] = {**agent_state, "role": "activity-reader"}
+    with pilot.stop_after(worker, workers):
         traced = pilot.candidate(
             worker,
             deadline,
@@ -89,22 +89,19 @@ def collect(row: dict, profile: bytes, evidence: dict) -> None:
             row["session_id"],
             evidence.setdefault("edit_trace", {}),
             row["profile_sha256"],
+            sandbox_id=agent_state["sandbox_id"],
         )
         pilot.require(
             targeted.sha(traced) == row["artifact_sha256"],
             "saved trace disagrees with scored bytes",
         )
-        script = base64.b64encode(
-            zlib.compress((OUT / "activity_guest.py").read_bytes())
-        ).decode()
+        script = ARTIFACT_SOURCE + "\n" + (OUT / "activity_guest.py").read_text()
         check = pilot.guest(
             worker,
             deadline,
-            pilot.READER,
-            script,
-            module,
-            row["session_id"],
-            json.dumps(starters),
+            *packed_script(script, module, row["session_id"], json.dumps(starters)),
+            workdir=pilot.bench.WORKDIR,
+            sandbox_id=agent_state["sandbox_id"],
         )
         evidence["inspection"] = pilot.facts(check)
         pilot.require(
@@ -116,37 +113,32 @@ def collect(row: dict, profile: bytes, evidence: dict) -> None:
         )
         activity = evidence["saved_activity"] = json.loads(check.stdout)
         evidence.update(summarize(module, activity, evidence["edit_trace"]["trace"]))
-    finally:
-        pilot.stop(worker, workers)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, default=OUT)
+    parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
-    output = args.output_dir / "instruction-evidence.json"
-    with (Path.home() / ".local-harness-benchmark/lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        records = json.loads(output.read_text()) if output.exists() else {}
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: pilot.CANCEL.set())
+    with OutputDirectory(args.output_dir) as output, benchmark_lock(output):
         for case, arm in PLAN:
             key = f"{case}-{arm}"
-            row = json.loads((args.output_dir / f"{key}.json").read_text())
-            if records.get(key, {}).get("status") == "scored" or not all(
-                row.get(field) for field in ("session_id", "artifact_sha256")
-            ):
-                continue
+            row = output.read_json(f"{key}.json")
             _, _, profile, _, conditions = starting_conditions(case, arm)
             pilot.require(
                 all(row.get(field) == value for field, value in conditions.items()),
                 f"recorded conditions differ in {key}",
             )
-            path = args.output_dir / f".{key}.activity.json"
-            evidence = records[key] = {}
-            try:
-                targeted.record(path, evidence, collect, row, profile)
-            finally:
-                pilot.json_write(output, records)
-                path.unlink(missing_ok=True)
+            name = f"{key}.activity.json"
+            if output.exists(name):
+                saved = output.read_json(name)
+                pilot.require(
+                    saved.get("status") == "scored" and pilot.cleanup_confirmed(saved),
+                    f"incomplete activity record {name}",
+                )
+                continue
+            targeted.record(output, name, {}, collect, row, profile)
 
 
 if __name__ == "__main__":

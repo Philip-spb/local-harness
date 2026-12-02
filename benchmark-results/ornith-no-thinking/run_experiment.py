@@ -1,37 +1,22 @@
 """Run the no-thinking experiment from the repository root."""
 
-import base64
-import fcntl
+import argparse
 import json
 import signal
 import sys
-import uuid
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent
-sys.path.insert(0, str(OUT.parent / "ornith-execution-analysis"))
+sys.path[:0] = [str(OUT.parent), str(OUT.parent / "ornith-adaptive")]
 
-from historical import score
-from pilot import (
-    CANCEL,
-    HTTP,
-    SBX,
-    audit,
-    bench,
-    collect,
-    command,
-    configure,
-    confirmed_stop,
-    inspect,
-    now,
-    provision,
-    record,
-    warm,
-)
+import run_pilot as pilot
+from benchmark_support.artifacts import decode_artifact, digest
+from benchmark_support.lifecycle import journaled, publish_record, seal
+from benchmark_support.output import OutputDirectory, benchmark_lock
 
-from local_harness.runner import RunnerConfig
-from local_harness.task import VerificationCommand
-from local_harness.verification import verify
+from local_harness.task import load_task
 
 PLAN = {
     "calculator": "calculator.py",
@@ -41,122 +26,271 @@ PLAN = {
 OVERLAY = (OUT / "opencode.json").read_text()
 
 
-def guest(worker, code, *args, timeout=30):
-    return verify(
-        VerificationCommand(
-            ("/usr/local/bin/python3", "-I", "-B", "-c", code, *args),
-            timeout_seconds=timeout,
-        ),
-        RunnerConfig(sandbox=worker, workdir=bench.ROOT),
-        cancel=CANCEL,
+@contextmanager
+def worker_record(output, name, role, data):
+    workers = data["workers"] = {}
+    deadline = time.monotonic() + 180
+    try:
+        worker = data["worker"] = pilot.provision(deadline, workers, role, True)
+        yield worker, deadline
+    except BaseException as exc:
+        # A failed provision has only registered its initial worker.
+        data.setdefault("worker", next(iter(workers), None))
+        data["operator_error"] = (str(exc) or type(exc).__name__)[:512]
+        raise
+    finally:
+        pilot.cleanup_workers(data)
+        data["finished_at"] = pilot.now()
+        seal(data)
+        publish_record(output, name, data)
+    pilot.require(
+        pilot.cleanup_confirmed(data), f"sandbox cleanup unresolved for {name}"
     )
 
 
-def probe():
-    worker = f"orn-nothink-probe-{uuid.uuid4().hex[:6]}"
-    provision(worker)
-    try:
-        configure(worker)
-        warmup = warm()
-        check = guest(worker, (OUT / "wire_guest.py").read_text(), OVERLAY, timeout=200)
-        if check.status != "passed" or check.stdout_truncated:
-            record(
-                OUT / "probe-error.json",
-                {"status": check.status, "stderr": check.stderr},
-            )
-            raise RuntimeError(f"wire probe failed: {check.status}")
-        evidence = json.loads(check.stdout)
-        evidence.update(worker=worker, warmup=warmup, policy=audit(worker, HTTP))
-    finally:
-        confirmed_stop(worker)
-    evidence["final_sandbox_state"] = "stopped"
-    record(OUT / "wire-probe.json", evidence)
-    assert evidence["verified"], evidence
-    print(now(), "wire forwarding and tool use verified", flush=True)
+def warm(deadline):
+    started = time.monotonic()
+    load = json.loads(
+        pilot.cmd(
+            deadline,
+            "curl",
+            "--noproxy",
+            "*",
+            "-fsS",
+            "--max-time",
+            "75",
+            "-H",
+            "Content-Type: application/json",
+            "--data",
+            '{"model":"ornith-1.5:9b","keep_alive":"5m","options":{"num_ctx":49152}}',
+            "http://127.0.0.1:11434/api/generate",
+            timeout=76,
+        )
+    )
+    pilot.require(
+        load.get("done") is True
+        and not load.get("response")
+        and not load.get("eval_count"),
+        "unexpected Ollama preload response",
+    )
+    residency = pilot.cmd(deadline, "ollama", "ps")
+    pilot.require(
+        any(
+            "ornith-1.5:9b" in line and "49152" in line
+            for line in residency.splitlines()
+        ),
+        "unexpected Ollama residency",
+    )
+    return {
+        "residency": residency,
+        "load_duration_ns": load.get("load_duration"),
+        "preload_seconds": time.monotonic() - started,
+    }
 
 
-def run(case, module):
-    worker = f"orn-nothink-{case}-{uuid.uuid4().hex[:6]}"
-    meta = {"worker": worker, "started_at": now()}
-    provision(worker)
-    try:
-        configure(worker)
-        meta["policy"] = audit(worker, HTTP)
-        meta["image_digest"] = inspect(worker)["image_digest"]
-        meta["opencode"] = command(*SBX, "exec", worker, "--", "opencode", "--version")
-        installation = guest(
+@journaled("no-thinking wire probe")
+def probe(output):
+    evidence = {}
+    with worker_record(output, "wire-probe.json", "wire-probe", evidence) as (
+        worker,
+        deadline,
+    ):
+        evidence["warmup"] = warm(deadline)
+        check = pilot.guest(
             worker,
+            time.monotonic() + 200,
+            (OUT / "wire_guest.py").read_text(),
+            OVERLAY,
+            timeout=200,
+            sandbox_id=evidence["workers"][worker]["sandbox_id"],
+        )
+        evidence["client"] = pilot.facts(check)
+        pilot.require(
+            pilot.check_outcome(check) and check.status == "passed", "wire probe failed"
+        )
+        proof = json.loads(check.stdout)
+        for key in (
+            "verified",
+            "requests",
+            "completed_tool",
+            "marker_returned",
+            "returncode",
+            "event_types",
+            "stderr_tail",
+        ):
+            evidence[key] = proof[key]
+        pilot.require(
+            evidence.get("verified") is True, "wire forwarding was not confirmed"
+        )
+
+
+def eligible_attempt(data):
+    if not data["attempts"] or data["cleanup"].get("status") != "succeeded":
+        return False
+    agent = data["attempts"][0]["agent"]
+    events = agent["events"]
+    normal = (
+        agent["termination_reason"] == "completed"
+        and agent["protocol_complete"]
+        and events["finish_reason"] == "stop"
+        and agent["returncode"] == 0
+    )
+    timeout = (
+        agent["termination_reason"] == "timeout"
+        and agent["sandbox_stop"] == "succeeded"
+    )
+    return (
+        (normal or timeout)
+        and type(agent["returncode"]) is int
+        and not agent["cleanup_error"]
+        and agent["sandbox_stop"] != "failed"
+        and bool(events["session_id"])
+        and not events["protocol_error"]
+        and not events["invalid_records"]
+        and not events["agent_error"]
+    )
+
+
+@journaled("no-thinking arm")
+def run(case, module, output):
+    meta = {
+        "started_at": pilot.now(),
+        "image_digest": pilot.IMAGE,
+    }
+    case_dir = pilot.bench.CASES / case
+    with worker_record(output, f"{case}.meta.json", "nothink", meta) as (
+        worker,
+        deadline,
+    ):
+        workers = meta["workers"]
+        installation = pilot.guest(
+            worker,
+            deadline,
             "import sys; from pathlib import Path; "
             "p = Path.home() / '.config/opencode/opencode.json'; "
             "with_open = p.open('x'); with_open.write(sys.argv[1]); with_open.close()",
             OVERLAY,
+            sandbox_id=workers[worker]["sandbox_id"],
         )
-        assert installation.status == "passed", installation
-        meta["warmup"] = warm()
-        print(now(), "starting", case, flush=True)
-        data = bench.run_case(
-            bench.CASES / case,
-            bench.MODELS["ornith"],
+        pilot.require(
+            pilot.check_outcome(installation) and installation.status == "passed",
+            "overlay installation failed",
+        )
+        meta["warmup"] = warm(deadline)
+        pilot.checked_workload(deadline, worker, workers[worker])
+        data = pilot.bench.run_case(
+            case_dir,
+            pilot.bench.MODELS["ornith"],
             "standalone",
             worker,
             profile="python-lightweight",
-            cancel=CANCEL,
+            cancel=pilot.CANCEL,
+            sandbox_id=workers[worker]["sandbox_id"],
         )
-        record(OUT / f"{case}.json", data)
-        print(now(), case, data["status"], flush=True)
-        assert data["cleanup"]["status"] == "succeeded"
-        assert inspect(worker)["state"] == "stopped"
+        publish_record(
+            output,
+            f"{case}.json",
+            {**data, "sandbox_id": workers[worker]["sandbox_id"]},
+        )
         baseline = json.loads(
             (OUT.parent / "ornith-lightweight" / f"{case}-B.json").read_text()
         )
         for key in ("profile_sha256", "task_sha256", "starting_files_sha256", "limits"):
-            assert data[key] == baseline[key], key
-        if data["attempts"] and not CANCEL.is_set():
+            pilot.require(data[key] == baseline[key], f"historical {key} differs")
+        pilot.stop(worker, workers)
+        seal(meta)
+        pilot.require(
+            pilot.cleanup_confirmed(meta, benchmark_result=data),
+            "benchmark cleanup failed",
+        )
+        if eligible_attempt(data) and not pilot.CANCEL.is_set():
+            deadline = time.monotonic() + 45
+            pilot.checked_workload(deadline, worker, workers[worker], stopped=True)
             session = data["attempts"][0]["agent"]["events"]["session_id"]
-            if session:
-                trace = collect(worker, module, session, include_source=True)
-                confirmed_stop(worker)
-                source = trace.pop("source")
-                assert not trace["truncated"]
-                assert trace["workspace_instruction_hashes"] == [data["profile_sha256"]]
-                if source is not None:
-                    starter = bench.CASES / case / "start" / module
-                    trace["source_changed"] = (
-                        base64.b64decode(source, validate=True) != starter.read_bytes()
-                    )
+            with pilot.stop_after(worker, workers):
+                check = pilot.trace_source(
+                    worker,
+                    deadline,
+                    module,
+                    session,
+                    sandbox_id=workers[worker]["sandbox_id"],
+                )
+                trace = pilot.decode_trace(check.stdout)
+            source = trace.pop("source")
+            pilot.require(
+                not trace["truncated"]
+                and trace["workspace_instruction_hashes"] == [data["profile_sha256"]],
+                "trace or instruction evidence is incomplete",
+            )
+            if source is not None:
+                raw = decode_artifact(source)
+                pilot.require(
+                    digest(raw) == trace["source_sha256"],
+                    "recovered source hash differs",
+                )
+                trace["source_changed"] = (
+                    raw != (case_dir / "start" / module).read_bytes()
+                )
                 if data["status"] == "timeout":
-                    trace["post_timeout_acceptance"] = (
-                        score(
-                            f"orn-nothink-check-{uuid.uuid4().hex[:6]}",
-                            bench.CASES / case / "task.json",
-                            module,
-                            source,
-                        )
-                        if source is not None
-                        else {"status": "source_unavailable"}
+                    command = load_task(case_dir / "task.json").verification_commands[0]
+                    scoring = trace["post_timeout_acceptance"] = {
+                        "independently_verified": False
+                    }
+                    scoring["status"] = pilot.verify_candidate(
+                        time.monotonic() + 180,
+                        workers,
+                        command,
+                        module,
+                        raw,
+                        scoring,
                     )
-                record(OUT / f"{case}.trace.json", trace)
-    finally:
-        confirmed_stop(worker)
-        meta.update(finished_at=now(), final_sandbox_state="stopped")
-        record(OUT / f"{case}.meta.json", meta)
+            publish_record(output, f"{case}.trace.json", trace)
+    pilot.require(
+        pilot.cleanup_confirmed(meta, benchmark_result=data),
+        f"benchmark cleanup unresolved for {case}",
+    )
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    args = parser.parse_args()
     for sig in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(sig, lambda *_: CANCEL.set())
-    state = Path.home() / ".local-harness-benchmark"
-    with (state / "lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        proof = OUT / "wire-probe.json"
-        if not proof.exists() or not json.loads(proof.read_text())["verified"]:
-            probe()
+        signal.signal(sig, lambda *_: pilot.CANCEL.set())
+    with OutputDirectory(args.output_dir) as output, benchmark_lock(output):
+        if output.exists("wire-probe.json"):
+            proof = output.read_json("wire-probe.json")
+            pilot.require(
+                proof.get("verified") is True
+                and pilot.cleanup_confirmed(proof)
+                and proof.get("worker") in proof["workers"],
+                "existing wire probe is incomplete",
+            )
+        else:
+            probe(output)
         for case, module in PLAN.items():
-            if CANCEL.is_set():
+            if pilot.CANCEL.is_set():
                 break
-            if (OUT / f"{case}.json").exists():
+            if output.exists(f"{case}.json") or output.exists(f"{case}.meta.json"):
+                pilot.require(
+                    output.exists(f"{case}.json")
+                    and output.exists(f"{case}.meta.json"),
+                    f"incomplete no-thinking record for {case}",
+                )
+                meta = output.read_json(f"{case}.meta.json")
+                saved = output.read_json(f"{case}.json")
+                pilot.require(
+                    pilot.cleanup_confirmed(meta, benchmark_result=saved)
+                    and saved.get("status")
+                    in {"functional_checks_passed", "attempts_exhausted", "timeout"}
+                    and (
+                        not eligible_attempt(saved)
+                        or output.exists(f"{case}.trace.json")
+                    ),
+                    f"incomplete no-thinking result for {case}",
+                )
                 continue
-            run(case, module)
+            run(case, module, output)
 
 
 if __name__ == "__main__":

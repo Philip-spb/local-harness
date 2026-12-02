@@ -4,7 +4,7 @@ import os
 import selectors
 import subprocess
 import time
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from threading import Event
 from typing import Literal
 
@@ -74,22 +74,38 @@ def close_pipes(proc: subprocess.Popen[bytes]) -> list[str]:
 
 
 def stop_and_reap(
-    proc: subprocess.Popen[bytes], sandbox: str, env: dict[str, str]
+    proc: subprocess.Popen[bytes],
+    sandbox: str,
+    env: dict[str, str],
+    check_identity: Callable[[float], None],
 ) -> tuple[SandboxStop, list[str]]:
     errors: list[str] = []
     stop = None
     status: SandboxStop = "failed"
     try:
-        stop = subprocess.Popen(
-            ["sbx", "--no-input", "stop", sandbox],
-            env=env,
-            start_new_session=True,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+        check_identity(time.monotonic() + 5)
+    except (Exception, KeyboardInterrupt) as exc:  # noqa: BLE001
+        errors.append(
+            f"sandbox identity unresolved; stop skipped: "
+            f"{(str(exc) or type(exc).__name__)[:256]}"
         )
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        errors.append(f"sbx stop launch: {str(exc)[:256]}")
+    else:
+        try:
+            stop = subprocess.Popen(
+                ["sbx", "--no-input", "stop", sandbox],
+                env=env,
+                start_new_session=True,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except (
+            OSError,
+            ValueError,
+            subprocess.SubprocessError,
+            KeyboardInterrupt,
+        ) as exc:
+            errors.append(f"sbx stop launch: {str(exc)[:256]}")
     errors.extend(kill_and_reap(proc, "sbx exec"))
     if stop is not None:
         try:

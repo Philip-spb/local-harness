@@ -1,17 +1,24 @@
 """Observe tool boundaries without blocking stream processing or scoring live."""
 
-import base64
-import binascii
-import hashlib
 import os
 import subprocess
+import sys
 import time
 from contextlib import closing
 from dataclasses import asdict
 from pathlib import Path
 from threading import Event, Lock, Thread
 
-from read_checkpoint import MAX_BYTES, MAX_READS, MODULES
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from benchmark_support.artifacts import (
+    MAX_BYTES,
+    MAX_READS,
+    MODULES,
+    decode_artifact,
+    digest,
+    encoded_size,
+)
+from benchmark_support.transport import ARTIFACT_SOURCE
 
 from local_harness.events import RunEvents
 from local_harness.preflight import client_env
@@ -26,13 +33,9 @@ from local_harness.process import (
 
 MAX_ARTIFACTS = 6
 MIN_INTERVAL_SECONDS = 2
-MAX_FRAME = 1 + 4 * ((MAX_BYTES + 2) // 3)
+MAX_FRAME = 1 + encoded_size(MAX_BYTES)
 MODIFYING_TOOLS = frozenset({"write", "edit", "shell", "execute", "apply_patch"})
-READER = Path(__file__).with_name("read_checkpoint.py").read_text()
-
-
-def digest(raw: bytes) -> str:
-    return hashlib.sha256(raw).hexdigest()
+READER = ARTIFACT_SOURCE + "\nstream_checkpoints(sys.argv[1])"
 
 
 class CheckpointObserver:
@@ -64,6 +67,8 @@ class CheckpointObserver:
         self.callback_seconds = 0.0
         self.reader_eof: float | None = None
         self.client_exit: int | None = None
+        self.shutdown_requested = False
+        self.shutdown_acknowledged = False
         self.error: str | None = None
         self.cleanup_errors: list[str] = []
         self._lock = Lock()
@@ -109,16 +114,22 @@ class CheckpointObserver:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
             )
-            assert self._proc.stdin is not None
+            if self._proc.stdin is None:
+                raise OSError("checkpoint client stdin is missing")
             os.set_blocking(self._proc.stdin.fileno(), False)
-            self._thread = Thread(target=self._receive, args=(deadline,), daemon=True)
-            self._thread.start()
+            self._thread = Thread(
+                target=self._receive, args=(deadline + 5,), daemon=True
+            )
+            try:
+                self._thread.start()
+            except RuntimeError as exc:
+                raise OSError("checkpoint reader thread failed to start") from exc
             while not self._ready.wait(
                 min(remaining(startup_deadline, self.cancel), 0.1)
             ):
                 pass
             remaining(startup_deadline, self.cancel)
-            if not self._reader_ok:
+            if not self._reader_ok or self.error:
                 raise ValueError(self.error or "checkpoint reader did not start")
         except DeadlineExpired:
             remaining(deadline, self.cancel)
@@ -142,7 +153,7 @@ class CheckpointObserver:
                 return
             with self._lock:
                 self.stats["triggers"] += 1
-                if self.error or self.reader_eof is not None or self._done.is_set():
+                if self.error or self.reader_eof is not None or self.shutdown_requested:
                     self.stats["incomplete"] += 1
                 elif self._pending is not None:
                     self.stats["busy"] += 1
@@ -159,8 +170,9 @@ class CheckpointObserver:
             self.callback_seconds += time.monotonic() - start
 
     def _request(self, events: RunEvents, start: float) -> None:
-        assert self._proc is not None and self._proc.stdin is not None
         try:
+            if self._proc is None or self._proc.stdin is None:
+                raise OSError("checkpoint client stdin is missing")
             if os.write(self._proc.stdin.fileno(), b"S") != 1:
                 raise OSError("checkpoint request was not sent")
         except OSError:
@@ -183,9 +195,10 @@ class CheckpointObserver:
         }
 
     def _receive(self, deadline: float) -> None:
-        assert self._proc is not None
         line = bytearray()
         try:
+            if self._proc is None:
+                raise OSError("checkpoint client is missing")
             with closing(chunks(self._proc, deadline, self._done)) as stream:
                 for is_stdout, data in stream:
                     if not is_stdout:
@@ -193,7 +206,12 @@ class CheckpointObserver:
                     if not data:
                         with self._lock:
                             self.reader_eof = time.monotonic()
-                        break
+                            if not self.shutdown_acknowledged:
+                                self.error = (
+                                    self.error
+                                    or "checkpoint reader ended before shutdown"
+                                )
+                        continue
                     for index, piece in enumerate(data.split(b"\n")):
                         if index:
                             remaining(deadline, self._done)
@@ -202,11 +220,9 @@ class CheckpointObserver:
                         if len(line) + len(piece) > MAX_FRAME:
                             raise ValueError("oversized checkpoint frame")
                         line.extend(piece)
-            if not self._done.is_set() and (line or not self._reader_ok):
+            if line or not self._reader_ok:
                 raise ValueError("checkpoint reader ended without a complete frame")
-        except (Cancelled, DeadlineExpired):
-            pass
-        except (OSError, ValueError):
+        except (Cancelled, DeadlineExpired, OSError, ValueError):
             with self._lock:
                 self.error = self.error or "checkpoint reader stream failed"
         finally:
@@ -214,18 +230,16 @@ class CheckpointObserver:
 
     def _frame(self, line: bytearray, observed: float) -> None:
         with self._lock:
-            if self._done.is_set():
+            if self.shutdown_acknowledged:
+                raise ValueError("unexpected frame after checkpoint shutdown")
+            if line == b"Q" and self.shutdown_requested and self._pending is None:
+                self.shutdown_acknowledged = True
                 return
             if line == b"X" and self._pending is not None:
                 self.stats["rejected"] += 1
                 self._pending = None
                 return
-            try:
-                raw = base64.b64decode(line[1:], validate=True)
-            except binascii.Error as exc:
-                raise ValueError("invalid checkpoint frame") from exc
-            if len(raw) > MAX_BYTES:
-                raise ValueError("oversized artifact")
+            raw = decode_artifact(bytes(line[1:]))
             if line[:1] == b"R" and not self._reader_ok and raw == self.baseline:
                 self._reader_ok = True
                 self._ready.set()
@@ -247,26 +261,52 @@ class CheckpointObserver:
         )
 
     def stop_collecting(self) -> None:
-        self._done.set()
+        with self._lock:
+            if self.shutdown_requested:
+                return
+            self.shutdown_requested = True
+            if self._proc is not None and self._proc.stdin is not None:
+                try:
+                    self._proc.stdin.close()
+                except (OSError, ValueError):
+                    self.cleanup_errors.append("checkpoint client stdin close failed")
+
+    @property
+    def cleanup_confirmed(self) -> bool:
+        return (
+            not self.cleanup_errors
+            and (self._proc is None or type(self.client_exit) is int)
+            and (self._thread is None or not self._thread.is_alive())
+        )
 
     def close(self) -> None:
         self.stop_collecting()
-        if self._thread is not None:
-            self._thread.join(timeout=1)
         if self._proc is not None:
             proc = self._proc
-            if proc.stdin is not None:
-                try:
-                    proc.stdin.close()
-                except (OSError, ValueError):
-                    self.cleanup_errors.append("checkpoint client stdin close failed")
             try:
                 proc.wait(timeout=1)
             except (OSError, subprocess.SubprocessError):
                 self.cleanup_errors.extend(kill_and_reap(proc, "checkpoint client"))
             self.client_exit = proc.returncode
-            self.cleanup_errors.extend(close_pipes(proc))
-        if self._thread is not None and self._thread.is_alive():
-            self.cleanup_errors.append("checkpoint reader thread did not exit")
+            if self.client_exit != 0:
+                self.error = (
+                    self.error or f"checkpoint reader client exited {self.client_exit}"
+                )
+        if self._thread is not None:
+            try:
+                # A failed Thread.start does not leave a joinable thread.
+                if self._thread.ident is not None:
+                    self._thread.join(timeout=1)
+                if self._thread.is_alive():
+                    self.cleanup_errors.append("checkpoint reader thread did not exit")
+            except RuntimeError as exc:
+                self.cleanup_errors.append(
+                    f"checkpoint reader join failed: {exc}"[:256]
+                )
+        self._done.set()
+        if self._proc is not None:
+            self.cleanup_errors.extend(close_pipes(self._proc))
         if self._pending is not None:
             self.stats["incomplete"] += 1
+        if not self.shutdown_acknowledged or self.reader_eof is None:
+            self.error = self.error or "checkpoint reader shutdown was not confirmed"
