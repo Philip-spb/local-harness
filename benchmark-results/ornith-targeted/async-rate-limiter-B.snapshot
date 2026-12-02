@@ -1,0 +1,47 @@
+import asyncio
+
+
+def _check_limit(limit):
+    # bool is a subclass of int, so reject it explicitly first.
+    if isinstance(limit, bool) or not isinstance(limit, int):
+        raise ValueError("limit must be a positive int")
+    if limit <= 0:
+        raise ValueError("limit must be a positive int")
+
+
+def _check_period(period):
+    if isinstance(period, bool) or not isinstance(period, (int, float)):
+        raise ValueError("period must be a positive finite number")
+    if not (period > 0) or period != period or period in (float("inf"), float("-inf")):
+        raise ValueError("period must be a positive finite number")
+
+
+class RateLimiter:
+    def __init__(self, limit, period, *, clock, sleep):
+        _check_limit(limit)
+        _check_period(period)
+        self._limit = limit
+        self._period = period
+        self._clock = clock
+        self._sleep = sleep
+        # timestamps (seconds) of successful acquisitions, oldest first
+        self._grants = []
+
+    async def acquire(self):
+        while True:
+            now = self._clock()
+            n = len(self._grants)
+            # Drop grants that are no longer relevant to the current window.
+            cutoff = now - self._period
+            while self._grants and self._grants[0] <= cutoff:
+                self._grants.pop(0)
+
+            if n < self._limit:
+                self._grants.append(now)
+                return None
+
+            oldest = self._grants[0]
+            remaining = oldest + self._period - now
+            if remaining > 0:
+                await self._sleep(remaining)
+            # Loop again: recheck with clock after waking, even on early wakes.

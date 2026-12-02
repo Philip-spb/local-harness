@@ -1,0 +1,147 @@
+{
+  "before": {
+    "verification": {
+      "worker": "orn-adapt-verify-4fef6449",
+      "independently_verified": false,
+      "setup": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.4590162910171784,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "status": "mismatch",
+      "returncode": 1,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 1.77836950001074,
+      "error": "expected exit code in (0,), got 1",
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": false
+    },
+    "canonical": "mismatch",
+    "requirement_worker": "orn-adapt-requirements-84c0d36d",
+    "probe_sha256": "29904469f6dfa87cd041d7c60845df5f70a80b8c150c9a68a65e1359146de900",
+    "requirements": {
+      "limiter.constructor": "pass",
+      "limiter.window": "fail",
+      "limiter.early-wake": "fail",
+      "limiter.concurrent": "fail",
+      "limiter.cancel": "fail"
+    },
+    "requirement_checks": {
+      "limiter.constructor": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.6013084579899441,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "limiter.window": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.5417708750173915,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "limiter.early-wake": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.6282119159877766,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "limiter.concurrent": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.8974246670259163,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "limiter.cancel": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.6400678329810034,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      }
+    },
+    "setup": {
+      "status": "passed",
+      "returncode": 0,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 1.4433984580100514,
+      "error": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": null
+    }
+  },
+  "started_at": "2026-12-01T21:52:27+01:00",
+  "independently_verified": false,
+  "workers": {
+    "orn-adapt-verify-4fef6449": {
+      "role": "verify",
+      "created": true,
+      "final_state": "stopped"
+    },
+    "orn-adapt-requirements-84c0d36d": {
+      "role": "requirements",
+      "created": true,
+      "final_state": "stopped"
+    }
+  },
+  "case": "async-rate-limiter",
+  "origin": "benchmark-results/ornith-adaptive/async-rate-limiter-B.json",
+  "origin_session": 0,
+  "origin_worker": "orn-adapt-initial-ffc3e64b",
+  "recovery_worker": "orn-adapt-verify-da83105a",
+  "sha256": "c9810b2f8477adb60e47a9865e3febc5fe90ee04086a3c4e1ee8e1b116dfc523",
+  "task_sha256": "c69962dc502362efde62cf51e15504183ab4ffa005dcb0d3eded683458b0e356",
+  "profile_sha256": "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc",
+  "starting_files_sha256": "19b5618659b213b269b6ffeb2369e84c341252aa52fe410c0f5eb415d912a771",
+  "historical_worker": {
+    "role": "historical-verifier",
+    "final_state": "stopped"
+  },
+  "recovery": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 1.8067609170102514,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "status": "scored",
+  "elapsed_seconds": 30.532525167014683,
+  "finished_at": "2026-12-01T21:52:57+01:00"
+}

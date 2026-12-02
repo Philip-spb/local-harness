@@ -1,0 +1,13 @@
+{
+  "providers": {
+    "ollama": {
+      "models": {
+        "ornith-1.5:9b": {
+          "body": {
+            "reasoning_effort": "none"
+          }
+        }
+      }
+    }
+  }
+}

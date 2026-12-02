@@ -1,9 +1,10 @@
 """Operator script for this round. Run from the repository root."""
 
+import argparse
 import hashlib
 import json
-import os
-import subprocess
+import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -21,52 +22,73 @@ CASES = (
 HTTP = (("GET", "/api/tags"), ("POST", "/api/show"), ("POST", "/v1/chat/completions"))
 SBX = ["sbx", "--no-input"]
 
+sys.path[:0] = [str(OUT.parent), str(OUT.parents[1] / "benchmarks")]
+import run_case as bench
+from benchmark_support.lifecycle import journaled, publish_record, seal
+from benchmark_support.output import OutputDirectory, benchmark_lock
+from benchmark_support.sandbox import (
+    CANCEL,
+    check_daemon,
+    check_global_credentials,
+    cleanup_confirmed,
+    cleanup_workers,
+    configure_workload,
+    inspect_identity,
+    reserve_worker,
+    sbx,
+    track_creation,
+)
+from benchmark_support.sandbox import (
+    audit as audit_policy,
+)
+from benchmark_support.sandbox import (
+    command as bounded_command,
+)
 
-def command(*args, timeout=30, **kwargs):
-    return subprocess.run(
-        args,
-        check=True,
-        text=True,
-        capture_output=True,
-        stdin=subprocess.DEVNULL,
-        timeout=timeout,
-        **kwargs,
-    ).stdout
 
-
-def record(path, value):
-    path.write_text(json.dumps(value, indent=2) + "\n")
+def command(*args, timeout=30):
+    deadline = time.monotonic() + timeout
+    if tuple(args[:2]) == tuple(SBX):
+        return sbx(deadline, *args[2:], timeout=timeout).decode()
+    return bounded_command(deadline, args, timeout=timeout).decode()
 
 
 def audit(worker, expected):
-    rules = json.loads(command(*SBX, "policy", "ls", worker, "--json"))["rules"]
-    assert any(
-        r["id"] == "default-deny-all"
-        and r["decision"] == "deny"
-        and r["status"] == "active"
-        and r["resources"] == ["**"]
-        for r in rules
-    ), "missing network deny fallback"
-    allows = [
-        r
-        for r in rules
-        if r["decision"] == "allow" and not r["resource_type"].startswith("filesystem:")
-    ]
-    assert len(allows) == len(expected), "unexpected egress allowance"
-    for method, path in expected:
-        assert (
-            sum(
-                r["resource_type"] == "http"
-                and r["scope"] == f"sandbox:{worker}"
-                and r["status"] == "active"
-                and r["methods"] == [method]
-                and r["http_targets"] == [{"host": "localhost:11434", "path": path}]
-                and r["resources"] == ["localhost:11434"]
-                for r in allows
-            )
-            == 1
-        ), (method, path)
-    return rules
+    return audit_policy(time.monotonic() + 30, worker, expected)
+
+
+def create_worker(worker, workers, timeout, *, expected_image: str = IMAGE):
+    deadline = time.monotonic() + timeout + 10
+    state = {}
+    reserve_worker(worker, workers, state, expected_image=expected_image)
+    check_daemon(deadline)
+    audit_policy(deadline, None, ())
+    check_global_credentials(deadline)
+    with track_creation(
+        deadline, worker, workers, state, expected_image=expected_image
+    ):
+        sbx(
+            deadline,
+            "create",
+            "--name",
+            worker,
+            "--cpus",
+            "2",
+            "--memory",
+            "2g",
+            "--skills",
+            "off",
+            "--static-mcp",
+            "none",
+            "./kits/opencode",
+            timeout=timeout,
+            builder=True,
+        )
+    return workers[worker]["sandbox_id"]
+
+
+def inspect_worker(worker, worker_id):
+    return inspect_identity(time.monotonic() + 10, worker, worker_id)
 
 
 def now():
@@ -74,6 +96,14 @@ def now():
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    args = parser.parse_args()
+    with OutputDirectory(args.output_dir) as output, benchmark_lock(output):
+        run_round(output)
+
+
+def run_round(output):
     plan = [
         (case, mode)
         for i, case in enumerate(CASES)
@@ -88,163 +118,108 @@ def main():
         Path("benchmarks/run_case.py"),
         Path("kits/opencode/opencode.json"),
     ]
-    with (OUT / "round.json").open("x") as f:
-        json.dump(
-            {
-                "started_at": now(),
-                "plan": plan,
-                "model": MODEL,
-                "model_inventory": command("ollama", "list"),
-                "ollama_version": command("ollama", "--version").strip(),
-                "sandbox_version": command(*SBX, "version").strip(),
-                "hardware": command(
-                    "sysctl", "-n", "machdep.cpu.brand_string", "hw.memsize"
-                ).splitlines(),
-                "macos_version": command("sw_vers", "-productVersion").strip(),
-                "git_head": command("git", "rev-parse", "HEAD").strip(),
-                "source_sha256": {
-                    str(p): hashlib.sha256(p.read_bytes()).hexdigest()
-                    for p in sorted(source)
-                },
+    output.publish_json(
+        "round.json",
+        {
+            "started_at": now(),
+            "plan": plan,
+            "model": MODEL,
+            "model_inventory": command("ollama", "list"),
+            "ollama_version": command("ollama", "--version").strip(),
+            "sandbox_version": command(*SBX, "version").strip(),
+            "hardware": command(
+                "sysctl", "-n", "machdep.cpu.brand_string", "hw.memsize"
+            ).splitlines(),
+            "macos_version": command("sw_vers", "-productVersion").strip(),
+            "git_head": command("git", "rev-parse", "HEAD").strip(),
+            "source_sha256": {
+                str(p): hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in sorted(source)
             },
-            f,
-            indent=2,
-        )
-        f.write("\n")
+        },
+    )
     for number, (case, mode) in enumerate(plan, 1):
-        key = f"{number:02d}-{case}-{mode}"
-        worker = f"orn1201-{key}"
-        meta = {"ordinal": number, "case": case, "mode": mode, "worker": worker}
-        print(f"{now()} provisioning {key}", flush=True)
-        try:
+        run_arm(output, number, case, mode)
+
+
+@journaled("baseline benchmark arm")
+def run_arm(output, number, case, mode):
+    key = f"{number:02d}-{case}-{mode}"
+    worker = f"orn1201-{key}"
+    meta = {"ordinal": number, "case": case, "mode": mode, "worker": worker}
+    print(f"{now()} provisioning {key}", flush=True)
+    meta["workers"] = workers = {}
+    try:
+        worker_id = create_worker(worker, workers, 180)
+        meta["sandbox_id"] = worker_id
+        workers[worker]["network"] = True
+        inspect = configure_workload(time.monotonic() + 45, worker, workers[worker])
+        meta["policy"] = audit(worker, HTTP)
+        meta["sandbox"] = inspect
+        meta["ollama_ps_before_preload"] = command("ollama", "ps")
+        # Trusted host-only load request with no prompt and no token generation.
+        load = json.loads(
             command(
-                *SBX,
-                "create",
-                "--name",
-                worker,
-                "--cpus",
-                "2",
-                "--memory",
-                "2g",
-                "--skills",
-                "off",
-                "--static-mcp",
-                "none",
-                "./kits/opencode",
-                timeout=180,
-                env={**os.environ, "SBX_KIT_BUILDER": "sandbox"},
+                "curl",
+                "--noproxy",
+                "*",
+                "-fsS",
+                "--max-time",
+                "90",
+                "-H",
+                "Content-Type: application/json",
+                "--data",
+                json.dumps(
+                    {
+                        "model": MODEL,
+                        "keep_alive": "5m",
+                        "options": {"num_ctx": 49152},
+                    }
+                ),
+                "http://127.0.0.1:11434/api/generate",
+                timeout=95,
             )
-            audit(worker, ())
-            for method, path in HTTP:
-                command(
-                    *SBX,
-                    "policy",
-                    "allow",
-                    "network",
-                    "--sandbox",
-                    worker,
-                    "--method",
-                    method,
-                    "--path",
-                    path,
-                    "localhost:11434",
-                )
-            meta["policy"] = audit(worker, HTTP)
-            inspect = json.loads(command(*SBX, "inspect", worker, "--json"))
-            assert (
-                inspect["image_digest"] == IMAGE
-                and inspect["cpus"] == 2
-                and inspect["memory"] == "2g"
-            )
-            assert inspect["runtime_mounts"] == inspect["host_mounts"] == []
-            assert inspect["mcp_mode"] == "static" and inspect["mcp_servers"] == []
-            meta["sandbox"] = inspect
-            meta["ollama_ps_before_preload"] = command("ollama", "ps")
-            # Trusted host-only load request with no prompt and no token generation.
-            load = json.loads(
-                command(
-                    "curl",
-                    "--noproxy",
-                    "*",
-                    "-fsS",
-                    "--max-time",
-                    "90",
-                    "-H",
-                    "Content-Type: application/json",
-                    "--data",
-                    json.dumps(
-                        {
-                            "model": MODEL,
-                            "keep_alive": "5m",
-                            "options": {"num_ctx": 49152},
-                        }
-                    ),
-                    "http://127.0.0.1:11434/api/generate",
-                    timeout=95,
-                )
-            )
-            assert (
-                load.get("done") is True
-                and not load.get("response")
-                and not load.get("eval_count")
-            )
-            meta["preload"] = load
-            meta["ollama_ps_at_start"] = command("ollama", "ps")
-            meta["residency_at_start"] = (
-                "resident"
-                if MODEL in meta["ollama_ps_at_start"]
-                else "not observed resident"
-            )
-            assert meta["residency_at_start"] == "resident"
-            meta["started_at"] = now()
-            record(OUT / f"{key}.meta.json", meta)
-            print(f"{now()} starting {key} ({meta['residency_at_start']})", flush=True)
-            result_file = OUT / f"{key}.json"
-            with (OUT / f"{key}.log").open("w") as log:
-                proc = subprocess.run(
-                    [
-                        "uv",
-                        "run",
-                        "--locked",
-                        "python",
-                        "benchmarks/run_case.py",
-                        case,
-                        "--model",
-                        "ornith",
-                        "--mode",
-                        mode,
-                        "--fresh-sandbox",
-                        worker,
-                        "--output",
-                        str(result_file),
-                    ],
-                    stdin=subprocess.DEVNULL,
-                    stdout=log,
-                    stderr=subprocess.STDOUT,
-                    check=False,
-                )
-            meta["cli_exit_code"] = proc.returncode
-            result = json.loads(result_file.read_text())
-            print(
-                f"{now()} finished {key}: {result['status']}; {result['cleanup']['status']}",
-                flush=True,
-            )
-            if result["cleanup"]["status"] != "succeeded":
-                command(*SBX, "stop", worker, timeout=40)
-                meta["operator_stop"] = "succeeded"
-            meta["final_sandbox_state"] = json.loads(
-                command(*SBX, "inspect", worker, "--json")
-            )["state"]
-            assert meta["final_sandbox_state"] == "stopped"
-        except Exception as exc:
-            meta["operator_error"] = f"{type(exc).__name__}: {exc}"
-            if isinstance(exc, subprocess.CalledProcessError):
-                meta["operator_stderr"] = exc.stderr[-4000:] if exc.stderr else ""
-            print(f"{now()} operator error for {key}: {exc}", flush=True)
-            raise
-        finally:
-            meta["finished_at"] = now()
-            record(OUT / f"{key}.meta.json", meta)
+        )
+        assert (
+            load.get("done") is True
+            and not load.get("response")
+            and not load.get("eval_count")
+        )
+        meta["preload"] = load
+        meta["ollama_ps_at_start"] = command("ollama", "ps")
+        meta["residency_at_start"] = (
+            "resident"
+            if MODEL in meta["ollama_ps_at_start"]
+            else "not observed resident"
+        )
+        assert meta["residency_at_start"] == "resident"
+        meta["started_at"] = now()
+        print(f"{now()} starting {key} ({meta['residency_at_start']})", flush=True)
+        result = bench.run_case(
+            bench.CASES / case,
+            bench.MODELS["ornith"],
+            mode,
+            worker,
+            cancel=CANCEL,
+            sandbox_id=worker_id,
+        )
+        publish_record(output, f"{key}.json", result)
+        print(
+            f"{now()} finished {key}: {result['status']}; {result['cleanup']['status']}",
+            flush=True,
+        )
+        assert result["sandbox_id"] == worker_id
+    except BaseException as exc:
+        meta["operator_error"] = f"{type(exc).__name__}: {exc}"[:512]
+        raise
+    finally:
+        cleanup_workers(meta)
+        meta["final_sandbox_state"] = workers.get(worker, {}).get("final_state")
+        meta["finished_at"] = now()
+        seal(meta)
+        publish_record(output, f"{key}.meta.json", meta)
+    if not cleanup_confirmed(meta, benchmark_result=result):
+        raise RuntimeError(f"sandbox cleanup unresolved for {worker}")
 
 
 if __name__ == "__main__":

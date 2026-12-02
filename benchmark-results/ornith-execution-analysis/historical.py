@@ -1,31 +1,36 @@
 """Collect stopped-run traces and score isolated historical candidate snapshots."""
 
+import argparse
 import base64
-import fcntl
 import hashlib
-import json
-import uuid
+import time
 from pathlib import Path
 
+from benchmark_support.lifecycle import (
+    cleanup_confirmed,
+    guard_output,
+    invoke_client,
+    journaled,
+    publish_record,
+    receipt_confirmed,
+    seal,
+)
+from benchmark_support.output import OutputDirectory, benchmark_lock
+from benchmark_support.sandbox import provision
 from pilot import (
     CANCEL,
-    OUT,
-    TraceExtractionError,
-    audit,
     bench,
+    checked_workload,
     collect,
-    confirmed_stop,
-    inspect,
-    provision,
-    record,
+    historical_worker,
+    require,
+    stop_after,
 )
 
 from local_harness.runner import RunnerConfig
 from local_harness.task import VerificationCommand, load_task
 from local_harness.verification import verify
 
-HISTORY = OUT.parent / "ornith-lightweight"
-EARLIER = OUT.parent / "ornith-2026-12-01"
 CASE_MODULES = {"csv-parser": "inventory.py", "async-rate-limiter": "limiter.py"}
 
 
@@ -52,14 +57,16 @@ def failure_kind(stderr):
     return None
 
 
-def score(worker, task_path, module, source):
+def score(task_path, module, source):
     task = load_task(task_path)
-    try:
-        provision(worker)
-        audit(worker, ())
-        confirmed_stop(worker)
-        config = RunnerConfig(sandbox=worker, workdir=bench.ROOT)
-        staged = verify(
+    workers = {}
+    deadline = time.monotonic() + 180
+    worker = provision(deadline, workers, "historic-verify", False)
+    worker_id = workers[worker]["sandbox_id"]
+    with stop_after(worker, workers):
+        config = RunnerConfig(sandbox=worker, sandbox_id=worker_id, workdir=bench.ROOT)
+        staged = invoke_client(
+            verify,
             VerificationCommand(
                 (
                     "/usr/local/bin/python3",
@@ -79,16 +86,20 @@ def score(worker, task_path, module, source):
             ),
             config,
             cancel=CANCEL,
+            execution_deadline=deadline,
         )
         if staged.status != "passed" or staged.cleanup_error:
             raise RuntimeError(f"candidate staging failed: {staged.status}")
         # Stop after staging and confirm before starting the canonical command.
-        confirmed_stop(worker)
-        assert len(task.verification_commands) == 1
-        check = verify(
+    checked_workload(deadline, worker, workers[worker], stopped=True)
+    with stop_after(worker, workers):
+        require(len(task.verification_commands) == 1, "unexpected canonical count")
+        check = invoke_client(
+            verify,
             task.verification_commands[0],
-            RunnerConfig(sandbox=worker, workdir=bench.WORKDIR),
+            RunnerConfig(sandbox=worker, sandbox_id=worker_id, workdir=bench.WORKDIR),
             cancel=CANCEL,
+            execution_deadline=deadline,
         )
         return {
             "status": check.status,
@@ -103,78 +114,79 @@ def score(worker, task_path, module, source):
             "sandbox_stop": check.sandbox_stop,
             "cleanup_error": check.cleanup_error,
             "fresh_verification_worker": worker,
+            "sandbox_id": worker_id,
         }
-    finally:
-        confirmed_stop(worker)
 
 
-def analyze(path, key, case, rows):
-    result = json.loads(path.read_text())
+@journaled("historical execution-analysis recovery")
+def analyze(source, key, case, output):
+    result = source.read_json(f"{key}.json")
+    meta = source.read_json(f"{key}.meta.json")
+    require(
+        cleanup_confirmed(meta, benchmark_result=result),
+        "historical operation has incomplete lifecycle evidence",
+    )
+    task_path = bench.CASES / case / "task.json"
+    require(
+        result["task_sha256"] == hashlib.sha256(task_path.read_bytes()).hexdigest(),
+        "historical task differs",
+    )
     worker = result["sandbox"]
-    assert inspect(worker)["state"] == "stopped"
+    state = historical_worker(
+        worker,
+        result.get("sandbox_id"),
+        expected_image=meta["workers"][worker]["expected_image"],
+    )
     module = CASE_MODULES[case]
     session = result["attempts"][0]["agent"]["events"]["session_id"]
-    try:
-        evidence = collect(worker, module, session, include_source=True)
-    finally:
-        confirmed_stop(worker)
+    with stop_after(worker, {worker: state}):
+        evidence = collect(
+            worker, module, session, sandbox_id=state["sandbox_id"], include_source=True
+        )
     source = evidence.pop("source")
-    task_path = bench.CASES / case / "task.json"
-    assert result["task_sha256"] == hashlib.sha256(task_path.read_bytes()).hexdigest()
     starting = (task_path.parent / "start" / module).read_bytes()
     if source is None:
         evidence["post_timeout_acceptance"] = {"status": "source_unavailable"}
     else:
         candidate = base64.b64decode(source, validate=True)
         evidence["source_changed"] = candidate != starting
-        verifier = f"orn-exec-verify-{len(rows) + 1:02d}-{uuid.uuid4().hex[:6]}"
-        evidence["post_timeout_acceptance"] = score(verifier, task_path, module, source)
+        evidence["post_timeout_acceptance"] = score(task_path, module, source)
         evidence["post_timeout_acceptance"]["final_state"] = "stopped"
-    rows[key] = evidence
-    record(OUT / "historical.json", rows)
+    seal(evidence)
+    publish_record(output, f"{key}.historical.json", evidence)
     print(key, evidence["post_timeout_acceptance"]["status"], flush=True)
 
 
 def main():
-    state = Path.home() / ".local-harness-benchmark"
-    with (state / "lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        path = OUT / "historical.json"
-        rows = json.loads(path.read_text()) if path.exists() else {}
-        for case in CASE_MODULES:
-            for arm in "ABCD":
-                key = f"{case}-{arm}"
-                if key not in rows:
-                    analyze(HISTORY / f"{key}.json", key, case, rows)
-        for key, case in (
-            ("03-csv-parser-harness", "csv-parser"),
-            ("04-csv-parser-standalone", "csv-parser"),
-            ("09-async-rate-limiter-standalone", "async-rate-limiter"),
-            ("10-async-rate-limiter-harness", "async-rate-limiter"),
-        ):
-            if key not in rows:
-                try:
-                    analyze(EARLIER / f"{key}.json", key, case, rows)
-                except TraceExtractionError as exc:
-                    rows[key] = {
-                        "trace_status": str(exc),
-                        "post_timeout_acceptance": {
-                            "status": "source_unavailable",
-                        },
-                    }
-                    record(path, rows)
-                    print(key, "source unavailable", flush=True)
-        for case in CASE_MODULES:
-            for arm in "AB":
-                key = f"{case}-{arm}"
-                pilot = OUT / f"{key}.json"
-                score_key = f"pilot/{key}"
-                if (
-                    pilot.exists()
-                    and score_key not in rows
-                    and json.loads(pilot.read_text())["status"] == "timeout"
-                ):
-                    analyze(pilot, score_key, case, rows)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-dir", action="append", required=True, type=Path)
+    parser.add_argument("--output-dir", required=True, type=Path)
+    args = parser.parse_args()
+    with OutputDirectory(args.output_dir) as output, benchmark_lock(output):
+        for directory in args.source_dir:
+            with OutputDirectory(directory) as source:
+                collect_source(source, output)
+
+
+def collect_source(source, output):
+    guard_output(source)
+    for entry in sorted(source.names()):
+        if not entry.endswith(".json") or entry.count(".") != 1:
+            continue
+        key = entry.removesuffix(".json")
+        result = source.read_json(entry)
+        case = result.get("case")
+        if case not in CASE_MODULES or "attempts" not in result:
+            continue
+        name = f"{key}.historical.json"
+        if output.exists(name):
+            saved = output.read_json(name)
+            require(
+                receipt_confirmed(saved.get("lifecycle")),
+                f"incomplete historical result {name}",
+            )
+            continue
+        analyze(source, key, case, output)
 
 
 if __name__ == "__main__":

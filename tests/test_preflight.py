@@ -19,7 +19,7 @@ def config(tmp_path, monkeypatch):
         monkeypatch.delenv(key, raising=False)
     report = {
         "name": "local-worker",
-        "id": "sandbox-id",
+        "id": "c552b500-78cc-429a-8ee8-c4784ae9a69d",
         "agent": "opencode",
         "state": "stopped",
         "daemon_version": "v0.55.0",
@@ -57,7 +57,11 @@ def config(tmp_path, monkeypatch):
             "BindingsPath": str(Path.home() / ".config/sbx/credentials.yaml"),
         },
     }
-    record = {"ID": "sandbox-id", "backend": "docker-next", "Spec": spec}
+    record = {
+        "ID": "c552b500-78cc-429a-8ee8-c4784ae9a69d",
+        "backend": "docker-next",
+        "Spec": spec,
+    }
     path = tmp_path / "local-worker.json"
     path.write_text(json.dumps(record))
     inventory = {
@@ -116,6 +120,28 @@ def test_running_report_accepts_observed_uptime_metadata(config):
     report = config[0]
     report.update(state="running", uptime="1h")
     preflight.inspect_sandbox("local-worker", time.monotonic() + 5, None, {})
+
+
+def test_provisioning_only_can_use_static_empty_saved_mcp_before_first_boot(config):
+    report, record, path, _, _ = config
+    del report["mcp_mode"]
+    del report["mcp_servers"]
+    deadline = time.monotonic() + 5
+    with pytest.raises(preflight.PreflightError, match="inspect report"):
+        preflight.inspect_sandbox("local-worker", deadline, None, {})
+    assert (
+        preflight.inspect_sandbox_report(
+            "local-worker", deadline, None, {}, provisioning=True
+        )
+        == report
+    )
+
+    record["Spec"]["MCP"]["Servers"] = ["synthetic"]
+    path.write_text(json.dumps(record))
+    with pytest.raises(preflight.PreflightError, match="MCP"):
+        preflight.inspect_sandbox_report(
+            "local-worker", deadline, None, {}, provisioning=True
+        )
 
 
 @pytest.mark.parametrize(
@@ -322,3 +348,34 @@ def test_inspection_client_failure_is_bounded_and_reaped(monkeypatch):
     proc.wait.assert_called_once()
     assert proc.stdout.closed and proc.stderr.closed
     assert launch.call_args.args[0][:3] == ["sbx", "--no-input", "inspect"]
+
+
+@pytest.mark.parametrize("replace_at", ["inventory", "inspect"])
+def test_known_runtime_preflight_rejects_replacement(config, monkeypatch, replace_at):
+    report, _, _, _, reader = config
+    expected = report["id"]
+    other = "90b1c88a-6c8c-4368-a849-4ae3baa16cd4"
+    original = reader.side_effect
+
+    def read(args, *rest):
+        if args == ["ls", "--json"]:
+            return json.dumps(
+                [
+                    {
+                        "name": "local-worker",
+                        "id": other if replace_at == "inventory" else expected,
+                    }
+                ]
+            ).encode()
+        if replace_at == "inventory" and args[0] == "inspect":
+            pytest.fail("replacement reached name-based inspection")
+        return original(args, *rest)
+
+    report["id"] = other
+    reader.side_effect = read
+    client = Mock()
+    monkeypatch.setattr(subprocess, "Popen", client)
+    result = run("prompt", RunnerConfig(sandbox_id=expected))
+    assert result.termination_reason == "preflight_error"
+    assert "identity" in result.error
+    client.assert_not_called()

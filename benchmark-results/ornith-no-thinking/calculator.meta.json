@@ -1,0 +1,177 @@
+{
+  "worker": "orn-nothink-calculator-4e70f8",
+  "started_at": "2026-12-01T15:23:37+01:00",
+  "policy": [
+    {
+      "id": "default-fs-read-allow-all",
+      "name": "default-fs-read-allow-all",
+      "policy_id": "local-policy",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "filesystem:read",
+      "decision": "allow",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "editable": false,
+      "provenance": {
+        "created_via": "default"
+      },
+      "actions": [
+        "fs:mount:read"
+      ]
+    },
+    {
+      "id": "default-fs-write-allow-all",
+      "name": "default-fs-write-allow-all",
+      "policy_id": "local-policy",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "filesystem:write",
+      "decision": "allow",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "editable": false,
+      "provenance": {
+        "created_via": "default"
+      },
+      "actions": [
+        "fs:mount:read",
+        "fs:mount:write"
+      ]
+    },
+    {
+      "id": "4e7324a8-c78c-433d-8cca-73829f5c0ba5",
+      "name": "4e7324a8-c78c-433d-8cca-73829f5c0ba5",
+      "policy_id": "c6868507-b140-4a56-8b3a-94879ea47e2b",
+      "scope": "sandbox:orn-nothink-calculator-4e70f8",
+      "applies_to": "sandbox:orn-nothink-calculator-4e70f8",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn-nothink-calculator-4e70f8",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:get"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/api/tags"
+        }
+      ]
+    },
+    {
+      "id": "a6b66e6f-76ff-4a5b-9af9-fb2f44c78acb",
+      "name": "a6b66e6f-76ff-4a5b-9af9-fb2f44c78acb",
+      "policy_id": "c6868507-b140-4a56-8b3a-94879ea47e2b",
+      "scope": "sandbox:orn-nothink-calculator-4e70f8",
+      "applies_to": "sandbox:orn-nothink-calculator-4e70f8",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn-nothink-calculator-4e70f8",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:post"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/api/show"
+        }
+      ]
+    },
+    {
+      "id": "76e14825-7a54-4698-a56b-c90ca1173071",
+      "name": "76e14825-7a54-4698-a56b-c90ca1173071",
+      "policy_id": "c6868507-b140-4a56-8b3a-94879ea47e2b",
+      "scope": "sandbox:orn-nothink-calculator-4e70f8",
+      "applies_to": "sandbox:orn-nothink-calculator-4e70f8",
+      "resource_type": "http",
+      "decision": "allow",
+      "resources": [
+        "localhost:11434"
+      ],
+      "origin": "scoped",
+      "layer": "local",
+      "status": "active",
+      "editable": true,
+      "sandbox_id": "orn-nothink-calculator-4e70f8",
+      "provenance": {
+        "created_via": "added"
+      },
+      "actions": [
+        "http:request:post"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "http_targets": [
+        {
+          "host": "localhost:11434",
+          "path": "/v1/chat/completions"
+        }
+      ]
+    },
+    {
+      "id": "default-deny-all",
+      "name": "default-deny-all",
+      "policy_name": "default-deny-all",
+      "scope": "global",
+      "applies_to": "all",
+      "resource_type": "network",
+      "decision": "deny",
+      "resources": [
+        "**"
+      ],
+      "origin": "local",
+      "layer": "local",
+      "status": "active",
+      "reason": "Implicit fallback when no applicable policy decides the request.",
+      "editable": false,
+      "actions": [
+        "net:connect:tcp",
+        "net:connect:udp"
+      ]
+    }
+  ],
+  "image_digest": "sha256:64c1ff19835714265054b6d615e93e00be9971d52f47a8b9ad0eb626aa3b777b",
+  "opencode": "opencode v2.4.3\n",
+  "warmup": {
+    "residency": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now    \n",
+    "load_duration_ns": null,
+    "preload_seconds": 0.14287954199244268
+  },
+  "finished_at": "2026-12-01T15:25:18+01:00",
+  "final_sandbox_state": "stopped"
+}

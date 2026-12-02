@@ -1,0 +1,44 @@
+import csv
+import io
+
+
+def parse_inventory(text: str) -> list[tuple[str, int]]:
+    reader = csv.reader(io.StringIO(text))
+    try:
+        rows = list(reader)
+    except csv.Error:
+        raise ValueError("CSV parsing error")
+
+    if not rows:
+        return []
+
+    header = rows[0]
+    if len(header) != 2 or header[0] != "sku" or header[1] != "quantity":
+        raise ValueError("invalid header")
+
+    result = []
+    seen = set()
+    for row in rows[1:]:
+        if len(row) == 0 or (len(row) == 1 and row[0] == ""):
+            # Completely empty record produced by a blank line; skip it.
+            continue
+        if len(row) != 2:
+            raise ValueError("invalid record")
+
+        sku = row[0].strip()
+        quantity = row[1].strip()
+
+        if not sku:
+            raise ValueError("empty sku")
+
+        if not quantity.isdigit():
+            raise ValueError("invalid quantity")
+
+        qty = int(quantity)
+        if sku in seen:
+            raise ValueError("duplicate sku")
+
+        seen.add(sku)
+        result.append((sku, qty))
+
+    return result

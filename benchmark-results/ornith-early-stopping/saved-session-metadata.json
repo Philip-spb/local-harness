@@ -1,0 +1,148 @@
+{
+  "csv-parser": {
+    "workers": {
+      "orn-adapt-checkpoint-agent-bbe74bff": {
+        "role": "stopped-checkpoint-agent",
+        "final_state": "stopped"
+      }
+    },
+    "inspection": {
+      "status": "passed",
+      "returncode": 0,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 3.3972406660031993,
+      "error": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": null
+    },
+    "metadata": {
+      "session_id": "ses_dcc394101ffef6cKm6NoaGY5f9",
+      "assistant_messages_examined": 19,
+      "assistant_messages_with_snapshot_refs": 0,
+      "step_parts_examined": 0,
+      "step_parts_with_snapshot_refs": 0,
+      "metadata_query_capped": false,
+      "saved_tools_examined": 21,
+      "completed_direct_implementation_writes": 3,
+      "last_saved_tools": [
+        {
+          "tool": "shell",
+          "status": "completed",
+          "targets_implementation": false
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "targets_implementation": false
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "targets_implementation": false
+        },
+        {
+          "tool": "read",
+          "status": "completed",
+          "targets_implementation": true
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "targets_implementation": false
+        },
+        {
+          "tool": "edit",
+          "status": "completed",
+          "targets_implementation": true
+        }
+      ],
+      "matched_calls": {
+        "PQNdxHw1ACss0JP7NXzWVejPu4jZ5dgL": {
+          "message_id": "msg_233c845a7001vrg4H0zrrO5NQK",
+          "stored_part_ordinal": 1
+        },
+        "Qlh7Rp2WTZ6G6sgh0MD53yETXIcefHXh": {
+          "message_id": "msg_233c867d9001iO9PxP5mepd85f",
+          "stored_part_ordinal": 0
+        }
+      }
+    }
+  },
+  "async-rate-limiter": {
+    "workers": {
+      "orn-adapt-checkpoint-agent-73755997": {
+        "role": "stopped-checkpoint-agent",
+        "final_state": "stopped"
+      }
+    },
+    "inspection": {
+      "status": "passed",
+      "returncode": 0,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 2.120308582991129,
+      "error": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": null
+    },
+    "metadata": {
+      "session_id": "ses_dcc328419ffeu7ETgn6vk5PvlC",
+      "assistant_messages_examined": 9,
+      "assistant_messages_with_snapshot_refs": 0,
+      "step_parts_examined": 0,
+      "step_parts_with_snapshot_refs": 0,
+      "metadata_query_capped": false,
+      "saved_tools_examined": 10,
+      "completed_direct_implementation_writes": 3,
+      "last_saved_tools": [
+        {
+          "tool": "write",
+          "status": "completed",
+          "targets_implementation": true
+        },
+        {
+          "tool": "write",
+          "status": "completed",
+          "targets_implementation": true
+        },
+        {
+          "tool": "edit",
+          "status": "completed",
+          "targets_implementation": true
+        },
+        {
+          "tool": "read",
+          "status": "completed",
+          "targets_implementation": true
+        },
+        {
+          "tool": "shell",
+          "status": "completed",
+          "targets_implementation": false
+        },
+        {
+          "tool": "shell",
+          "status": "running",
+          "targets_implementation": false
+        }
+      ],
+      "matched_calls": {
+        "CGquLVR6Wr2UQQHvtT3gXCyedeGNYeHX": {
+          "message_id": "msg_233ce54c3001VRNI2A3pp3ZX31",
+          "stored_part_ordinal": 1
+        },
+        "cppCyCiUL8tmFw9BlrlAhlRFAGlrhnTa": {
+          "message_id": "msg_233ced928001mkWj06AQo4rwSV",
+          "stored_part_ordinal": 1
+        },
+        "ysrgAxNvELefFzdBikNzApXzepcU5QBh": {
+          "message_id": "msg_233cf355c001I12uyhAwLx2hDM",
+          "stored_part_ordinal": 1
+        }
+      }
+    }
+  }
+}

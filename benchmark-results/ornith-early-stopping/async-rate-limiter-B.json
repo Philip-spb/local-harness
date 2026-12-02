@@ -1,0 +1,745 @@
+{
+  "case": "async-rate-limiter",
+  "order": 2,
+  "started_at": "2026-12-01T23:50:21+01:00",
+  "independently_verified": false,
+  "workers": {
+    "orn-adapt-checkpoint-agent-73755997": {
+      "role": "checkpoint-agent",
+      "created": true,
+      "final_state": "stopped"
+    },
+    "orn-adapt-verify-9aeb4112": {
+      "role": "verify",
+      "created": true,
+      "final_state": "stopped"
+    },
+    "orn-adapt-requirements-8e3971c1": {
+      "role": "requirements",
+      "created": true,
+      "final_state": "stopped"
+    },
+    "orn-adapt-verify-192dbd6a": {
+      "role": "verify",
+      "created": true,
+      "final_state": "stopped"
+    },
+    "orn-adapt-verify-ee1b391d": {
+      "role": "verify",
+      "created": true,
+      "final_state": "stopped"
+    },
+    "orn-adapt-requirements-c3cd4c92": {
+      "role": "requirements",
+      "created": true,
+      "final_state": "stopped"
+    },
+    "orn-adapt-verify-0a8008a3": {
+      "role": "verify",
+      "created": true,
+      "final_state": "stopped"
+    },
+    "orn-adapt-requirements-b7944e30": {
+      "role": "requirements",
+      "created": true,
+      "final_state": "stopped"
+    }
+  },
+  "agent_worker": "orn-adapt-checkpoint-agent-73755997",
+  "snapshot_sha256": "c9810b2f8477adb60e47a9865e3febc5fe90ee04086a3c4e1ee8e1b116dfc523",
+  "probe_sha256": "29904469f6dfa87cd041d7c60845df5f70a80b8c150c9a68a65e1359146de900",
+  "prompt_sha256": "ffc5bb298edf66994ccb253711081cbcdb7582058319a00358a88d0a1895abcb",
+  "profile_sha256": "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc",
+  "task_sha256": "c69962dc502362efde62cf51e15504183ab4ffa005dcb0d3eded683458b0e356",
+  "baseline": {
+    "canonical": "mismatch",
+    "requirements": {
+      "limiter.constructor": "pass",
+      "limiter.window": "fail",
+      "limiter.early-wake": "fail",
+      "limiter.concurrent": "fail",
+      "limiter.cancel": "fail"
+    }
+  },
+  "thinking": false,
+  "agent_deadline_seconds": 300,
+  "limits": {
+    "context_window": 49152,
+    "context_soft_limit": 49152,
+    "max_steps": 64,
+    "max_attempt_generated_tokens": 8192,
+    "max_task_generated_tokens": 8192
+  },
+  "model": "ollama/ornith-1.5:9b",
+  "image_digest": "sha256:64c1ff19835714265054b6d615e93e00be9971d52f47a8b9ad0eb626aa3b777b",
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 1.7587468340061605,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "model_residency": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now",
+  "model_version": "ollama version is 0.35.1",
+  "agent": {
+    "started_monotonic_seconds": 183676.103741541,
+    "client_return_monotonic_seconds": 183978.006049875,
+    "seconds_to_client_return": 301.9023083339853,
+    "termination_reason": "timeout",
+    "normal_protocol_completion": false,
+    "protocol_complete": false,
+    "returncode": -9,
+    "accepted_steps": 8,
+    "tool_calls": 9,
+    "omitted_tool_calls": 0,
+    "tool_errors": 0,
+    "raw_token_counters": {
+      "input": 8739,
+      "output": 1868,
+      "reasoning": 0,
+      "cache_read": 60540,
+      "cache_write": 0
+    },
+    "usage": {
+      "observed_steps": 8,
+      "latest_context_estimate": 10526,
+      "peak_context_estimate": 10526,
+      "steps_with_context_estimate": 8,
+      "generated_tokens": 1868,
+      "observed_generated_tokens": 1868,
+      "metric_basis": "opencode_ollama_chat_usage"
+    },
+    "finish_reason": null,
+    "protocol_error": null,
+    "invalid_records": 0,
+    "error": null,
+    "sandbox_stop": "succeeded",
+    "cleanup_error": null,
+    "budget_unavailable": null,
+    "budget_exhausted": null,
+    "confirmed_stop_monotonic_seconds": 183979.227397416,
+    "seconds_to_confirmed_stop": 303.1236558749806
+  },
+  "collection": {
+    "limits": {
+      "max_artifact_bytes": 8192,
+      "max_unique_live_artifacts": 6,
+      "max_live_requests": 24,
+      "min_request_interval_seconds": 2
+    },
+    "setup_seconds": 0.28862704199855216,
+    "callback_seconds": 0.02389550203224644,
+    "post_run_cleanup_seconds": 1.2218634999881033,
+    "client_exit": 143,
+    "error": null,
+    "cleanup_errors": [],
+    "triggers": 5,
+    "requests": 5,
+    "busy": 0,
+    "rate_limited": 0,
+    "capped": 0,
+    "unchanged": 2,
+    "rejected": 0,
+    "incomplete": 0
+  },
+  "checkpoints": [
+    {
+      "trigger_monotonic_seconds": 183768.962843,
+      "step": 4,
+      "tool_name": "write",
+      "reported_usage_at_trigger": {
+        "accepted_finishes": 3,
+        "generated_tokens": 233,
+        "raw_token_counters": {
+          "input": 7828,
+          "output": 233,
+          "reasoning": 0,
+          "cache_read": 14857,
+          "cache_write": 0
+        }
+      },
+      "monotonic_seconds": 183768.99603425,
+      "sha256": "845ce5ac6e8cae64140c2ac1801a6d9d16804d904a1c9c7fc6e1760010e54b38",
+      "size_bytes": 1892,
+      "seconds_from_agent_start": 92.8922927090025,
+      "collection_latency_seconds": 0.03319125002599321,
+      "tool_call_id": "CGquLVR6Wr2UQQHvtT3gXCyedeGNYeHX",
+      "regressions_from_previous": {
+        "canonical": false,
+        "requirements": []
+      }
+    },
+    {
+      "trigger_monotonic_seconds": 183792.574818833,
+      "step": 5,
+      "tool_name": "write",
+      "reported_usage_at_trigger": {
+        "accepted_finishes": 4,
+        "generated_tokens": 933,
+        "raw_token_counters": {
+          "input": 8019,
+          "output": 933,
+          "reasoning": 0,
+          "cache_read": 22841,
+          "cache_write": 0
+        }
+      },
+      "monotonic_seconds": 183792.584891291,
+      "sha256": "621d0a4a10c8289d326929711b5097b0ceb924a4d2c08c9aeec80c22934d9dd9",
+      "size_bytes": 1831,
+      "seconds_from_agent_start": 116.48114974997588,
+      "collection_latency_seconds": 0.010072457982460037,
+      "tool_call_id": "cppCyCiUL8tmFw9BlrlAhlRFAGlrhnTa",
+      "regressions_from_previous": {
+        "canonical": null,
+        "requirements": []
+      }
+    },
+    {
+      "trigger_monotonic_seconds": 183804.973671208,
+      "step": 6,
+      "tool_name": "edit",
+      "reported_usage_at_trigger": {
+        "accepted_finishes": 5,
+        "generated_tokens": 1422,
+        "raw_token_counters": {
+          "input": 8044,
+          "output": 1422,
+          "reasoning": 0,
+          "cache_read": 31715,
+          "cache_write": 0
+        }
+      },
+      "monotonic_seconds": 183805.010291625,
+      "sha256": "6909871873e8da5eb4eb3db4e3473d175a9f1f33ca1a3306e598484298491ecd",
+      "size_bytes": 1936,
+      "seconds_from_agent_start": 128.9065500839788,
+      "collection_latency_seconds": 0.03662041699863039,
+      "tool_call_id": "ysrgAxNvELefFzdBikNzApXzepcU5QBh",
+      "regressions_from_previous": {
+        "canonical": null,
+        "requirements": []
+      }
+    }
+  ],
+  "artifacts": {
+    "845ce5ac6e8cae64140c2ac1801a6d9d16804d904a1c9c7fc6e1760010e54b38": {
+      "size_bytes": 1892,
+      "base64": "aW1wb3J0IGFzeW5jaW8KCgpkZWYgX2NoZWNrX2xpbWl0KGxpbWl0KToKICAgICMgYm9vbCBpcyBhIHN1YmNsYXNzIG9mIGludCwgc28gcmVqZWN0IGl0IGV4cGxpY2l0bHkgZmlyc3QuCiAgICBpZiBpc2luc3RhbmNlKGxpbWl0LCBib29sKSBvciBub3QgaXNpbnN0YW5jZShsaW1pdCwgaW50KToKICAgICAgICByYWlzZSBWYWx1ZUVycm9yKCJsaW1pdCBtdXN0IGJlIGEgcG9zaXRpdmUgaW50IikKICAgIGlmIGxpbWl0IDw9IDA6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigibGltaXQgbXVzdCBiZSBhIHBvc2l0aXZlIGludCIpCgoKZGVmIF9jaGVja19wZXJpb2QocGVyaW9kKToKICAgIGlmIGlzaW5zdGFuY2UocGVyaW9kLCBib29sKSBvciBub3QgaXNpbnN0YW5jZShwZXJpb2QsIChpbnQsIGZsb2F0KSk6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigicGVyaW9kIG11c3QgYmUgYSBwb3NpdGl2ZSBmaW5pdGUgbnVtYmVyIikKICAgIGlmIG5vdCAocGVyaW9kID4gMCkgb3IgcGVyaW9kICE9IHBlcmlvZCBvciBwZXJpb2QgaW4gKGZsb2F0KCJpbmYiKSwgZmxvYXQoIi1pbmYiKSk6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigicGVyaW9kIG11c3QgYmUgYSBwb3NpdGl2ZSBmaW5pdGUgbnVtYmVyIikKCgpjbGFzcyBSYXRlTGltaXRlcjoKICAgIGRlZiBfX2luaXRfXyhzZWxmLCBsaW1pdCwgcGVyaW9kLCAqLCBjbG9jaywgc2xlZXApOgogICAgICAgIF9jaGVja19saW1pdChsaW1pdCkKICAgICAgICBfY2hlY2tfcGVyaW9kKHBlcmlvZCkKICAgICAgICBzZWxmLl9saW1pdCA9IGxpbWl0CiAgICAgICAgc2VsZi5fcGVyaW9kID0gcGVyaW9kCiAgICAgICAgc2VsZi5fY2xvY2sgPSBjbG9jawogICAgICAgIHNlbGYuX3NsZWVwID0gc2xlZXAKICAgICAgICAjIHRpbWVzdGFtcHMgKHNlY29uZHMpIG9mIHN1Y2Nlc3NmdWwgYWNxdWlzaXRpb25zLCBvbGRlc3QgZmlyc3QKICAgICAgICBzZWxmLl9ncmFudHMgPSBbXQoKICAgIGFzeW5jIGRlZiBhY3F1aXJlKHNlbGYpOgogICAgICAgIHdoaWxlIFRydWU6CiAgICAgICAgICAgIG5vdyA9IHNlbGYuX2Nsb2NrKCkKICAgICAgICAgICAgIyBEcm9wIGdyYW50cyB0aGF0IGhhdmUgZnVsbHkgZXhwaXJlZDogYSBncmFudCBtYWRlIGF0IHQgZXhwaXJlcwogICAgICAgICAgICAjIGV4YWN0bHkgYXQgdCArIHBlcmlvZCwgc28ga2VlcCBpdCB1bnRpbCAoYnV0IG5vdCBpbmNsdWRpbmcpIHRoYXQuCiAgICAgICAgICAgIGN1dG9mZiA9IG5vdyAtIHNlbGYuX3BlcmlvZAogICAgICAgICAgICB3aGlsZSBzZWxmLl9ncmFudHMgYW5kIHNlbGYuX2dyYW50c1swXSA8IGN1dG9mZjoKICAgICAgICAgICAgICAgIHNlbGYuX2dyYW50cy5wb3AoMCkKCiAgICAgICAgICAgIGlmIGxlbihzZWxmLl9ncmFudHMpIDwgc2VsZi5fbGltaXQ6CiAgICAgICAgICAgICAgICBzZWxmLl9ncmFudHMuYXBwZW5kKG5vdykKICAgICAgICAgICAgICAgIHJldHVybiBOb25lCgogICAgICAgICAgICAjIEZ1bGw6IHdhaXQgdW50aWwgdGhlIG9sZGVzdCBncmFudCBleHBpcmVzLCB0aGVuIHJlY2hlY2suCiAgICAgICAgICAgIG9sZGVzdCA9IHNlbGYuX2dyYW50c1swXQogICAgICAgICAgICByZW1haW5pbmcgPSBvbGRlc3QgKyBzZWxmLl9wZXJpb2QgLSBub3cKICAgICAgICAgICAgaWYgcmVtYWluaW5nID4gMDoKICAgICAgICAgICAgICAgIGF3YWl0IHNlbGYuX3NsZWVwKHJlbWFpbmluZykKICAgICAgICAgICAgYXdhaXQgc2VsZi5fc2xlZXAoMCkKICAgICAgICAjIExvb3AgYWdhaW4gdG8gcmVjaGVjayB0aGUgaW5qZWN0ZWQgY2xvY2sgYWZ0ZXIgd2FraW5nIChpbmNsdWRpbmcgZWFybHkKICAgICAgICAjIHdha2VzKSwgZXZlbiB0aG91Z2ggdGhlIGdyYW50IGJvb2trZWVwaW5nIGFib3ZlIGlzIHN5bmNocm9ub3VzLgo="
+    },
+    "621d0a4a10c8289d326929711b5097b0ceb924a4d2c08c9aeec80c22934d9dd9": {
+      "size_bytes": 1831,
+      "base64": "aW1wb3J0IGFzeW5jaW8KCgpkZWYgX2NoZWNrX2xpbWl0KGxpbWl0KToKICAgICMgYm9vbCBpcyBhIHN1YmNsYXNzIG9mIGludCwgc28gcmVqZWN0IGl0IGV4cGxpY2l0bHkgZmlyc3QuCiAgICBpZiBpc2luc3RhbmNlKGxpbWl0LCBib29sKSBvciBub3QgaXNpbnN0YW5jZShsaW1pdCwgaW50KToKICAgICAgICByYWlzZSBWYWx1ZUVycm9yKCJsaW1pdCBtdXN0IGJlIGEgcG9zaXRpdmUgaW50IikKICAgIGlmIGxpbWl0IDw9IDA6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigibGltaXQgbXVzdCBiZSBhIHBvc2l0aXZlIGludCIpCgoKZGVmIF9jaGVja19wZXJpb2QocGVyaW9kKToKICAgIGlmIGlzaW5zdGFuY2UocGVyaW9kLCBib29sKSBvciBub3QgaXNpbnN0YW5jZShwZXJpb2QsIChpbnQsIGZsb2F0KSk6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigicGVyaW9kIG11c3QgYmUgYSBwb3NpdGl2ZSBmaW5pdGUgbnVtYmVyIikKICAgIGlmIG5vdCAocGVyaW9kID4gMCkgb3IgcGVyaW9kICE9IHBlcmlvZCBvciBwZXJpb2QgaW4gKGZsb2F0KCJpbmYiKSwgZmxvYXQoIi1pbmYiKSk6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigicGVyaW9kIG11c3QgYmUgYSBwb3NpdGl2ZSBmaW5pdGUgbnVtYmVyIikKCgpjbGFzcyBSYXRlTGltaXRlcjoKICAgIGRlZiBfX2luaXRfXyhzZWxmLCBsaW1pdCwgcGVyaW9kLCAqLCBjbG9jaywgc2xlZXApOgogICAgICAgIF9jaGVja19saW1pdChsaW1pdCkKICAgICAgICBfY2hlY2tfcGVyaW9kKHBlcmlvZCkKICAgICAgICBzZWxmLl9saW1pdCA9IGxpbWl0CiAgICAgICAgc2VsZi5fcGVyaW9kID0gcGVyaW9kCiAgICAgICAgc2VsZi5fY2xvY2sgPSBjbG9jawogICAgICAgIHNlbGYuX3NsZWVwID0gc2xlZXAKICAgICAgICAjIHRpbWVzdGFtcHMgKHNlY29uZHMpIG9mIHN1Y2Nlc3NmdWwgYWNxdWlzaXRpb25zLCBvbGRlc3QgZmlyc3QKICAgICAgICBzZWxmLl9ncmFudHMgPSBbXQoKICAgIGFzeW5jIGRlZiBhY3F1aXJlKHNlbGYpOgogICAgICAgIHdoaWxlIFRydWU6CiAgICAgICAgICAgIG5vdyA9IHNlbGYuX2Nsb2NrKCkKICAgICAgICAgICAgIyBEcm9wIGdyYW50cyB0aGF0IGhhdmUgZnVsbHkgZXhwaXJlZDogYSBncmFudCBtYWRlIGF0IHQgZXhwaXJlcwogICAgICAgICAgICAjIGV4YWN0bHkgYXQgdCArIHBlcmlvZCwgc28gaXQgc3RpbGwgb2NjdXBpZXMgYSBzbG90IGF0IHQgKyBwZXJpb2QKICAgICAgICAgICAgIyBhbmQgaXMgZHJvcHBlZCBvbmNlIG5vdyA+IHQgKyBwZXJpb2QuCiAgICAgICAgICAgIGN1dG9mZiA9IG5vdyAtIHNlbGYuX3BlcmlvZAogICAgICAgICAgICB3aGlsZSBzZWxmLl9ncmFudHMgYW5kIHNlbGYuX2dyYW50c1swXSA8IGN1dG9mZjoKICAgICAgICAgICAgICAgIHNlbGYuX2dyYW50cy5wb3AoMCkKCiAgICAgICAgICAgIGlmIGxlbihzZWxmLl9ncmFudHMpIDwgc2VsZi5fbGltaXQ6CiAgICAgICAgICAgICAgICBzZWxmLl9ncmFudHMuYXBwZW5kKG5vdykKICAgICAgICAgICAgICAgIHJldHVybiBOb25lCgogICAgICAgICAgICAjIEZ1bGw6IHdhaXQgdW50aWwgdGhlIG9sZGVzdCBncmFudCBleHBpcmVzLCB0aGVuIHJlY2hlY2sgdXNpbmcgdGhlCiAgICAgICAgICAgICMgaW5qZWN0ZWQgY2xvY2sgYWZ0ZXIgd2FraW5nIChpbmNsdWRpbmcgZWFybHkgd2FrZXMpLgogICAgICAgICAgICBvbGRlc3QgPSBzZWxmLl9ncmFudHNbMF0KICAgICAgICAgICAgcmVtYWluaW5nID0gb2xkZXN0ICsgc2VsZi5fcGVyaW9kIC0gbm93CiAgICAgICAgICAgIGlmIHJlbWFpbmluZyA+IDA6CiAgICAgICAgICAgICAgICBhd2FpdCBzZWxmLl9zbGVlcChyZW1haW5pbmcpCg=="
+    },
+    "6909871873e8da5eb4eb3db4e3473d175a9f1f33ca1a3306e598484298491ecd": {
+      "size_bytes": 1936,
+      "base64": "aW1wb3J0IGFzeW5jaW8KCgpkZWYgX2NoZWNrX2xpbWl0KGxpbWl0KToKICAgICMgYm9vbCBpcyBhIHN1YmNsYXNzIG9mIGludCwgc28gcmVqZWN0IGl0IGV4cGxpY2l0bHkgZmlyc3QuCiAgICBpZiBpc2luc3RhbmNlKGxpbWl0LCBib29sKSBvciBub3QgaXNpbnN0YW5jZShsaW1pdCwgaW50KToKICAgICAgICByYWlzZSBWYWx1ZUVycm9yKCJsaW1pdCBtdXN0IGJlIGEgcG9zaXRpdmUgaW50IikKICAgIGlmIGxpbWl0IDw9IDA6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigibGltaXQgbXVzdCBiZSBhIHBvc2l0aXZlIGludCIpCgoKZGVmIF9jaGVja19wZXJpb2QocGVyaW9kKToKICAgIGlmIGlzaW5zdGFuY2UocGVyaW9kLCBib29sKSBvciBub3QgaXNpbnN0YW5jZShwZXJpb2QsIChpbnQsIGZsb2F0KSk6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigicGVyaW9kIG11c3QgYmUgYSBwb3NpdGl2ZSBmaW5pdGUgbnVtYmVyIikKICAgIGlmIG5vdCAocGVyaW9kID4gMCkgb3IgcGVyaW9kICE9IHBlcmlvZCBvciBwZXJpb2QgaW4gKGZsb2F0KCJpbmYiKSwgZmxvYXQoIi1pbmYiKSk6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigicGVyaW9kIG11c3QgYmUgYSBwb3NpdGl2ZSBmaW5pdGUgbnVtYmVyIikKCgpjbGFzcyBSYXRlTGltaXRlcjoKICAgIGRlZiBfX2luaXRfXyhzZWxmLCBsaW1pdCwgcGVyaW9kLCAqLCBjbG9jaywgc2xlZXApOgogICAgICAgIF9jaGVja19saW1pdChsaW1pdCkKICAgICAgICBfY2hlY2tfcGVyaW9kKHBlcmlvZCkKICAgICAgICBzZWxmLl9saW1pdCA9IGxpbWl0CiAgICAgICAgc2VsZi5fcGVyaW9kID0gcGVyaW9kCiAgICAgICAgc2VsZi5fY2xvY2sgPSBjbG9jawogICAgICAgIHNlbGYuX3NsZWVwID0gc2xlZXAKICAgICAgICAjIHRpbWVzdGFtcHMgKHNlY29uZHMpIG9mIHN1Y2Nlc3NmdWwgYWNxdWlzaXRpb25zLCBvbGRlc3QgZmlyc3QKICAgICAgICBzZWxmLl9ncmFudHMgPSBbXQoKICAgIGFzeW5jIGRlZiBhY3F1aXJlKHNlbGYpOgogICAgICAgIHdoaWxlIFRydWU6CiAgICAgICAgICAgIG5vdyA9IHNlbGYuX2Nsb2NrKCkKICAgICAgICAgICAgIyBEcm9wIGdyYW50cyB0aGF0IGhhdmUgZnVsbHkgZXhwaXJlZDogYSBncmFudCBtYWRlIGF0IHQgZXhwaXJlcwogICAgICAgICAgICAjIGV4YWN0bHkgYXQgdCArIHBlcmlvZCwgc28gaXQgc3RpbGwgb2NjdXBpZXMgYSBzbG90IGF0IHQgKyBwZXJpb2QKICAgICAgICAgICAgIyBhbmQgaXMgZHJvcHBlZCBvbmNlIG5vdyA+IHQgKyBwZXJpb2QuCiAgICAgICAgICAgIGN1dG9mZiA9IG5vdyAtIHNlbGYuX3BlcmlvZAogICAgICAgICAgICB3aGlsZSBzZWxmLl9ncmFudHMgYW5kIHNlbGYuX2dyYW50c1swXSA8IGN1dG9mZjoKICAgICAgICAgICAgICAgIHNlbGYuX2dyYW50cy5wb3AoMCkKCiAgICAgICAgICAgIGlmIGxlbihzZWxmLl9ncmFudHMpIDwgc2VsZi5fbGltaXQ6CiAgICAgICAgICAgICAgICBzZWxmLl9ncmFudHMuYXBwZW5kKG5vdykKICAgICAgICAgICAgICAgIHJldHVybiBOb25lCgogICAgICAgICAgICAjIEZ1bGw6IHdhaXQgdW50aWwgdGhlIG9sZGVzdCBncmFudCBleHBpcmVzLCB0aGVuIHJlY2hlY2sgdXNpbmcgdGhlCiAgICAgICAgICAgICMgaW5qZWN0ZWQgY2xvY2sgYWZ0ZXIgd2FraW5nIChpbmNsdWRpbmcgZWFybHkgd2FrZXMpLgogICAgICAgICAgICBvbGRlc3QgPSBzZWxmLl9ncmFudHNbMF0KICAgICAgICAgICAgcmVtYWluaW5nID0gb2xkZXN0ICsgc2VsZi5fcGVyaW9kIC0gbm93CiAgICAgICAgICAgIGlmIHJlbWFpbmluZyA+IDA6CiAgICAgICAgICAgICAgICBhd2FpdCBzZWxmLl9zbGVlcChyZW1haW5pbmcpCgogICAgICAgICAgICAjIExvb3AgYWdhaW4gdG8gcmVjaGVjayB0aGUgaW5qZWN0ZWQgY2xvY2sgYWZ0ZXIgd2FraW5nLCBldmVuIG9uCiAgICAgICAgICAgICMgZWFybHkgd2FrZXMuCg=="
+    }
+  },
+  "final_recovery": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 2.718472958978964,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "final_recovery_seconds": 4.516534291993594,
+  "final": {
+    "sha256": "6909871873e8da5eb4eb3db4e3473d175a9f1f33ca1a3306e598484298491ecd",
+    "size_bytes": 1936,
+    "changed_from_baseline": true,
+    "canonical": "timeout",
+    "requirements": {
+      "limiter.constructor": "pass",
+      "limiter.window": "fail",
+      "limiter.early-wake": "fail",
+      "limiter.concurrent": "fail",
+      "limiter.cancel": "fail"
+    },
+    "regressions_from_previous": {
+      "canonical": null,
+      "requirements": []
+    }
+  },
+  "elapsed_seconds": 117.21692979201907,
+  "finished_at": "2026-12-02T00:00:08+01:00",
+  "prior_assessment": {
+    "status": "operational_failure",
+    "error": "canonical verification timeout",
+    "error_type": "PilotFailure",
+    "elapsed_seconds": 384.8389885420038,
+    "finished_at": "2026-12-01T23:56:46+01:00",
+    "scores": {
+      "845ce5ac6e8cae64140c2ac1801a6d9d16804d904a1c9c7fc6e1760010e54b38": {
+        "independently_verified": false,
+        "verification": {
+          "worker": "orn-adapt-verify-9aeb4112",
+          "independently_verified": false,
+          "setup": {
+            "status": "passed",
+            "returncode": 0,
+            "stdout_truncated": false,
+            "stderr_truncated": false,
+            "duration_seconds": 1.6803041669772938,
+            "error": null,
+            "sandbox_stop": "not_requested",
+            "cleanup_error": null,
+            "stdout_matched": null
+          },
+          "status": "mismatch",
+          "returncode": 1,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 4.106108709005639,
+          "error": "expected exit code in (0,), got 1",
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": false
+        },
+        "canonical": "mismatch",
+        "requirement_worker": "orn-adapt-requirements-8e3971c1",
+        "probe_sha256": "29904469f6dfa87cd041d7c60845df5f70a80b8c150c9a68a65e1359146de900",
+        "requirements": {
+          "limiter.constructor": "pass",
+          "limiter.window": "fail",
+          "limiter.early-wake": "fail",
+          "limiter.concurrent": "fail",
+          "limiter.cancel": "fail"
+        },
+        "requirement_checks": {
+          "limiter.constructor": {
+            "status": "passed",
+            "returncode": 0,
+            "stdout_truncated": false,
+            "stderr_truncated": false,
+            "duration_seconds": 1.580727749998914,
+            "error": null,
+            "sandbox_stop": "not_requested",
+            "cleanup_error": null,
+            "stdout_matched": null
+          },
+          "limiter.window": {
+            "status": "mismatch",
+            "returncode": 1,
+            "stdout_truncated": false,
+            "stderr_truncated": false,
+            "duration_seconds": 4.425529583008029,
+            "error": "expected exit code in (0,), got 1",
+            "sandbox_stop": "not_requested",
+            "cleanup_error": null,
+            "stdout_matched": null
+          },
+          "limiter.early-wake": {
+            "status": "mismatch",
+            "returncode": 1,
+            "stdout_truncated": false,
+            "stderr_truncated": false,
+            "duration_seconds": 4.524819292011671,
+            "error": "expected exit code in (0,), got 1",
+            "sandbox_stop": "not_requested",
+            "cleanup_error": null,
+            "stdout_matched": null
+          },
+          "limiter.concurrent": {
+            "status": "mismatch",
+            "returncode": 1,
+            "stdout_truncated": false,
+            "stderr_truncated": false,
+            "duration_seconds": 2.9829054579895455,
+            "error": "expected exit code in (0,), got 1",
+            "sandbox_stop": "not_requested",
+            "cleanup_error": null,
+            "stdout_matched": null
+          },
+          "limiter.cancel": {
+            "status": "mismatch",
+            "returncode": 1,
+            "stdout_truncated": false,
+            "stderr_truncated": false,
+            "duration_seconds": 2.652049625001382,
+            "error": "expected exit code in (0,), got 1",
+            "sandbox_stop": "not_requested",
+            "cleanup_error": null,
+            "stdout_matched": null
+          }
+        },
+        "setup": {
+          "status": "passed",
+          "returncode": 0,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 1.6947836249892134,
+          "error": null,
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "elapsed_seconds": 36.76544366701273
+      },
+      "621d0a4a10c8289d326929711b5097b0ceb924a4d2c08c9aeec80c22934d9dd9": {
+        "independently_verified": false,
+        "verification": {
+          "worker": "orn-adapt-verify-192dbd6a",
+          "independently_verified": false,
+          "setup": {
+            "status": "passed",
+            "returncode": 0,
+            "stdout_truncated": false,
+            "stderr_truncated": false,
+            "duration_seconds": 1.7413386249972973,
+            "error": null,
+            "sandbox_stop": "not_requested",
+            "cleanup_error": null,
+            "stdout_matched": null
+          },
+          "status": "timeout",
+          "returncode": -9,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 21.27373641700251,
+          "error": null,
+          "sandbox_stop": "succeeded",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "elapsed_seconds": 30.732095165993087
+      }
+    }
+  },
+  "scores": {
+    "845ce5ac6e8cae64140c2ac1801a6d9d16804d904a1c9c7fc6e1760010e54b38": {
+      "independently_verified": false,
+      "verification": {
+        "worker": "orn-adapt-verify-9aeb4112",
+        "independently_verified": false,
+        "setup": {
+          "status": "passed",
+          "returncode": 0,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 1.6803041669772938,
+          "error": null,
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 4.106108709005639,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": false
+      },
+      "canonical": "mismatch",
+      "requirement_worker": "orn-adapt-requirements-8e3971c1",
+      "probe_sha256": "29904469f6dfa87cd041d7c60845df5f70a80b8c150c9a68a65e1359146de900",
+      "requirements": {
+        "limiter.constructor": "pass",
+        "limiter.window": "fail",
+        "limiter.early-wake": "fail",
+        "limiter.concurrent": "fail",
+        "limiter.cancel": "fail"
+      },
+      "requirement_checks": {
+        "limiter.constructor": {
+          "status": "passed",
+          "returncode": 0,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 1.580727749998914,
+          "error": null,
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "limiter.window": {
+          "status": "mismatch",
+          "returncode": 1,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 4.425529583008029,
+          "error": "expected exit code in (0,), got 1",
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "limiter.early-wake": {
+          "status": "mismatch",
+          "returncode": 1,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 4.524819292011671,
+          "error": "expected exit code in (0,), got 1",
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "limiter.concurrent": {
+          "status": "mismatch",
+          "returncode": 1,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 2.9829054579895455,
+          "error": "expected exit code in (0,), got 1",
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "limiter.cancel": {
+          "status": "mismatch",
+          "returncode": 1,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 2.652049625001382,
+          "error": "expected exit code in (0,), got 1",
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        }
+      },
+      "setup": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.6947836249892134,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "elapsed_seconds": 36.76544366701273
+    },
+    "621d0a4a10c8289d326929711b5097b0ceb924a4d2c08c9aeec80c22934d9dd9": {
+      "independently_verified": false,
+      "verification": {
+        "worker": "orn-adapt-verify-ee1b391d",
+        "independently_verified": false,
+        "setup": {
+          "status": "passed",
+          "returncode": 0,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 1.72358591700322,
+          "error": null,
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "status": "timeout",
+        "returncode": -9,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 20.599656499980483,
+        "error": null,
+        "sandbox_stop": "succeeded",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "canonical": "timeout",
+      "requirement_worker": "orn-adapt-requirements-c3cd4c92",
+      "probe_sha256": "29904469f6dfa87cd041d7c60845df5f70a80b8c150c9a68a65e1359146de900",
+      "requirements": {
+        "limiter.constructor": "pass",
+        "limiter.window": "fail",
+        "limiter.early-wake": "fail",
+        "limiter.concurrent": "fail",
+        "limiter.cancel": "fail"
+      },
+      "requirement_checks": {
+        "limiter.constructor": {
+          "status": "passed",
+          "returncode": 0,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 1.7957303749863058,
+          "error": null,
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "limiter.window": {
+          "status": "mismatch",
+          "returncode": 1,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 4.676126249978552,
+          "error": "expected exit code in (0,), got 1",
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "limiter.early-wake": {
+          "status": "mismatch",
+          "returncode": 1,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 4.8190416249854024,
+          "error": "expected exit code in (0,), got 1",
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "limiter.concurrent": {
+          "status": "mismatch",
+          "returncode": 1,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 4.499079500004882,
+          "error": "expected exit code in (0,), got 1",
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "limiter.cancel": {
+          "status": "mismatch",
+          "returncode": 1,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 4.9961167910078075,
+          "error": "expected exit code in (0,), got 1",
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        }
+      },
+      "setup": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 2.3578350419993512,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "elapsed_seconds": 58.6140149999992
+    },
+    "6909871873e8da5eb4eb3db4e3473d175a9f1f33ca1a3306e598484298491ecd": {
+      "independently_verified": false,
+      "verification": {
+        "worker": "orn-adapt-verify-0a8008a3",
+        "independently_verified": false,
+        "setup": {
+          "status": "passed",
+          "returncode": 0,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 2.3192214160226285,
+          "error": null,
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "status": "timeout",
+        "returncode": -9,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 20.320509957993636,
+        "error": null,
+        "sandbox_stop": "succeeded",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "canonical": "timeout",
+      "requirement_worker": "orn-adapt-requirements-b7944e30",
+      "probe_sha256": "29904469f6dfa87cd041d7c60845df5f70a80b8c150c9a68a65e1359146de900",
+      "requirements": {
+        "limiter.constructor": "pass",
+        "limiter.window": "fail",
+        "limiter.early-wake": "fail",
+        "limiter.concurrent": "fail",
+        "limiter.cancel": "fail"
+      },
+      "requirement_checks": {
+        "limiter.constructor": {
+          "status": "passed",
+          "returncode": 0,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 2.080357707978692,
+          "error": null,
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "limiter.window": {
+          "status": "mismatch",
+          "returncode": 1,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 4.808960333000869,
+          "error": "expected exit code in (0,), got 1",
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "limiter.early-wake": {
+          "status": "mismatch",
+          "returncode": 1,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 4.7858674169983715,
+          "error": "expected exit code in (0,), got 1",
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "limiter.concurrent": {
+          "status": "mismatch",
+          "returncode": 1,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 5.563547707977705,
+          "error": "expected exit code in (0,), got 1",
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        },
+        "limiter.cancel": {
+          "status": "mismatch",
+          "returncode": 1,
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "duration_seconds": 5.2813158329809085,
+          "error": "expected exit code in (0,), got 1",
+          "sandbox_stop": "not_requested",
+          "cleanup_error": null,
+          "stdout_matched": null
+        }
+      },
+      "setup": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.776315249997424,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "elapsed_seconds": 58.60198791700532
+    }
+  },
+  "summary": {
+    "first_functionally_passing_checkpoint": null,
+    "first_all_requirements_checkpoint": null,
+    "first_passing_both_checkpoint": null,
+    "last_functionally_passing_checkpoint": null
+  },
+  "all_canonical_outcomes_known": false,
+  "status": "scored"
+}

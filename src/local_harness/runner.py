@@ -7,7 +7,7 @@ import time
 from contextlib import closing
 from dataclasses import dataclass, field
 from threading import Event
-from typing import Literal
+from typing import Literal, Protocol
 
 from .budget import (
     CONTEXT_BUDGETS,
@@ -20,7 +20,12 @@ from .budget import (
     exhausted_budget,
 )
 from .events import MALFORMED_USAGE, EventParser, RunEvents
-from .preflight import PreflightError, client_env, inspect_sandbox
+from .preflight import (
+    PreflightError,
+    check_sandbox_identity,
+    client_env,
+    inspect_sandbox,
+)
 from .process import (
     Cancelled,
     DeadlineExpired,
@@ -55,6 +60,7 @@ class RunnerConfig:
     model: str = "ollama/ornith-1.5:9b"
     timeout_seconds: float = 300.0
     budgets: BudgetLimits = field(default_factory=BudgetLimits)
+    sandbox_id: str | None = None
 
     def __post_init__(self) -> None:
         if not math.isfinite(self.timeout_seconds) or self.timeout_seconds <= 0:
@@ -83,10 +89,25 @@ class RunResult:
     exhausted_budget: ExhaustedBudget | None = None
     unavailable_budget: UnavailableBudget | None = None
     budget_enforcement_seconds: float | None = None
+    sandbox_id: str | None = None
 
 
 class _BudgetStop(Exception):
     pass
+
+
+class SessionObserver(Protocol):
+    """Trusted benchmark instrumentation started after sandbox preflight.
+
+    Record observers must treat the parser state as read-only and return promptly.
+    The benchmark owns observer cleanup.
+    """
+
+    def start(self, deadline: float) -> None: ...
+
+    def observe(self, events: RunEvents) -> None: ...
+
+    def stop_collecting(self) -> None: ...
 
 
 def _protocol_failure(events: RunEvents) -> TerminationReason | None:
@@ -130,6 +151,7 @@ def run(
     execution_deadline: float | None = None,
     prior_task_generated_tokens: int = 0,
     observe_only: bool = False,
+    session_observer: SessionObserver | None = None,
 ) -> RunResult:
     """Run one session. Observation mode leaves protocol and budget enforcement off."""
     if not prompt.strip() or "\0" in prompt:
@@ -146,6 +168,10 @@ def run(
     if execution_deadline is not None:
         deadline = min(deadline, execution_deadline)
     env = client_env()
+
+    def check_identity(cleanup_deadline: float) -> None:
+        check_sandbox_identity(config.sandbox, result.sandbox_id, cleanup_deadline, env)
+
     proc = None
     abort = True
     stderr = bytearray()
@@ -181,7 +207,15 @@ def run(
             result.budget_enforcement_seconds = time.monotonic() - start
             raise _BudgetStop
 
-    parser = EventParser(result.events, enforce_after_record)
+    def after_record() -> None:
+        enforce_after_record()
+        if session_observer is not None:
+            session_observer.observe(result.events)
+
+    parser = EventParser(
+        result.events,
+        enforce_after_record if session_observer is None else after_record,
+    )
     stage: TerminationReason = "preflight_error"
     try:
         remaining(deadline, cancel)
@@ -196,9 +230,17 @@ def run(
             )
             result.budget_enforcement_seconds = time.monotonic() - start
             raise _BudgetStop
-        inspect_sandbox(config.sandbox, deadline, cancel, env)
+        result.sandbox_id = inspect_sandbox(
+            config.sandbox, deadline, cancel, env, config.sandbox_id
+        )
         remaining(deadline, cancel)
         stage = "launch_error"
+        if session_observer is not None:
+            session_observer.start(deadline)
+            check_sandbox_identity(
+                config.sandbox, result.sandbox_id, deadline, env, cancel
+            )
+            remaining(deadline, cancel)
         proc = subprocess.Popen(
             [
                 "sbx",
@@ -279,10 +321,20 @@ def run(
         )
     finally:
         if proc is not None:
+            observer_error = None
+            if session_observer is not None:
+                try:
+                    session_observer.stop_collecting()
+                except (OSError, RuntimeError, ValueError, KeyboardInterrupt) as exc:
+                    observer_error = (
+                        f"observer shutdown: {(str(exc) or type(exc).__name__)[:256]}"
+                    )
             # Close failures matter even after clean EOF. Attempt both closes.
             errors = []
             if abort:
-                result.sandbox_stop, errors = stop_and_reap(proc, config.sandbox, env)
+                result.sandbox_stop, errors = stop_and_reap(
+                    proc, config.sandbox, env, check_identity
+                )
                 try:
                     _stderr_tail(proc, stderr, result)
                 except (OSError, ValueError) as exc:
@@ -303,9 +355,11 @@ def run(
                     "cancelled",
                 ):
                     result.sandbox_stop, errors = stop_and_reap(
-                        proc, config.sandbox, env
+                        proc, config.sandbox, env, check_identity
                     )
             errors.extend(close_errors)
+            if observer_error:
+                errors.append(observer_error)
             result.cleanup_error = "; ".join(errors) or None
             result.returncode = proc.returncode
         if (

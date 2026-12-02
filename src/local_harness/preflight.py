@@ -8,7 +8,7 @@ from pathlib import Path
 from threading import Event
 from typing import TypeGuard
 
-from .json_data import json_object
+from .json_data import json_object, json_value
 from .process import chunks, close_pipes, kill_and_reap, remaining
 
 MAX_REPORT = 1024 * 1024
@@ -17,6 +17,8 @@ RUNTIME_DIR = (
     / "Library/Application Support/com.docker.sandboxes/sandboxes/sandboxd/runtimes"
 )
 VERSION = "v0.55.0"
+SANDBOX_NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9.-]{0,61}[a-zA-Z0-9]")
+SANDBOX_ID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
 
 
 class PreflightError(Exception):
@@ -127,9 +129,7 @@ def _credential_free_source_workload(spec: dict[str, object], report: dict) -> b
     )
 
 
-def inspect_sandbox(
-    name: str, deadline: float, cancel: Event | None, env: dict[str, str]
-) -> None:
+def check_daemon_environment() -> None:
     if any(
         os.environ.get(key)
         for key in ("DOCKER_SANDBOXES_API", "SANDBOXES_STORAGE_ROOT", "XDG_CONFIG_HOME")
@@ -137,11 +137,105 @@ def inspect_sandbox(
         raise PreflightError(
             "unsupported custom daemon endpoint or configuration location"
         )
-    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.-]{0,61}[a-zA-Z0-9]", name):
-        raise PreflightError("invalid local sandbox name")
+
+
+def inventory_identity(raw: bytes, name: str) -> str | None:
+    try:
+        report = json_value(raw)
+    except (ValueError, RecursionError) as exc:
+        raise PreflightError("unrecognized sandbox inventory") from exc
+    if not isinstance(report, list):
+        raise PreflightError("unrecognized sandbox inventory")
+    names: dict[str, str] = {}
+    ids: set[str] = set()
+    for row in report:
+        if not isinstance(row, dict):
+            raise PreflightError("unrecognized sandbox inventory entry")
+        worker, worker_id = row.get("name"), row.get("id")
+        if (
+            not isinstance(worker, str)
+            or not worker
+            or not isinstance(worker_id, str)
+            or not SANDBOX_ID.fullmatch(worker_id)
+        ):
+            raise PreflightError("invalid name or immutable ID in sandbox inventory")
+        if worker in names or worker_id in ids:
+            raise PreflightError("ambiguous sandbox inventory")
+        names[worker] = worker_id
+        ids.add(worker_id)
+    return names.get(name)
+
+
+def _check_cli_version(
+    deadline: float, cancel: Event | None, env: dict[str, str]
+) -> None:
     version = _read_cli(["version"], deadline, cancel, env).split()
     if version[:3] != [b"sbx", b"version", VERSION.encode()]:
         raise PreflightError("unsupported sbx CLI version")
+
+
+def _match_inventory_identity(
+    name: str,
+    expected_id: str,
+    deadline: float,
+    cancel: Event | None,
+    env: dict[str, str],
+) -> None:
+    worker_id = inventory_identity(
+        _read_cli(["ls", "--json"], deadline, cancel, env), name
+    )
+    if worker_id != expected_id:
+        raise PreflightError("sandbox identity is unresolved or no longer matches")
+
+
+def check_sandbox_identity(
+    name: str,
+    expected_id: str | None,
+    deadline: float,
+    env: dict[str, str],
+    cancel: Event | None = None,
+) -> None:
+    """Check a recorded identity before a name-based operation."""
+    check_daemon_environment()
+    if not SANDBOX_NAME.fullmatch(name) or not valid_sandbox_id(expected_id):
+        raise PreflightError("sandbox identity was not recorded")
+    _check_cli_version(deadline, cancel, env)
+    _match_inventory_identity(name, expected_id, deadline, cancel, env)
+
+
+def valid_sandbox_id(value: object) -> TypeGuard[str]:
+    return isinstance(value, str) and SANDBOX_ID.fullmatch(value) is not None
+
+
+def inspect_sandbox(
+    name: str,
+    deadline: float,
+    cancel: Event | None,
+    env: dict[str, str],
+    expected_id: str | None = None,
+) -> str:
+    return inspect_sandbox_report(name, deadline, cancel, env, expected_id=expected_id)[
+        "id"
+    ]
+
+
+def inspect_sandbox_report(
+    name: str,
+    deadline: float,
+    cancel: Event | None,
+    env: dict[str, str],
+    *,
+    provisioning: bool = False,
+    expected_id: str | None = None,
+) -> dict:
+    check_daemon_environment()
+    if not SANDBOX_NAME.fullmatch(name):
+        raise PreflightError("invalid local sandbox name")
+    if expected_id is not None and not valid_sandbox_id(expected_id):
+        raise PreflightError("invalid recorded sandbox identity")
+    _check_cli_version(deadline, cancel, env)
+    if expected_id is not None:
+        _match_inventory_identity(name, expected_id, deadline, cancel, env)
 
     report = json_object(
         _read_cli(["inspect", name, "--format", "json"], deadline, cancel, env)
@@ -177,6 +271,12 @@ def inspect_sandbox(
         "uptime",  # Reported for running sandboxes on v0.55.0.
         "effective_working_dir",
     }
+    if provisioning:
+        # A newly created v0.55.0 workload can omit these fields before its
+        # first boot. The exact static-empty saved MCP spec is still mandatory.
+        for field in ("mcp_mode", "mcp_servers"):
+            if field not in report:
+                del expected[field]
     if (
         not _matches(report, expected)
         or report.keys() - known
@@ -187,10 +287,11 @@ def inspect_sandbox(
         )
         or type(report.get("mcp_gateway")) is not bool
         or report.get("state") not in ("running", "stopped")
-        or not isinstance(report.get("id"), str)
-        or not report["id"]
+        or not valid_sandbox_id(report.get("id"))
     ):
         raise PreflightError("unsafe or unsupported sbx inspect report")
+    if expected_id is not None and report["id"] != expected_id:
+        raise PreflightError("sandbox identity changed during inspection")
 
     # inspect does not expose custom creation environment or shared skills mode.
     # This is a version-specific, read-only dependency on the daemon's saved spec.
@@ -255,3 +356,4 @@ def inspect_sandbox(
         }
         if inventory.keys() != empty.keys() or not _matches(inventory, empty):
             raise PreflightError("nonempty or unrecognized credential inventory")
+    return report

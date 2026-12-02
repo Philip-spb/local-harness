@@ -1,0 +1,349 @@
+{
+  "case": "csv-parser",
+  "snapshot": "C",
+  "arm": "B",
+  "order": 2,
+  "started_at": "2026-12-01T22:36:54+01:00",
+  "independently_verified": false,
+  "workers": {
+    "orn-adapt-targeted-b7ff54b5": {
+      "role": "targeted",
+      "created": true,
+      "final_state": "stopped"
+    },
+    "orn-adapt-verify-0280deb7": {
+      "role": "verify",
+      "created": true,
+      "final_state": "stopped"
+    },
+    "orn-adapt-requirements-527f3d6b": {
+      "role": "requirements",
+      "created": true,
+      "final_state": "stopped"
+    }
+  },
+  "snapshot_sha256": "c5c1347c38728545f795827464ccce13244f0676ba07fdaaa040352be32a0a59",
+  "before": {
+    "verification": {
+      "worker": "orn-adapt-verify-8e9913e7",
+      "independently_verified": false,
+      "setup": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.4191467499767896,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "status": "mismatch",
+      "returncode": 1,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 1.8946459169965237,
+      "error": "expected exit code in (0,), got 1",
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": false
+    },
+    "canonical": "mismatch",
+    "requirement_worker": "orn-adapt-requirements-62241635",
+    "probe_sha256": "32258b937dbcd3f6809fc4227bca95a4f607ca60d5ed834ad1afd24eed406454",
+    "requirements": {
+      "csv.header": "fail",
+      "csv.records": "pass",
+      "csv.strict": "fail",
+      "csv.width": "pass",
+      "csv.sku": "pass",
+      "csv.quantity": "fail"
+    },
+    "requirement_checks": {
+      "csv.header": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.824270124983741,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "csv.records": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.6298887920274865,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "csv.strict": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.6592503749998286,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "csv.width": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.8390573750075419,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "csv.sku": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.9599500829936005,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "csv.quantity": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.4877699589997064,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      }
+    },
+    "setup": {
+      "status": "passed",
+      "returncode": 0,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 1.5092262919934,
+      "error": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": null
+    }
+  },
+  "thinking": false,
+  "correction_seconds": 300,
+  "limits": {
+    "context_window": 49152,
+    "context_soft_limit": 49152,
+    "max_steps": 64,
+    "max_attempt_generated_tokens": 8192,
+    "max_task_generated_tokens": 8192
+  },
+  "agent_worker": "orn-adapt-targeted-b7ff54b5",
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 2.0438069170049857,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "prompt_sha256": "73a2fbdc5ccce01b691a6982c1bdc40e6fd5ae4dc599e76861db4c56e7562a2f",
+  "termination_reason": "timeout",
+  "timeout": true,
+  "normal_protocol_completion": false,
+  "protocol_complete": false,
+  "returncode": -9,
+  "agent_seconds": 302.0947250839963,
+  "agent_steps": 14,
+  "usage": {
+    "observed_steps": 14,
+    "latest_context_estimate": 12876,
+    "peak_context_estimate": 12876,
+    "steps_with_context_estimate": 14,
+    "generated_tokens": 4398,
+    "observed_generated_tokens": 4398,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "finish_reason": null,
+  "tool_errors": 2,
+  "tool_calls": 15,
+  "generated_tokens": 4398,
+  "budget_unavailable": null,
+  "budget_exhausted": null,
+  "sandbox_stop": "succeeded",
+  "cleanup_error": null,
+  "protocol_error": null,
+  "invalid_records": 0,
+  "recovery": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 2.9072141249780543,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "first_edit_seconds": 157.564,
+  "first_edit_basis": "completed OpenCode write/edit tool timestamp",
+  "edit_evidence": {
+    "recovery": {
+      "status": "passed",
+      "returncode": 0,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 1.9869295000098646,
+      "error": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": null
+    },
+    "trace": {
+      "first_direct_edit_s": 157.564,
+      "last_direct_edit_s": 157.564,
+      "source_mtime_s": 157.559,
+      "source_sha256": "94486f59a7c10d5a09784335ba1c74cae1f13da6c64f1e874e5450225581d812",
+      "source_syntax_valid": true,
+      "truncated": false
+    },
+    "reasoning_parts": 0,
+    "shell_failures": 3
+  },
+  "artifact_changed": true,
+  "artifact_sha256": "94486f59a7c10d5a09784335ba1c74cae1f13da6c64f1e874e5450225581d812",
+  "after": {
+    "verification": {
+      "worker": "orn-adapt-verify-0280deb7",
+      "independently_verified": false,
+      "setup": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 2.1145607919897884,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "status": "mismatch",
+      "returncode": 1,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 2.262598416011315,
+      "error": "expected exit code in (0,), got 1",
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": false
+    },
+    "canonical": "mismatch",
+    "requirement_worker": "orn-adapt-requirements-527f3d6b",
+    "probe_sha256": "32258b937dbcd3f6809fc4227bca95a4f607ca60d5ed834ad1afd24eed406454",
+    "requirements": {
+      "csv.header": "fail",
+      "csv.records": "pass",
+      "csv.strict": "pass",
+      "csv.width": "pass",
+      "csv.sku": "pass",
+      "csv.quantity": "pass"
+    },
+    "requirement_checks": {
+      "csv.header": {
+        "status": "mismatch",
+        "returncode": 1,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 2.109174457989866,
+        "error": "expected exit code in (0,), got 1",
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "csv.records": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.643921415990917,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "csv.strict": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.746820166008547,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "csv.width": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.9980887910060119,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "csv.sku": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.4422967089922167,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "csv.quantity": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.6580284590017982,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      }
+    },
+    "setup": {
+      "status": "passed",
+      "returncode": 0,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 2.0709672090015374,
+      "error": null,
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": null
+    }
+  },
+  "successful_correction": false,
+  "regressions": [],
+  "status": "scored",
+  "elapsed_seconds": 348.97715658397647,
+  "finished_at": "2026-12-01T22:42:43+01:00"
+}

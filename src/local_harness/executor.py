@@ -203,6 +203,8 @@ class TaskExecutor:
             result.exhausted_budget = agent.exhausted_budget
             result.unavailable_budget = agent.unavailable_budget
             result.history_truncated |= history.agent(agent)
+            if config.sandbox_id is None and agent.sandbox_id is not None:
+                config = replace(config, sandbox_id=agent.sandbox_id)
             attempt = AttemptResult(number, agent)
             result.attempts.append(attempt)
             session = agent.events.session_id

@@ -1,0 +1,42 @@
+{
+  "csv-parser": {
+    "workers": {
+      "orn-adapt-checkpoint-agent-bbe74bff": {
+        "role": "stopped-checkpoint-agent",
+        "final_state": "stopped"
+      }
+    },
+    "inspection": {
+      "status": "mismatch",
+      "returncode": 1,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 2.0920612500049174,
+      "error": "expected exit code in (0,), got 1",
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": null
+    },
+    "stderr_excerpt": "Traceback (most recent call last):\n  File \"<string>\", line 40, in <module>\nsqlite3.OperationalError: no such column: id\n"
+  },
+  "async-rate-limiter": {
+    "workers": {
+      "orn-adapt-checkpoint-agent-73755997": {
+        "role": "stopped-checkpoint-agent",
+        "final_state": "stopped"
+      }
+    },
+    "inspection": {
+      "status": "mismatch",
+      "returncode": 1,
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_seconds": 2.5673023340059444,
+      "error": "expected exit code in (0,), got 1",
+      "sandbox_stop": "not_requested",
+      "cleanup_error": null,
+      "stdout_matched": null
+    },
+    "stderr_excerpt": "Traceback (most recent call last):\n  File \"<string>\", line 40, in <module>\nsqlite3.OperationalError: no such column: id\n"
+  }
+}

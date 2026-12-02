@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "case": "async-rate-limiter",
+  "sandbox": "orn-nothink-async-rate-limiter-d217e7",
+  "model": "ollama/ornith-1.5:9b",
+  "mode": "standalone",
+  "profile": "python-lightweight",
+  "profile_sha256": "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc",
+  "task_sha256": "c69962dc502362efde62cf51e15504183ab4ffa005dcb0d3eded683458b0e356",
+  "starting_files_sha256": "19b5618659b213b269b6ffeb2369e84c341252aa52fe410c0f5eb415d912a771",
+  "status": "timeout",
+  "outcome": "timeout",
+  "error": null,
+  "functional_pass": null,
+  "first_attempt_success": null,
+  "final_success": false,
+  "verification_level": "shared_sandbox",
+  "independently_verified": false,
+  "limits": {
+    "task_timeout_seconds": 300,
+    "agent_timeout_seconds": 270,
+    "attempt_limit": 1,
+    "reactive_budgets_enforced": false,
+    "reactive_budget_targets": {
+      "context_window": 49152,
+      "context_soft_limit": 29000,
+      "max_steps": 12,
+      "max_attempt_generated_tokens": 8192,
+      "max_task_generated_tokens": 8192
+    }
+  },
+  "exhausted_budget": null,
+  "unavailable_budget": null,
+  "duration_seconds": 275.6402201250021,
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 2.254145624989178,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "cleanup": {
+    "status": "succeeded",
+    "returncode": 0
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "agent": {
+        "events": {
+          "session_id": "ses_dcdfc128dffeahqsjDC1b2w1tR",
+          "tool_calls": [
+            {
+              "name": "read",
+              "call_id": "WpRIqR9FqpCtRq7H7ersuiDAGMiYduEP",
+              "status": "completed"
+            },
+            {
+              "name": "read",
+              "call_id": "vnbUlOALymPjzh8GnVRSQ7vEtJHmvVB3",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "d0fa30sxqw3tuQQxdRyItPYSFPP9UKjO",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "WlFHEBgpStsR2PJQkeLJ89mZlW5SxHOY",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "S5Rar61Ds1I8nt7093TvI9p0EBwNOnNz",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "3jSeMTAn3Yslf1ByfOje2kjjKsA7yMG4",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "X6VQBiMrfTXHM64iiRcu4ELgmzggzWTp",
+              "status": "completed"
+            },
+            {
+              "name": "write",
+              "call_id": "Jvlme2j0wJGifiNvN1AnDYh4RH5M7rZm",
+              "status": "completed"
+            },
+            {
+              "name": "shell",
+              "call_id": "sv9YYD90ZHgN7ZBhQGyfbymOL3P6Ube5",
+              "status": "completed"
+            }
+          ],
+          "omitted_tool_calls": 0,
+          "tool_errors": 0,
+          "tokens": {
+            "input": 8221,
+            "output": 3753,
+            "reasoning": 0,
+            "cache_read": 62025,
+            "cache_write": 0
+          },
+          "observed_tokens": {
+            "input": 8221,
+            "output": 3753,
+            "reasoning": 0,
+            "cache_read": 62025,
+            "cache_write": 0
+          },
+          "accepted_steps": 8,
+          "budget_usage": {
+            "observed_steps": 8,
+            "latest_context_estimate": 11256,
+            "peak_context_estimate": 11256,
+            "steps_with_context_estimate": 8,
+            "generated_tokens": 3753,
+            "observed_generated_tokens": 3753,
+            "metric_basis": "opencode_ollama_chat_usage"
+          },
+          "missing_token_fields": [],
+          "malformed_token_fields": [],
+          "finish_reason": null,
+          "agent_error": null,
+          "text_tail": "I'll start by reading the implementation file and smoke check.\n\nThe first check needs to reject bool for int too. Let me fix the validation and add the math import.\n\nI made a mess. Let me rewrite cleanly.\n\nLet me just rewrite from scratch with a clean, correct implementation.\n\nI'm overcomplicating this. Let me think through the contract precisely, then write a clean, correct implementation.\n\n",
+          "invalid_records": 0,
+          "protocol_error": null,
+          "text_truncated": false
+        },
+        "termination_reason": "timeout",
+        "returncode": -9,
+        "protocol_complete": false,
+        "duration_seconds": 273.0732406669995,
+        "stderr_tail": "",
+        "error": null,
+        "sandbox_stop": "succeeded",
+        "cleanup_error": null,
+        "stderr_truncated": false,
+        "budgets": {
+          "context_window": 49152,
+          "context_soft_limit": 29000,
+          "max_steps": 12,
+          "max_attempt_generated_tokens": 8192,
+          "max_task_generated_tokens": 8192
+        },
+        "prior_task_generated_tokens": 0,
+        "exhausted_budget": null,
+        "unavailable_budget": null,
+        "budget_enforcement_seconds": null
+      },
+      "verification": []
+    }
+  ],
+  "attempt_count": 1,
+  "agent_steps": 8,
+  "tool_calls": 9,
+  "tool_errors": 0,
+  "tool_errors_in_completed_sessions": 0,
+  "tokens": {
+    "input": 8221,
+    "output": 3753,
+    "reasoning": 0,
+    "cache_read": 62025,
+    "cache_write": 0
+  },
+  "observed_tokens": {
+    "input": 8221,
+    "output": 3753,
+    "reasoning": 0,
+    "cache_read": 62025,
+    "cache_write": 0
+  },
+  "budget_usage": {
+    "observed_steps": 8,
+    "latest_context_estimate": 11256,
+    "peak_context_estimate": 11256,
+    "steps_with_context_estimate": 8,
+    "generated_tokens": 3753,
+    "observed_generated_tokens": 3753,
+    "metric_basis": "opencode_ollama_chat_usage"
+  },
+  "execution_seconds": 273.0732406669995,
+  "verification_seconds": 0
+}

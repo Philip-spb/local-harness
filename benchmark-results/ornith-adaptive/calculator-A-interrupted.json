@@ -1,0 +1,67 @@
+{
+  "case": "calculator",
+  "arm": "A",
+  "started_at": "2026-12-01T20:22:44+01:00",
+  "sessions": [
+    {
+      "worker": "orn-adapt-initial-14ecca58",
+      "thinking": false,
+      "correction": false,
+      "setup": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.5289877080067527,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "model_residency": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now    \n",
+      "task_start_offset_s": 16.751838333002524,
+      "normal_protocol_completion": false,
+      "duration_seconds": 42.57765525000286,
+      "termination_reason": "cancelled",
+      "returncode": -9,
+      "protocol_complete": false,
+      "protocol_error": null,
+      "invalid_records": 0,
+      "agent_steps": 0,
+      "tool_calls": 0,
+      "tool_errors": 0,
+      "generated_tokens": null,
+      "budget_exhausted": null,
+      "budget_unavailable": null,
+      "cleanup_error": null,
+      "sandbox_stop": "succeeded",
+      "error": null
+    }
+  ],
+  "workers": {
+    "orn-adapt-initial-14ecca58": {
+      "role": "initial",
+      "created": true,
+      "final_state": "stopped"
+    }
+  },
+  "independently_verified": false,
+  "task_sha256": "4c7086e8b4a4d89431df384675f83acab332af86a074e1c8233953b7b0aee553",
+  "profile_sha256": "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc",
+  "starting_files_sha256": "7d34bccf164741de5993a50d6eb4f80596b533f2f04c9f1d695eb9cd04bf7938",
+  "limits": {
+    "context_window": 49152,
+    "context_soft_limit": 49152,
+    "max_steps": 64,
+    "max_attempt_generated_tokens": 8192,
+    "max_task_generated_tokens": 8192
+  },
+  "task_seconds": 600,
+  "initial_cap": 555,
+  "verification_reserve_seconds": 45,
+  "status": "operational_failure",
+  "error": "agent cancelled",
+  "total_seconds": 60.36293033300899,
+  "finished_at": "2026-12-01T20:23:45+01:00",
+  "final_functional_acceptance": null
+}

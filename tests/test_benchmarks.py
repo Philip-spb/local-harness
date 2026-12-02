@@ -64,8 +64,12 @@ def test_standalone_stages_only_starter_and_scores_confirmed_mismatch(
     run = Mock(return_value=agent)
     check = Mock(
         side_effect=[
-            VerificationResult(status="passed"),
-            VerificationResult(status="mismatch", duration_seconds=1),
+            VerificationResult(
+                status="passed",
+                returncode=0,
+                sandbox_id="c552b500-78cc-429a-8ee8-c4784ae9a69d",
+            ),
+            VerificationResult(status="mismatch", returncode=1, duration_seconds=1),
         ]
     )
     stop = Mock(return_value={"status": "succeeded"})
@@ -94,7 +98,9 @@ def test_standalone_stages_only_starter_and_scores_confirmed_mismatch(
     assert result["functional_pass"] is result["first_attempt_success"] is False
     assert result["verification_seconds"] == 1
     assert all(v is None for v in result["tokens"].values())
-    stop.assert_called_once_with("fresh-worker")
+    stop.assert_called_once_with("fresh-worker", result["sandbox_id"])
+    assert run.call_args.args[1].sandbox_id == result["sandbox_id"]
+    assert check.call_args.args[1].sandbox_id == result["sandbox_id"]
 
 
 def test_rejected_preflight_preserves_unscored_setup_error(benchmark, monkeypatch):
@@ -116,12 +122,26 @@ def test_rejected_preflight_preserves_unscored_setup_error(benchmark, monkeypatc
 
 
 def test_cli_refuses_to_reuse_a_sandbox_name(benchmark, monkeypatch, tmp_path):
-    execute = Mock(
-        return_value={
+    def run_case(*args, **kwargs):
+        sandbox = args[3]
+        benchmark.ACTIVE.get().workers[sandbox]["final_state"] = "stopped"
+        return {
             "status": "functional_checks_passed",
             "final_success": True,
             "cleanup": {"status": "succeeded"},
         }
+
+    execute = Mock(side_effect=run_case)
+    monkeypatch.setattr(benchmark, "check_daemon", Mock())
+    monkeypatch.setattr(
+        benchmark,
+        "inventory_id",
+        Mock(return_value="c552b500-78cc-429a-8ee8-c4784ae9a69d"),
+    )
+    monkeypatch.setattr(
+        benchmark,
+        "inspect_identity",
+        Mock(return_value={"image_digest": "sha256:" + "a" * 64}),
     )
     monkeypatch.setattr(benchmark, "run_case", execute)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
@@ -136,6 +156,7 @@ def test_cli_refuses_to_reuse_a_sandbox_name(benchmark, monkeypatch, tmp_path):
         "fresh-worker",
         "--output",
     ]
+    tmp_path.chmod(0o700)
     first = tmp_path / "first.json"
     second = tmp_path / "second.json"
     monkeypatch.setattr(sys, "argv", [*argv, str(first)])
@@ -169,3 +190,24 @@ def test_profile_is_staged_and_hashed_separately(benchmark, monkeypatch):
     assert selected["profile_sha256"] == hashlib.sha256(profile).hexdigest()
     assert selected["starting_files_sha256"] == baseline["starting_files_sha256"]
     assert baseline["profile"] is baseline["profile_sha256"] is None
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_case_cleanup_refuses_replaced_or_unidentified_worker(
+    benchmark, monkeypatch, missing
+):
+    from benchmark_support import sandbox
+
+    monkeypatch.setattr(sandbox, "check_daemon", Mock())
+    monkeypatch.setattr(
+        sandbox,
+        "inventory_id",
+        Mock(return_value="90b1c88a-6c8c-4368-a849-4ae3baa16cd4"),
+    )
+    client = Mock()
+    monkeypatch.setattr(sandbox, "sbx", client)
+    result = benchmark.stop(
+        "fresh-worker", None if missing else "c552b500-78cc-429a-8ee8-c4784ae9a69d"
+    )
+    assert result["status"] == "failed" and result["identity_unresolved"]
+    client.assert_not_called()

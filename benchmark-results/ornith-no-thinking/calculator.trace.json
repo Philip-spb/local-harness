@@ -1,0 +1,262 @@
+{
+  "workspace_instruction_hashes": [
+    "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc"
+  ],
+  "source_sha256": "cee5d45d84938ba84159fed9814e3cad22c9df72bc882efccd1a1854fb1c9637",
+  "source_mtime_s": 31.455,
+  "source_syntax_valid": true,
+  "messages": [
+    {
+      "seq": 7,
+      "created_s": 0.032,
+      "updated_s": 15.652,
+      "completed_s": 15.65,
+      "finish": "tool-calls",
+      "tokens": {
+        "input": 840,
+        "output": 80,
+        "reasoning": 0,
+        "cache": {
+          "read": 5911,
+          "write": 0
+        }
+      }
+    },
+    {
+      "seq": 21,
+      "created_s": 15.756,
+      "updated_s": 31.484,
+      "completed_s": 31.48,
+      "finish": "tool-calls",
+      "tokens": {
+        "input": 186,
+        "output": 242,
+        "reasoning": 0,
+        "cache": {
+          "read": 6830,
+          "write": 0
+        }
+      }
+    },
+    {
+      "seq": 31,
+      "created_s": 31.594,
+      "updated_s": 35.003,
+      "completed_s": 35.002,
+      "finish": "tool-calls",
+      "tokens": {
+        "input": 25,
+        "output": 48,
+        "reasoning": 0,
+        "cache": {
+          "read": 7257,
+          "write": 0
+        }
+      }
+    },
+    {
+      "seq": 39,
+      "created_s": 35.064,
+      "updated_s": 51.904,
+      "completed_s": 51.902,
+      "finish": "tool-calls",
+      "tokens": {
+        "input": 21,
+        "output": 320,
+        "reasoning": 0,
+        "cache": {
+          "read": 7329,
+          "write": 0
+        }
+      }
+    },
+    {
+      "seq": 49,
+      "created_s": 52.005,
+      "updated_s": 62.531,
+      "completed_s": 62.53,
+      "finish": "stop",
+      "tokens": {
+        "input": 22,
+        "output": 190,
+        "reasoning": 0,
+        "cache": {
+          "read": 7669,
+          "write": 0
+        }
+      }
+    }
+  ],
+  "parts": [
+    {
+      "seq": 7,
+      "ordinal": 0,
+      "type": "text",
+      "start_s": null,
+      "end_s": null,
+      "stored_s": 11.195,
+      "updated_s": 15.531,
+      "clock_fields": {},
+      "chars": 74
+    },
+    {
+      "seq": 21,
+      "ordinal": 0,
+      "type": "text",
+      "start_s": null,
+      "end_s": null,
+      "stored_s": 18.96,
+      "updated_s": 31.347,
+      "clock_fields": {},
+      "chars": 265
+    },
+    {
+      "seq": 39,
+      "ordinal": 0,
+      "type": "text",
+      "start_s": null,
+      "end_s": null,
+      "stored_s": 35.547,
+      "updated_s": 51.672,
+      "clock_fields": {},
+      "chars": 59
+    },
+    {
+      "seq": 49,
+      "ordinal": 0,
+      "type": "text",
+      "start_s": null,
+      "end_s": null,
+      "stored_s": 52.707,
+      "updated_s": 62.504,
+      "clock_fields": {},
+      "chars": 746
+    }
+  ],
+  "tools": [
+    {
+      "seq": 7,
+      "ordinal": 1,
+      "name": "read",
+      "status": "completed",
+      "target": "calculator.py",
+      "category": null,
+      "start_s": 15.518,
+      "end_s": 15.633,
+      "requested_s": 15.388,
+      "clock_fields": {
+        "created": 15.388,
+        "ran": 15.518,
+        "completed": 15.633
+      },
+      "state_clock_fields": {},
+      "stored_s": 15.388,
+      "updated_s": 15.633,
+      "shell_exit": null,
+      "suspected_python_in_execute": false,
+      "output_chars": 0,
+      "duration_s": 0.115
+    },
+    {
+      "seq": 7,
+      "ordinal": 2,
+      "name": "read",
+      "status": "completed",
+      "target": "smoke.py",
+      "category": null,
+      "start_s": 15.526,
+      "end_s": 15.646,
+      "requested_s": 15.463,
+      "clock_fields": {
+        "created": 15.463,
+        "ran": 15.526,
+        "completed": 15.646
+      },
+      "state_clock_fields": {},
+      "stored_s": 15.463,
+      "updated_s": 15.646,
+      "shell_exit": null,
+      "suspected_python_in_execute": false,
+      "output_chars": 0,
+      "duration_s": 0.12
+    },
+    {
+      "seq": 21,
+      "ordinal": 1,
+      "name": "write",
+      "status": "completed",
+      "target": "calculator.py",
+      "category": null,
+      "start_s": 31.336,
+      "end_s": 31.472,
+      "requested_s": 31.263,
+      "clock_fields": {
+        "created": 31.263,
+        "ran": 31.336,
+        "completed": 31.472
+      },
+      "state_clock_fields": {},
+      "stored_s": 31.263,
+      "updated_s": 31.472,
+      "shell_exit": null,
+      "suspected_python_in_execute": false,
+      "output_chars": 0,
+      "duration_s": 0.136
+    },
+    {
+      "seq": 31,
+      "ordinal": 0,
+      "name": "shell",
+      "status": "completed",
+      "target": null,
+      "category": "mentions_public_smoke",
+      "start_s": 34.651,
+      "end_s": 34.997,
+      "requested_s": 34.642,
+      "clock_fields": {
+        "created": 34.642,
+        "ran": 34.651,
+        "completed": 34.997
+      },
+      "state_clock_fields": {},
+      "stored_s": 34.642,
+      "updated_s": 34.997,
+      "shell_exit": 0,
+      "suspected_python_in_execute": false,
+      "output_chars": 0,
+      "duration_s": 0.346
+    },
+    {
+      "seq": 39,
+      "ordinal": 1,
+      "name": "shell",
+      "status": "completed",
+      "target": null,
+      "category": "mentions_python",
+      "start_s": 51.66,
+      "end_s": 51.893,
+      "requested_s": 51.563,
+      "clock_fields": {
+        "created": 51.563,
+        "ran": 51.66,
+        "completed": 51.893
+      },
+      "state_clock_fields": {},
+      "stored_s": 51.563,
+      "updated_s": 51.893,
+      "shell_exit": 0,
+      "suspected_python_in_execute": false,
+      "output_chars": 0,
+      "duration_s": 0.233
+    }
+  ],
+  "first_observed_response_s": null,
+  "first_stored_response_s": 11.195,
+  "first_stored_tool_s": 15.388,
+  "first_tool_call_s": 15.388,
+  "first_direct_edit_s": 31.472,
+  "last_direct_edit_s": 31.472,
+  "repeated_reads": {},
+  "truncated": false,
+  "source_changed": true
+}

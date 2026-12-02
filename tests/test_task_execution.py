@@ -220,8 +220,9 @@ def test_cli_runs_example(example, engine, monkeypatch, capsys):
 @pytest.fixture
 def pipe_client(monkeypatch):
     popen = subprocess.Popen
-    preflight = Mock()
+    preflight = Mock(return_value="c552b500-78cc-429a-8ee8-c4784ae9a69d")
     monkeypatch.setattr(verification, "inspect_sandbox", preflight)
+    monkeypatch.setattr(verification, "check_sandbox_identity", Mock())
 
     def simulate(code):
         def launch(argv, **kwargs):
@@ -553,3 +554,32 @@ def test_retry_task_token_allowance(task, engine, first_output, status, attempts
         assert result.exhausted_budget.boundary == "further_execution_blocked"
     else:
         assert result.budget_usage.generated_tokens is None
+
+
+def test_verification_emergency_stop_skips_replacement_and_reaps_client(
+    pipe_client, monkeypatch
+):
+    from local_harness import preflight
+
+    _, simulate = pipe_client
+    client = simulate("import time; time.sleep(10)")
+    monkeypatch.setattr(
+        verification, "check_sandbox_identity", preflight.check_sandbox_identity
+    )
+    monkeypatch.setattr(preflight, "check_daemon_environment", Mock())
+    monkeypatch.setattr(
+        preflight,
+        "_read_cli",
+        Mock(
+            side_effect=[
+                b"sbx version v0.55.0 hash",
+                b'[{"name":"local-worker","id":"90b1c88a-6c8c-4368-a849-4ae3baa16cd4"}]',
+            ]
+        ),
+    )
+    command = VerificationCommand(("/bin/check", "--flag"), timeout_seconds=0.1)
+    result = verification.verify(command, RunnerConfig())
+    assert result.status == "timeout" and result.sandbox_stop == "failed"
+    assert "identity unresolved" in result.cleanup_error
+    assert result.returncode is not None
+    assert [entry.args[0][2] for entry in client.call_args_list] == ["exec"]

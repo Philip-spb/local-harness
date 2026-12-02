@@ -1,0 +1,122 @@
+{
+  "case": "csv-parser",
+  "order": 1,
+  "started_at": "2026-12-01T23:42:04+01:00",
+  "independently_verified": false,
+  "workers": {
+    "orn-adapt-checkpoint-agent-1e819d41": {
+      "role": "checkpoint-agent",
+      "created": true,
+      "final_state": "stopped"
+    }
+  },
+  "agent_worker": "orn-adapt-checkpoint-agent-1e819d41",
+  "snapshot_sha256": "653eb8235a837228f62e06c05c7d50297440acb9b6afbf4d96d44a7bb0c68c52",
+  "probe_sha256": "32258b937dbcd3f6809fc4227bca95a4f607ca60d5ed834ad1afd24eed406454",
+  "prompt_sha256": "e836ee4c09b3c0b38968b89ac66e032c2554439722bd109201d4b902818bdf8e",
+  "profile_sha256": "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc",
+  "task_sha256": "79f4ae5093295a8244467b5a9254a545554432f0ebb223f396f8f7f0dd85c4ee",
+  "baseline": {
+    "canonical": "mismatch",
+    "requirements": {
+      "csv.header": "pass",
+      "csv.records": "fail",
+      "csv.strict": "fail",
+      "csv.width": "pass",
+      "csv.sku": "pass",
+      "csv.quantity": "fail"
+    }
+  },
+  "thinking": false,
+  "agent_deadline_seconds": 300,
+  "limits": {
+    "context_window": 49152,
+    "context_soft_limit": 49152,
+    "max_steps": 64,
+    "max_attempt_generated_tokens": 8192,
+    "max_task_generated_tokens": 8192
+  },
+  "model": "ollama/ornith-1.5:9b",
+  "image_digest": "sha256:64c1ff19835714265054b6d615e93e00be9971d52f47a8b9ad0eb626aa3b777b",
+  "setup": {
+    "status": "passed",
+    "returncode": 0,
+    "stdout_truncated": false,
+    "stderr_truncated": false,
+    "duration_seconds": 1.8037004999932833,
+    "error": null,
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "stdout_matched": null
+  },
+  "model_residency": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now",
+  "model_version": "ollama version is 0.35.1",
+  "agent": {
+    "started_monotonic_seconds": 183187.657796916,
+    "client_return_monotonic_seconds": 183188.996893375,
+    "seconds_to_client_return": 1.3390964590071235,
+    "termination_reason": "preflight_error",
+    "normal_protocol_completion": false,
+    "protocol_complete": false,
+    "returncode": null,
+    "accepted_steps": 0,
+    "tool_calls": 0,
+    "omitted_tool_calls": 0,
+    "tool_errors": 0,
+    "raw_token_counters": {
+      "input": 0,
+      "output": 0,
+      "reasoning": 0,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "usage": {
+      "observed_steps": 0,
+      "latest_context_estimate": null,
+      "peak_context_estimate": null,
+      "steps_with_context_estimate": 0,
+      "generated_tokens": 0,
+      "observed_generated_tokens": 0,
+      "metric_basis": "opencode_ollama_chat_usage"
+    },
+    "finish_reason": null,
+    "protocol_error": null,
+    "invalid_records": 0,
+    "error": "unsafe or unsupported sbx inspect report",
+    "sandbox_stop": "not_requested",
+    "cleanup_error": null,
+    "budget_unavailable": null,
+    "budget_exhausted": null,
+    "confirmed_stop_monotonic_seconds": 183190.681911625,
+    "seconds_to_confirmed_stop": 3.0241147089982405
+  },
+  "collection": {
+    "limits": {
+      "max_artifact_bytes": 8192,
+      "max_unique_live_artifacts": 6,
+      "max_live_requests": 24,
+      "min_request_interval_seconds": 2
+    },
+    "setup_seconds": 1.4480491669964977,
+    "callback_seconds": 0.0,
+    "post_run_cleanup_seconds": 1.6864856250176672,
+    "client_exit": 143,
+    "error": null,
+    "cleanup_errors": [],
+    "triggers": 0,
+    "requests": 0,
+    "busy": 0,
+    "rate_limited": 0,
+    "capped": 0,
+    "unchanged": 0,
+    "rejected": 0,
+    "incomplete": 0
+  },
+  "checkpoints": [],
+  "artifacts": {},
+  "status": "operational_failure",
+  "error_type": "PilotFailure",
+  "error": "agent or reader cleanup unconfirmed",
+  "elapsed_seconds": 20.67894308399991,
+  "finished_at": "2026-12-01T23:42:25+01:00"
+}

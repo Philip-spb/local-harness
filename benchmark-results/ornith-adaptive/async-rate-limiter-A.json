@@ -1,0 +1,73 @@
+{
+  "case": "async-rate-limiter",
+  "arm": "A",
+  "started_at": "2026-12-01T20:56:39+01:00",
+  "sessions": [
+    {
+      "worker": "orn-adapt-initial-6902ac72",
+      "thinking": false,
+      "correction": false,
+      "setup": {
+        "status": "passed",
+        "returncode": 0,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "duration_seconds": 1.7951557079795748,
+        "error": null,
+        "sandbox_stop": "not_requested",
+        "cleanup_error": null,
+        "stdout_matched": null
+      },
+      "model_residency": "NAME             ID              SIZE      PROCESSOR    CONTEXT    UNTIL              \nornith-1.5:9b    e5df7dcdd8a2    7.3 GB    100% GPU     49152      4 minutes from now    \n",
+      "task_start_offset_s": 10.147724042006303,
+      "normal_protocol_completion": false,
+      "duration_seconds": 521.0341909159906,
+      "termination_reason": "budget_exhausted",
+      "returncode": -9,
+      "protocol_complete": false,
+      "protocol_error": null,
+      "invalid_records": 0,
+      "agent_steps": 38,
+      "tool_calls": 40,
+      "tool_errors": 1,
+      "generated_tokens": 8343,
+      "budget_exhausted": {
+        "budget_type": "max_attempt_generated_tokens",
+        "limit": 8192,
+        "observed": 8343,
+        "boundary": "completed_step_over_limit",
+        "observation_is_lower_bound": false
+      },
+      "budget_unavailable": null,
+      "cleanup_error": null,
+      "sandbox_stop": "succeeded",
+      "error": null
+    }
+  ],
+  "workers": {
+    "orn-adapt-initial-6902ac72": {
+      "role": "initial",
+      "created": true,
+      "final_state": "stopped"
+    }
+  },
+  "independently_verified": false,
+  "task_sha256": "c69962dc502362efde62cf51e15504183ab4ffa005dcb0d3eded683458b0e356",
+  "profile_sha256": "76d750cff93d053bf72c2893cb7db7504c8a3edd399d9eff4e9c3b116171eafc",
+  "starting_files_sha256": "19b5618659b213b269b6ffeb2369e84c341252aa52fe410c0f5eb415d912a771",
+  "limits": {
+    "context_window": 49152,
+    "context_soft_limit": 49152,
+    "max_steps": 64,
+    "max_attempt_generated_tokens": 8192,
+    "max_task_generated_tokens": 8192
+  },
+  "task_seconds": 600,
+  "initial_cap": 555,
+  "verification_reserve_seconds": 45,
+  "first_attempt_acceptance": "budget_exhausted",
+  "status": "budget_exhausted",
+  "total_seconds": 536.5482200830011,
+  "finished_at": "2026-12-01T21:05:35+01:00",
+  "final_functional_acceptance": null
+}
