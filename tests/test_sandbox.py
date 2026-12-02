@@ -1,9 +1,45 @@
+from dataclasses import replace
+
 import pytest
 
+from local_harness.process import CleanupReceipt
 from local_harness.sandbox import sandbox_stop_confirmed
 
 SANDBOX_ID = "c552b500-78cc-429a-8ee8-c4784ae9a69d"
 VALID_IMAGE = "sha256:" + "a" * 64
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("sandbox_id", None),
+        ("sandbox_id", "malformed"),
+        ("identity_confirmed_before_stop", False),
+        ("stop_command", "not_requested"),
+        ("stop_command", "failed"),
+        ("termination_confirmed", False),
+        ("stopped_confirmed", False),
+        ("zero_sessions_confirmed", False),
+        ("client_reaped", False),
+        ("readers_closed", False),
+        ("deadline_met", False),
+        ("errors", ["synthetic cleanup failure"]),
+    ],
+)
+def test_cleanup_receipt_requires_every_item_of_evidence(field, value):
+    receipt = CleanupReceipt(
+        SANDBOX_ID,
+        identity_confirmed_before_stop=True,
+        stop_command="succeeded",
+        termination_confirmed=True,
+        stopped_confirmed=True,
+        zero_sessions_confirmed=True,
+        client_reaped=True,
+        readers_closed=True,
+        deadline_met=True,
+    )
+    assert receipt.complete
+    assert not replace(receipt, **{field: value}).complete
 
 
 @pytest.mark.parametrize(

@@ -7,22 +7,20 @@ from dataclasses import dataclass
 from threading import Event
 from typing import Literal
 
-from .preflight import (
-    PreflightError,
-    check_sandbox_identity,
-    client_env,
-    inspect_sandbox,
-)
+from .preflight import PreflightError, client_env, inspect_sandbox
 from .process import (
+    _CLEANUP_TIMEOUT_SECONDS,
     Cancelled,
+    CleanupCapture,
+    CleanupReceipt,
     DeadlineExpired,
     SandboxStop,
     chunks,
     close_pipes,
     remaining,
-    stop_and_reap,
 )
 from .runner import RunnerConfig
+from .sandbox import stop_execution
 from .task import MAX_OUTPUT_BYTES, VerificationCommand
 
 type VerificationStatus = Literal[
@@ -60,7 +58,10 @@ def verify(
     cancel: Event | None = None,
     execution_deadline: float | None = None,
     capture_limit: int = MAX_OUTPUT_BYTES,
+    _cleanup: CleanupCapture | None = None,
 ) -> VerificationResult:
+    if _cleanup is not None:
+        _cleanup._reset()
     if type(capture_limit) is not int or not 1 <= capture_limit <= 1024 * 1024:
         raise ValueError("invalid verification capture limit")
     result = VerificationResult()
@@ -72,8 +73,12 @@ def verify(
     stdout = bytearray()
     stderr = bytearray()
 
-    def check_identity(cleanup_deadline: float) -> None:
-        check_sandbox_identity(config.sandbox, result.sandbox_id, cleanup_deadline, env)
+    def stop_client(
+        client: "subprocess.Popen[bytes]", cleanup_deadline: float | None = None
+    ) -> CleanupReceipt:
+        return stop_execution(
+            client, config.sandbox, result.sandbox_id, env, deadline=cleanup_deadline
+        )
 
     proc = None
     abort = True
@@ -104,7 +109,7 @@ def verify(
             stderr=subprocess.PIPE,
         )
         stage = "io_error"
-        with closing(chunks(proc, deadline, cancel)) as stream:
+        with closing(chunks(proc, deadline, cancel, _cleanup=_cleanup)) as stream:
             for is_stdout, chunk in stream:
                 buffer = stdout if is_stdout else stderr
                 room = capture_limit - len(buffer)
@@ -151,14 +156,15 @@ def verify(
         result.error = str(exc)[:1024]
         result.cleanup_error = "; ".join(getattr(exc, "__notes__", ()))[:1024] or None
     finally:
+        receipt = None
+        cleanup_deadline = None
         if proc is not None:
-            errors = []
-            if abort:
-                result.sandbox_stop, errors = stop_and_reap(
-                    proc, config.sandbox, env, check_identity
-                )
+            if _cleanup is not None:
+                cleanup_deadline = time.monotonic() + _CLEANUP_TIMEOUT_SECONDS
+            if abort or cleanup_deadline is not None:
+                receipt = stop_client(proc, cleanup_deadline)
             close_errors = close_pipes(proc)
-            if not abort:
+            if not abort and cleanup_deadline is None:
                 if close_errors:
                     result.status = "io_error"
                     result.error = result.error or "failed to close verification pipes"
@@ -169,13 +175,26 @@ def verify(
                         "cancelled" if isinstance(exc, Cancelled) else "timeout"
                     )
                 if result.status not in ("passed", "mismatch"):
-                    result.sandbox_stop, errors = stop_and_reap(
-                        proc, config.sandbox, env, check_identity
-                    )
-            errors.extend(close_errors)
-            result.cleanup_error = "; ".join(error[:256] for error in errors) or None
+                    receipt = stop_client(proc)
+            errors = close_errors.copy()
+            if _cleanup is not None and result.cleanup_error:
+                errors.append(result.cleanup_error)
+            if receipt is not None:
+                result.sandbox_stop = receipt.legacy_stop
+                receipt.errors.extend(errors)
+                errors = receipt.errors
+                if _cleanup is not None:
+                    _cleanup._record_readers(receipt, proc, close_errors)
             result.returncode = proc.returncode
         result.stdout = stdout.decode("utf-8", errors="replace")
         result.stderr = stderr.decode("utf-8", errors="replace")
         result.duration_seconds = time.monotonic() - start
+        if proc is not None:
+            if (
+                _cleanup is not None
+                and receipt is not None
+                and cleanup_deadline is not None
+            ):
+                _cleanup._publish(receipt, cleanup_deadline)
+            result.cleanup_error = "; ".join(error[:256] for error in errors) or None
     return result

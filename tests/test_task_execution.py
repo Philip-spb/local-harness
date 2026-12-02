@@ -7,10 +7,11 @@ from unittest.mock import Mock, call
 
 import pytest
 
-from local_harness import cli, executor, verification
+from local_harness import cli, executor, preflight, verification
 from local_harness.budget import BudgetLimits
 from local_harness.events import RunEvents, TokenUsage
-from local_harness.preflight import PreflightError
+from local_harness.preflight import PreflightError, check_sandbox_identity
+from local_harness.process import CleanupCapture
 from local_harness.runner import RunnerConfig, RunResult
 from local_harness.task import (
     MAX_OUTPUT_BYTES,
@@ -220,9 +221,9 @@ def test_cli_runs_example(example, engine, monkeypatch, capsys):
 @pytest.fixture
 def pipe_client(monkeypatch):
     popen = subprocess.Popen
-    preflight = Mock(return_value="c552b500-78cc-429a-8ee8-c4784ae9a69d")
-    monkeypatch.setattr(verification, "inspect_sandbox", preflight)
-    monkeypatch.setattr(verification, "check_sandbox_identity", Mock())
+    inspect = Mock(return_value="c552b500-78cc-429a-8ee8-c4784ae9a69d")
+    monkeypatch.setattr(verification, "inspect_sandbox", inspect)
+    monkeypatch.setattr(preflight, "check_sandbox_identity", Mock())
 
     def simulate(code):
         def launch(argv, **kwargs):
@@ -246,7 +247,7 @@ def pipe_client(monkeypatch):
         monkeypatch.setattr(verification.subprocess, "Popen", client)
         return client
 
-    return preflight, simulate
+    return inspect, simulate
 
 
 def test_verify_compares_exact_bytes_and_bounds_both_pipes(pipe_client):
@@ -512,7 +513,9 @@ def test_reap_failure_is_retained_even_when_stop_succeeds(pipe_client, monkeypat
     _, simulate = pipe_client
     simulate("raise SystemExit(125)")
     monkeypatch.setattr(
-        process, "kill_and_reap", lambda *_: ["sbx exec reap: synthetic timeout"]
+        process,
+        "_kill_and_reap",
+        lambda *_: (False, ["sbx exec reap: synthetic timeout"]),
     )
     result = verification.verify(
         VerificationCommand(("/bin/check", "--flag")), RunnerConfig()
@@ -559,13 +562,9 @@ def test_retry_task_token_allowance(task, engine, first_output, status, attempts
 def test_verification_emergency_stop_skips_replacement_and_reaps_client(
     pipe_client, monkeypatch
 ):
-    from local_harness import preflight
-
     _, simulate = pipe_client
     client = simulate("import time; time.sleep(10)")
-    monkeypatch.setattr(
-        verification, "check_sandbox_identity", preflight.check_sandbox_identity
-    )
+    monkeypatch.setattr(preflight, "check_sandbox_identity", check_sandbox_identity)
     monkeypatch.setattr(preflight, "check_daemon_environment", Mock())
     monkeypatch.setattr(
         preflight,
@@ -583,3 +582,37 @@ def test_verification_emergency_stop_skips_replacement_and_reaps_client(
     assert "identity unresolved" in result.cleanup_error
     assert result.returncode is not None
     assert [entry.args[0][2] for entry in client.call_args_list] == ["exec"]
+
+
+def test_verification_opt_in_collects_cleanup_after_functional_mismatch(
+    pipe_client, monkeypatch
+):
+    _, simulate = pipe_client
+    client = simulate("raise SystemExit(4)")
+    sandbox_id = "c552b500-78cc-429a-8ee8-c4784ae9a69d"
+    running = {
+        "name": "local-worker",
+        "id": sandbox_id,
+        "daemon_version": preflight.VERSION,
+        "image_digest": "sha256:" + "a" * 64,
+        "state": "running",
+        "sessions": 0,
+    }
+    monkeypatch.setattr(
+        preflight,
+        "_read_cli",
+        Mock(
+            side_effect=[
+                json.dumps(report).encode()
+                for report in (running, dict(running, state="stopped"))
+            ]
+        ),
+    )
+    capture = CleanupCapture()
+    result = verification.verify(
+        VerificationCommand(("/bin/check", "--flag")), RunnerConfig(), _cleanup=capture
+    )
+    assert result.status == "mismatch" and result.returncode == 4
+    assert result.sandbox_stop == "succeeded" and result.cleanup_error is None
+    assert capture.receipt.complete and capture.receipt.sandbox_id == sandbox_id
+    assert [entry.args[0][2] for entry in client.call_args_list] == ["exec", "stop"]

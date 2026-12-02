@@ -1,10 +1,14 @@
 """Identity-bound evidence for the local sandbox lifecycle."""
 
 import re
+import subprocess
 from collections.abc import Mapping
+from typing import cast
 
+from . import preflight
 from .json_data import json_object
 from .preflight import VERSION, PreflightError, valid_sandbox_id
+from .process import CleanupReceipt, cleanup_detail, remaining, stop_and_reap
 
 IMAGE_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 
@@ -67,3 +71,57 @@ def sandbox_stop_confirmed(
         and _valid_image_digest(image)
         and image == expected_image
     )
+
+
+def stop_execution(
+    proc: subprocess.Popen[bytes],
+    name: str,
+    sandbox_id: str | None,
+    env: dict[str, str],
+    *,
+    deadline: float | None = None,
+) -> CleanupReceipt:
+    """Stop an exclusively held sandbox and independently reap the exec client.
+
+    Emergency work uses its own deadline and continues after execution is cancelled.
+    A replacement can still race the name-based stop after identity inspection.
+    The operation owner closes its readers before publishing the receipt.
+    """
+    expected_image = None
+
+    def inspect(inspection_deadline: float) -> dict[str, object]:
+        if not valid_sandbox_id(sandbox_id):
+            raise SandboxIdentityError("sandbox identity was not recorded")
+        preflight.check_sandbox_identity(name, sandbox_id, inspection_deadline, env)
+        raw = preflight._read_cli(
+            ["inspect", name, "--format", "json"], inspection_deadline, None, env
+        )
+        return parse_identity_report(raw, name, sandbox_id)
+
+    def check_identity(inspection_deadline: float) -> None:
+        nonlocal expected_image
+        if deadline is not None:
+            expected_image = cast(str, inspect(inspection_deadline)["image_digest"])
+        else:
+            preflight.check_sandbox_identity(name, sandbox_id, inspection_deadline, env)
+
+    receipt = stop_and_reap(
+        proc, name, sandbox_id, env, check_identity, deadline=deadline
+    )
+    if deadline is not None and receipt.identity_confirmed_before_stop:
+        try:
+            remaining(deadline, None)
+            report = inspect(deadline)
+            confirmed = sandbox_stop_confirmed(
+                report, sandbox_id, expected_image=expected_image
+            )
+            remaining(deadline, None)
+        except (Exception, KeyboardInterrupt) as exc:  # noqa: BLE001
+            receipt.errors.append(f"sandbox stop inspection: {cleanup_detail(exc)}")
+        else:
+            receipt.stopped_confirmed = report["state"] == "stopped"
+            receipt.zero_sessions_confirmed = report["sessions"] == 0
+            receipt.termination_confirmed = confirmed
+            if not confirmed:
+                receipt.errors.append("sandbox stop not confirmed")
+    return receipt

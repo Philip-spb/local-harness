@@ -114,6 +114,8 @@ Ctrl-C, SIGTERM, deadline expiry, or a failed active stream trigger sandbox clea
 
 `sandbox_stop` reports `not_requested`, `succeeded`, or `failed`. Success records a zero exit from the stop command. A failed stop leaves remote termination unconfirmed. `cleanup_error` retains cleanup failures alongside the original outcome. Normal command completion leaves the sandbox lifecycle to Docker, and detached guest work may survive the command.
 
+Internal callers can pass a `CleanupCapture` as `_cleanup` to `run` or `verify` at an operation boundary. This requests a stop even after normal completion. The receipt binds fresh inspections before and after the stop to the recorded sandbox ID and checks the image digest across both. `complete` requires a successful stop command, confirmed stopped state and zero sessions, a reaped local exec client, positive closure evidence for both required exec readers, and no cleanup diagnostics. The cleanup deadline runs for 40 seconds through receipt publication. Local clients can still receive a bounded emergency reap after expiry. Strict cleanup failures appear in `cleanup_error` alongside the primary outcome. The receipt stays outside the serialized result.
+
 ## Python API and development
 
 ```python
