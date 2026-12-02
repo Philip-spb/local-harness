@@ -502,15 +502,90 @@ def test_provisioning_client_wait_is_cancellable(benchmark_modules):
     assert time.monotonic() - started < 5
 
 
+def identity_report(sandbox, worker, **overrides):
+    return {
+        "name": worker,
+        "id": WORKER_ID,
+        "daemon_version": sandbox.VERSION,
+        "image_digest": sandbox.IMAGE,
+        "state": "stopped",
+        "sessions": 0,
+        **overrides,
+    }
+
+
+@pytest.mark.parametrize(
+    ("initial", "final", "message"),
+    [
+        ("stopped", {}, None),
+        ("running", {}, None),
+        ("running", {"state": "running"}, "stop not confirmed"),
+        ("stopped", {"sessions": 1}, "stop not confirmed"),
+        ("running", {"sessions": False}, "state could not be confirmed"),
+        ("running", {"id": OTHER_ID}, "state could not be confirmed"),
+        ("running", {"id": None}, "state could not be confirmed"),
+        ("running", {"image_digest": "sha256:" + "a" * 64}, "stop not confirmed"),
+        ("running", b'{"sessions":1,', "malformed"),
+    ],
+)
+def test_stop_requires_positive_inspection_evidence(
+    benchmark_modules, monkeypatch, initial, final, message
+):
+    _, _, sandbox, _ = benchmark_modules
+    worker = "cleanup-worker"
+    inventory = json.dumps([{"name": worker, "id": WORKER_ID}]).encode()
+    malformed = isinstance(final, bytes)
+    if malformed:
+        stopped = final + json.dumps(identity_report(sandbox, worker)).encode()[1:]
+    else:
+        stopped = json.dumps(identity_report(sandbox, worker, **final)).encode()
+    replies = [inventory, stopped]
+    if initial == "running":
+        running = json.dumps(identity_report(sandbox, worker, state=initial)).encode()
+        replies = [inventory, running, b"", *replies]
+    client = Mock(side_effect=replies)
+    monkeypatch.setattr(sandbox, "check_daemon", Mock())
+    monkeypatch.setattr(sandbox, "sbx", client)
+    state = {"sandbox_id": WORKER_ID, "expected_image": sandbox.IMAGE}
+    workers = {worker: state}
+
+    if message:
+        expected = PreflightError if malformed else sandbox.PilotFailure
+        with pytest.raises(expected, match=message):
+            sandbox.stop(worker, workers)
+        assert state["cleanup_unresolved"] is True
+        assert message in state["cleanup_errors"][0]
+        assert "final_state" not in state
+    else:
+        sandbox.stop(worker, workers)
+        assert state["final_state"] == "stopped"
+        assert "cleanup_unresolved" not in state
+    commands = [entry.args[1] for entry in client.call_args_list]
+    assert commands == (
+        ["ls", "inspect", "stop", "ls", "inspect"]
+        if initial == "running"
+        else ["ls", "inspect"]
+    )
+    assert len({entry.args[0] for entry in client.call_args_list}) == 1
+    assert all(entry.kwargs["cancel"] is None for entry in client.call_args_list)
+
+
 def test_cleanup_failure_preserves_cancellation(benchmark_modules, monkeypatch):
     _, _, sandbox, _ = benchmark_modules
-    monkeypatch.setattr(sandbox, "stop", Mock(side_effect=OSError("cleanup failed")))
+    worker = "cancelled-worker"
+    report = json.dumps(identity_report(sandbox, worker, state="running")).encode()
+    monkeypatch.setattr(sandbox, "check_daemon", Mock())
+    monkeypatch.setattr(sandbox, "inventory_id", Mock(return_value=WORKER_ID))
+    monkeypatch.setattr(sandbox, "sbx", Mock(side_effect=[report, b"", report]))
+    state = {"sandbox_id": WORKER_ID}
     with (
         pytest.raises(Cancelled) as caught,
-        sandbox.stop_after("worker", {"worker": {}}),
+        sandbox.stop_after(worker, {worker: state}),
     ):
         raise Cancelled
-    assert caught.value.__notes__ == ["sandbox cleanup: cleanup failed"]
+    assert caught.value.__notes__ == ["sandbox cleanup: sandbox stop not confirmed"]
+    assert state["cleanup_unresolved"] is True
+    assert state["cleanup_errors"] == ["sandbox stop not confirmed"]
 
 
 @pytest.mark.parametrize(
@@ -1849,11 +1924,24 @@ def test_fresh_entry_point_blocks_on_client_reap_failure(
     monkeypatch.setattr(pilot, "provision", provision)
     monkeypatch.setattr(pilot, "stage", Mock())
     monkeypatch.setattr(pilot, "checked_workload", Mock())
-    monkeypatch.setattr(
-        sandbox,
-        "stop",
-        lambda worker, workers: workers[worker].update(final_state="stopped"),
-    )
+
+    def sandbox_evidence(deadline, command, *args, **kwargs):
+        active = lifecycle.ACTIVE.get()
+        if command == "ls":
+            evidence = [
+                {"name": worker, "id": state["sandbox_id"]}
+                for worker, state in active.workers.items()
+            ]
+        else:
+            assert command == "inspect"
+            worker = args[0]
+            evidence = identity_report(
+                sandbox, worker, id=active.workers[worker]["sandbox_id"]
+            )
+        return json.dumps(evidence).encode()
+
+    monkeypatch.setattr(sandbox, "check_daemon", Mock())
+    monkeypatch.setattr(sandbox, "sbx", sandbox_evidence)
     monkeypatch.setattr(
         pilot,
         "cmd",
@@ -1913,6 +2001,7 @@ def test_fresh_entry_point_blocks_on_client_reap_failure(
         assert any(
             "client reap failed" in issue for issue in record["lifecycle"]["issues"]
         )
+        assert not sandbox.cleanup_confirmed(record)
         assert len(used) == model_run.call_count == 1
         with pytest.raises(
             sandbox.PilotFailure, match="unresolved benchmark operation"

@@ -2,7 +2,6 @@
 
 import os
 import pwd
-import re
 import subprocess
 import time
 import uuid
@@ -30,10 +29,15 @@ from local_harness.process import (
     kill_and_reap,
     remaining,
 )
+from local_harness.sandbox import (
+    SandboxIdentityError,
+    parse_identity_report,
+    sandbox_stop_confirmed,
+)
 
 from .lifecycle import (
     ACTIVE,
-    PilotFailure,  # noqa: F401 - shared public exception
+    PilotFailure,
     cleanup_confirmed,  # noqa: F401 - shared public check
     enroll,
     note_issue,
@@ -53,7 +57,6 @@ HTTP = (
     ("POST", "/v1/chat/completions"),
 )
 KIT = Path(__file__).resolve().parents[2] / "kits" / "opencode"
-IMAGE_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 
 
 class MalformedInventory(PreflightError):
@@ -207,21 +210,12 @@ def inspect_identity(deadline, worker, worker_id, *, cancel=CANCEL):
         "sandbox identity no longer matches",
     )
     try:
-        report = json_object(sbx(deadline, "inspect", worker, "--json", cancel=cancel))
+        raw = sbx(deadline, "inspect", worker, "--json", cancel=cancel)
+        return parse_identity_report(raw, worker, worker_id)
+    except SandboxIdentityError as exc:
+        raise PilotFailure(str(exc)) from exc
     except (ValueError, RecursionError) as exc:
         raise PreflightError("malformed benchmark sandbox inspection") from exc
-    require(
-        report.get("name") == worker
-        and report.get("id") == worker_id
-        and report.get("daemon_version") == VERSION
-        and report.get("state") in ("running", "stopped")
-        and type(report.get("sessions")) is int
-        and report["sessions"] >= 0
-        and isinstance(report.get("image_digest"), str)
-        and IMAGE_DIGEST.fullmatch(report["image_digest"]) is not None,
-        "sandbox identity or state could not be confirmed",
-    )
-    return report
 
 
 def strings(value):
@@ -423,10 +417,7 @@ def stop(worker, workers):
             sbx(deadline, "stop", worker, cancel=None)
             report = inspect_identity(deadline, worker, worker_id, cancel=None)
         require(
-            report["state"] == "stopped"
-            and (expected_image is None or report["image_digest"] == expected_image)
-            and type(report.get("sessions")) is int
-            and report["sessions"] == 0,
+            sandbox_stop_confirmed(report, worker_id, expected_image=expected_image),
             "sandbox stop not confirmed",
         )
     except (Exception, KeyboardInterrupt) as exc:
