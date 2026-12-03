@@ -41,7 +41,7 @@ def main():
     with benchmark_lock(resolving=True) as journal:
         operations = journal_operations(journal)
         names = operations.get(prefix, set())
-        _, workers, _ = operation_records(journal, prefix, names)
+        _, workers, _, completion = operation_records(journal, prefix, names)
         for other_prefix, other_names in operations.items():
             if other_prefix != prefix:
                 operation_records(journal, other_prefix, other_names)
@@ -49,6 +49,13 @@ def main():
         deadline = time.monotonic() + 40
         check_daemon(deadline, None)
         for worker, (expected, recorded_id) in workers.items():
+            if completion == "removed":
+                require(
+                    inventory_id(deadline, worker, None, expected_id=recorded_id)
+                    is None,
+                    f"verifier removal was not confirmed for {worker}",
+                )
+                continue
             current_id = inventory_id(deadline, worker, None)
             if current_id is None:
                 continue
@@ -60,15 +67,15 @@ def main():
                 and report["image_digest"] == expected,
                 f"cleanup not confirmed for {worker}",
             )
-        journal.publish_json(
-            prefix + ".resolution.json",
-            {
-                "manifest_sha256": fingerprint,
-                "creation_settled": args.creation_settled,
-                "client_and_reader_cleanup_confirmed": args.clients_and_readers_cleaned,
-                "operator_note": args.note.strip(),
-            },
-        )
+        resolution = {
+            "manifest_sha256": fingerprint,
+            "creation_settled": args.creation_settled,
+            "client_and_reader_cleanup_confirmed": args.clients_and_readers_cleaned,
+            "operator_note": args.note.strip(),
+        }
+        if completion == "removed":
+            resolution["inventory_absence_confirmed"] = True
+        journal.publish_json(prefix + ".resolution.json", resolution)
 
 
 if __name__ == "__main__":

@@ -192,6 +192,10 @@ class StagedVerifier:
             self._binding(), lambda: admission._check_receipt(self.cleanup)
         )
 
+    def _revoke(self) -> None:
+        if self._admission is not None:
+            self._admission._revoke()
+
 
 def _issue_staged_verifier(
     *,

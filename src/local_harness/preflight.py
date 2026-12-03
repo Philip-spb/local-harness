@@ -151,7 +151,9 @@ def check_daemon_environment() -> None:
         )
 
 
-def inventory_identity(raw: bytes, name: str) -> str | None:
+def inventory_identity(
+    raw: bytes, name: str, *, expected_id: str | None = None
+) -> str | None:
     try:
         report = json_value(raw)
     except (ValueError, RecursionError) as exc:
@@ -175,7 +177,10 @@ def inventory_identity(raw: bytes, name: str) -> str | None:
             raise PreflightError("ambiguous sandbox inventory")
         names[worker] = worker_id
         ids.add(worker_id)
-    return names.get(name)
+    current_id = names.get(name)
+    if expected_id is not None and expected_id in ids and current_id != expected_id:
+        raise PreflightError("sandbox ID appears under a different inventory name")
+    return current_id
 
 
 def _check_cli_version(

@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import wraps
+from typing import Literal
 
 from local_harness.preflight import SANDBOX_NAME, valid_sandbox_id
 
@@ -17,6 +18,8 @@ DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 START = re.compile(r"operation-([0-9a-f]{32})\.start\.json")
 JOURNAL_LIMIT = 128 * 1024
 MISSING = object()
+RUNTIME_VERIFIER_OPERATION = "runtime offline verifier"
+WorkerCompletion = Literal["stopped", "removed"]
 
 
 class PilotFailure(RuntimeError):
@@ -28,7 +31,12 @@ def require(condition, reason):
         raise PilotFailure(reason)
 
 
-def workers_stopped(workers: object, *, allow_unstarted: bool = False) -> bool:
+def workers_complete(
+    workers: object,
+    *,
+    completion: WorkerCompletion = "stopped",
+    allow_unstarted: bool = False,
+) -> bool:
     if not isinstance(workers, dict):
         return False
     return all(
@@ -47,7 +55,7 @@ def workers_stopped(workers: object, *, allow_unstarted: bool = False) -> bool:
             )
             or (
                 valid_sandbox_id(state.get("sandbox_id"))
-                and state.get("final_state") == "stopped"
+                and state.get("final_state") == completion
             )
         )
         for name, state in workers.items()
@@ -92,7 +100,7 @@ def cleanup_confirmed(data: object, *, benchmark_result: object = MISSING) -> bo
     if (
         data.get("cleanup_failed", False) is not False
         or not workers
-        or not workers_stopped(workers)
+        or not workers_complete(workers)
     ):
         return False
     receipt = data.get("lifecycle")
@@ -127,6 +135,7 @@ def cleanup_confirmed(data: object, *, benchmark_result: object = MISSING) -> bo
 class Operation:
     journal: OutputDirectory
     prefix: str
+    worker_completion: WorkerCompletion
     workers: dict[str, dict] = field(default_factory=dict)
     issues: list[str] = field(default_factory=list)
     reservations: list[str] = field(default_factory=list)
@@ -150,6 +159,7 @@ class Operation:
                 "phase": phase,
                 "sandbox_id": state.get("sandbox_id"),
                 "expected_image": state.get("expected_image"),
+                "worker_completion": self.worker_completion,
             },
         )
         self.reservations.append(name)
@@ -197,14 +207,26 @@ def manifest(journal, prefix, names):
 
 def operation_records(
     journal: OutputDirectory, prefix: str, names: set[str]
-) -> tuple[dict | None, dict[str, tuple[str, str | None]], set[str]]:
+) -> tuple[dict | None, dict[str, tuple[str, str | None]], set[str], WorkerCompletion]:
     """Validate reservation links independently of recorded cleanup outcomes."""
     start = f"{prefix}.start.json"
     finish = f"{prefix}.finish.json"
     problem = f"structurally invalid benchmark operation {journal.path / start}"
     require(start in names, f"{problem}: missing start")
-    label = journal.read_json(start, JOURNAL_LIMIT).get("operation")
+    start_record = journal.read_json(start, JOURNAL_LIMIT)
+    label = start_record.get("operation")
     require(isinstance(label, str) and label.strip(), f"{problem}: invalid start")
+    declared_completion = start_record.get("worker_completion", MISSING)
+    # Unmarked benchmark records predate the completion field. Runtime verifier
+    # records always need an explicit removal requirement to authorize cleanup.
+    require(
+        declared_completion in (MISSING, "stopped", "removed")
+        and (label != RUNTIME_VERIFIER_OPERATION or declared_completion == "removed"),
+        f"{problem}: invalid worker completion requirement",
+    )
+    completion: WorkerCompletion = (
+        "removed" if declared_completion == "removed" else "stopped"
+    )
 
     entries = names - {start, finish, f"{prefix}.resolution.json"}
     require(len(entries) <= 128, f"{problem}: too many reservations")
@@ -219,9 +241,13 @@ def operation_records(
         )
 
     workers: dict[str, tuple[str, str | None]] = {}
-    requires_stop: set[str] = set()
+    requires_completion: set[str] = set()
     for name in ordered:
         entry = journal.read_json(name, JOURNAL_LIMIT)
+        require(
+            entry.get("worker_completion", MISSING) == declared_completion,
+            f"{problem}: missing or conflicting worker completion requirement in {name}",
+        )
         worker = entry.get("worker")
         image = entry.get("expected_image")
         phase = entry.get("phase")
@@ -247,7 +273,7 @@ def operation_records(
         )
         workers[worker] = (image, worker_id or prior_id)
         if phase != "provision":
-            requires_stop.add(worker)
+            requires_completion.add(worker)
 
     if terminal is not None:
         states = terminal.get("workers")
@@ -271,24 +297,28 @@ def operation_records(
 
     ids = [worker_id for _, worker_id in workers.values() if worker_id is not None]
     require(len(ids) == len(set(ids)), f"{problem}: ambiguous worker IDs")
-    return terminal, workers, requires_stop
+    return terminal, workers, requires_completion, completion
 
 
 def resolution_valid(journal, prefix, names):
     name = f"{prefix}.resolution.json"
     if name not in names:
         return False
-    operation_records(journal, prefix, names)
+    _, _, _, completion = operation_records(journal, prefix, names)
     _, fingerprint = manifest(journal, prefix, names)
     resolution = journal.read_json(name, JOURNAL_LIMIT)
+    fields = {
+        "manifest_sha256",
+        "client_and_reader_cleanup_confirmed",
+        "creation_settled",
+        "operator_note",
+    }
+    if completion == "removed":
+        fields.add("inventory_absence_confirmed")
+        if resolution.get("inventory_absence_confirmed") is not True:
+            return False
     return (
-        resolution.keys()
-        == {
-            "manifest_sha256",
-            "client_and_reader_cleanup_confirmed",
-            "creation_settled",
-            "operator_note",
-        }
+        resolution.keys() == fields
         and resolution["manifest_sha256"] == fingerprint
         and resolution["client_and_reader_cleanup_confirmed"] is True
         and resolution["creation_settled"] is True
@@ -310,16 +340,20 @@ def guard_journal(journal: OutputDirectory) -> None:
     for prefix, names in sorted(journal_operations(journal).items()):
         if resolution_valid(journal, prefix, names):
             continue
-        record, _, requires_stop = operation_records(journal, prefix, names)
+        record, _, requires_completion, completion = operation_records(
+            journal, prefix, names
+        )
         if (
             f"{prefix}.resolution.json" not in names
             and record is not None
             and record.get("complete") is True
             and record.get("issues") == []
-            and workers_stopped(record["workers"], allow_unstarted=True)
+            and workers_complete(
+                record["workers"], completion=completion, allow_unstarted=True
+            )
             and all(
-                record["workers"][worker].get("final_state") == "stopped"
-                for worker in requires_stop
+                record["workers"][worker].get("final_state") == completion
+                for worker in requires_completion
             )
         ):
             continue
@@ -330,17 +364,25 @@ def guard_journal(journal: OutputDirectory) -> None:
 
 
 @contextmanager
-def operation(label):
+def operation(label: str, *, worker_completion: WorkerCompletion = "stopped"):
     require(ACTIVE.get() is None, "benchmark operations cannot overlap")
+    require(
+        worker_completion in ("stopped", "removed")
+        and (label != RUNTIME_VERIFIER_OPERATION or worker_completion == "removed"),
+        "invalid worker completion requirement",
+    )
     journal = JOURNAL.get()
     if journal is None:
-        with benchmark_lock(), operation(label):
+        with benchmark_lock(), operation(label, worker_completion=worker_completion):
             yield
         return
     guard_journal(journal)
     prefix = f"operation-{uuid.uuid4().hex}"
-    journal.publish_json(f"{prefix}.start.json", {"operation": label})
-    active = Operation(journal, prefix)
+    journal.publish_json(
+        f"{prefix}.start.json",
+        {"operation": label, "worker_completion": worker_completion},
+    )
+    active = Operation(journal, prefix, worker_completion)
     token = ACTIVE.set(active)
     try:
         try:
@@ -365,7 +407,11 @@ def operation(label):
             if outcome == "returned":
                 require(
                     not active.issues
-                    and workers_stopped(record["workers"], allow_unstarted=True),
+                    and workers_complete(
+                        record["workers"],
+                        completion=worker_completion,
+                        allow_unstarted=True,
+                    ),
                     f"unresolved benchmark operation {journal.path / (prefix + '.start.json')}",
                 )
     finally:
@@ -415,7 +461,12 @@ def require_continuation():
     active = ACTIVE.get()
     if active is not None:
         require(
-            not active.issues and workers_stopped(active.workers, allow_unstarted=True),
+            not active.issues
+            and workers_complete(
+                active.workers,
+                completion=active.worker_completion,
+                allow_unstarted=True,
+            ),
             "sandbox cleanup unresolved before further sandbox operations",
         )
 
@@ -467,7 +518,7 @@ def prior_assessments(output: OutputDirectory, name: str | None = None) -> None:
             (
                 receipt_confirmed(result.get("lifecycle"))
                 and not result.get("cleanup_failed")
-                and workers_stopped(result.get("workers"), allow_unstarted=True)
+                and workers_complete(result.get("workers"), allow_unstarted=True)
             )
             or record_resolved(result),
             f"unresolved prior assessment {entry}; operator resolution required",

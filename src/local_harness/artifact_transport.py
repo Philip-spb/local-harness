@@ -4,7 +4,7 @@ import base64
 import json
 from collections.abc import Mapping
 
-MAX_ARTIFACT_BYTES = 8192
+from ._workers.artifacts import MAX_BYTES as MAX_ARTIFACT_BYTES
 
 
 def argument_chunks(payload: str) -> tuple[str, ...]:

@@ -61,6 +61,11 @@ class _SingleUseAdmission[Binding]:
                 validate()
             self._used = True
 
+    def _revoke(self) -> None:
+        self._check_process()
+        with self._lock:
+            self._used = True
+
 
 @dataclass
 class CleanupReceipt:

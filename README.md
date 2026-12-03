@@ -241,16 +241,33 @@ verdicts in task order. The assessment retains those bounded facts.
 Diagnostics and probe source stay outside the feedback. A message exceeding
 16 KiB is withheld in full.
 
-Fresh verifier provisioning and artifact-set staging are integration work
-for adaptive execution. The trusted staging owner must recover and identify
-the exact candidate bytes, provision a fresh disposable worker for each
-check, and stage and confirm those bytes and trusted fixtures. After
-successful staging and complete staging cleanup, the owner calls the
-internal `_issue_staged_verifier()` once to create the admitted handoff.
-`VerifierEnvironment.setup_sha256` identifies the effective preparation
-inputs, including fixtures, staging configuration, and network policy.
-The owner retains exclusive use in the verifier's process and owns
-disposal.
+The internal `local_harness.artifact_runtime` interfaces share the benchmark
+worker lifecycle and journal. `recover_artifacts()` takes an agent result,
+its complete cleanup receipt, the recorded worker name and image, and an
+explicit set of required filenames. The caller selects the eligible agent
+outcome and keeps exclusive use of that worker through recovery. Recovery
+confirms the stopped identity before opening the guest, reads only the
+requested files, and reconfirms cleanup before returning immutable bytes.
+The artifact-set SHA-256 covers a canonical manifest of filenames and
+per-file SHA-256 digests.
+
+`VerifierSetup` freezes trusted fixtures and exposes the pinned
+`VerifierEnvironment` to build a `RequirementVerifier` assessment.
+`provision_verifier()` owns a fresh offline worker for the duration of a
+context. It stages the recovered bytes and fixtures, checks their combined
+digest, and issues one admission with the original strict staging cleanup
+receipt. The context supports one `verify_canonical()` or
+`verify_requirement()` call on the assessment under the same deadline and
+cancellation event. On exit it revokes the handoff, confirms the worker has
+stopped, removes it, and confirms its absence from inventory. Unresolved
+client cleanup, creation, or disposal blocks later operations through the
+existing journal and operator resolution workflow.
+
+These interfaces use flat filenames in `/home/agent/workspace/benchmark-case`,
+with up to 16 files, 8 KiB per file, and the existing verification argument
+limit for the combined staging payload. Offline provisioning requires the
+supported local sbx daemon and the pinned image and kit in its local cache.
+The adaptive engine still owns sequencing and recovery eligibility.
 
 Verification requires both complete staging cleanup evidence and an
 unconsumed admission bound to that receipt instance, the sandbox name and ID,

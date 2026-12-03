@@ -19,9 +19,24 @@ from unittest.mock import Mock, call
 
 import pytest
 
+from local_harness import artifact_runtime, verification
+from local_harness._workers import artifacts
 from local_harness.preflight import PreflightError
-from local_harness.process import Cancelled
-from local_harness.task import VerificationCommand, load_task
+from local_harness.process import (
+    Cancelled,
+    CleanupReceipt,
+    DeadlineExpired,
+    kill_and_reap,
+    remaining,
+)
+from local_harness.requirements import RequirementVerifier, python_requirement_command
+from local_harness.runner import RunResult
+from local_harness.task import (
+    RequirementDefinition,
+    TaskDefinition,
+    VerificationCommand,
+    load_task,
+)
 from local_harness.verification import VerificationResult
 
 RESULTS = Path(__file__).resolve().parents[1] / "benchmark-results"
@@ -30,6 +45,20 @@ WORKER_ID = "c552b500-78cc-429a-8ee8-c4784ae9a69d"
 OTHER_ID = "90b1c88a-6c8c-4368-a849-4ae3baa16cd4"
 CLEAN_RECEIPT = {"complete": True, "issues": []}
 CLEAN_CLIENT = {"returncode": 0, "cleanup_error": None, "sandbox_stop": "not_requested"}
+
+
+def strict_receipt(worker_id):
+    return CleanupReceipt(
+        worker_id,
+        identity_confirmed_before_stop=True,
+        stop_command="succeeded",
+        stopped_confirmed=True,
+        zero_sessions_confirmed=True,
+        termination_confirmed=True,
+        client_reaped=True,
+        readers_closed=True,
+        deadline_met=True,
+    )
 
 
 @pytest.fixture
@@ -2321,8 +2350,9 @@ def test_missing_referenced_reservation_blocks_resolution_and_continuation(
         assert journal.read(finish) == original_finish
 
 
+@pytest.mark.parametrize("historical", [False, True])
 def test_terminal_operation_resolution_checks_every_reserved_worker(
-    benchmark_modules, monkeypatch
+    benchmark_modules, monkeypatch, historical
 ):
     _, output, sandbox, _ = benchmark_modules
     lifecycle = importlib.import_module("benchmark_support.lifecycle")
@@ -2342,6 +2372,12 @@ def test_terminal_operation_resolution_checks_every_reserved_worker(
             )
             raise Cancelled
         resolution = f"{active.prefix}.resolution.json"
+        if historical:
+            for name in (f"{active.prefix}.start.json", *active.reservations):
+                record = journal.read_json(name)
+                del record["worker_completion"]
+                (journal.path / name).unlink()
+                journal.publish_json(name, record)
 
     def worker_inventory(deadline, worker, cancel):
         return {"absent-worker": None, "surviving-worker": WORKER_ID}[worker]
@@ -2379,7 +2415,7 @@ def test_terminal_operation_resolution_checks_every_reserved_worker(
     ]
     assert inspect.call_args.args[1:] == ("surviving-worker", WORKER_ID)
     with output.benchmark_lock() as journal:
-        assert journal.exists(resolution)
+        assert "inventory_absence_confirmed" not in journal.read_json(resolution)
 
 
 def test_failed_assessment_publication_still_blocks_later_operation(
@@ -2404,3 +2440,804 @@ def test_failed_assessment_publication_still_blocks_later_operation(
     ):
         targeted.assessment(records, "trial.json", b"sample", action)
     action.assert_not_called()
+
+
+@pytest.fixture
+def artifact_workers(benchmark_modules, monkeypatch, tmp_path):
+    """Use the benchmark journal, fake daemon reports, and harmless pipe clients."""
+    _, _, sandbox, transport = benchmark_modules
+    root = tmp_path.resolve() / "guests"
+    root.mkdir()
+    agent_dir = root / "agent-worker" / "benchmark-case"
+    agent_dir.mkdir(parents=True)
+    identity = {"agent-worker": WORKER_ID}
+    receipts = []
+    launches = []
+    options = SimpleNamespace(
+        stage=None, recovery=None, failed_receipt=None, removal=None, reservation=None
+    )
+    cancel = Event()
+    deadline = time.monotonic() + 10
+
+    def report(worker):
+        return identity_report(
+            sandbox,
+            worker,
+            id=identity[worker],
+            cpus=2,
+            memory="2g",
+            kits=[sandbox.BUILTIN_KIT],
+            mcp_mode="static",
+            mcp_servers=[],
+            created_at=datetime.now().astimezone().isoformat(),
+            created_version=sandbox.VERSION,
+        )
+
+    def sbx(deadline, command, *args, cancel=None, **kwargs):
+        remaining(deadline, cancel)
+        if command == "version":
+            return f"sbx version {sandbox.VERSION} test".encode()
+        if command == "daemon":
+            value = {
+                "status": "running",
+                "socket": str(sandbox.RUNTIME_DIR.parent / "sandboxd.sock"),
+                "update": {"running_version": sandbox.VERSION},
+            }
+        elif command == "secret":
+            value = {
+                "secrets": [],
+                "custom_secrets": [],
+                "shadowed_services": [],
+                "env_only_count": 0,
+            }
+        elif command == "settings":
+            if options.reservation == "cancel":
+                cancel.set()
+                remaining(deadline, cancel)
+            value = {"key": "kit.shortcuts.opencode", "value": ""}
+        elif command == "template":
+            value = [
+                {"repository": sandbox.TEMPLATE_REPO, "digest": dig}
+                for dig in (sandbox.IMAGE, sandbox.BUILTIN_KIT.split("@")[1])
+            ]
+        elif command == "policy":
+            deny = {
+                "id": "default-deny-all",
+                "decision": "deny",
+                "status": "active",
+                "scope": "global",
+                "resource_type": "network",
+                "resources": ["**"],
+            }
+            value = {"rules": [deny]}
+            if args[1] != "--json":
+                value["rules"].append(
+                    {
+                        **deny,
+                        "id": "explicit-deny",
+                        "scope": f"sandbox:{args[1]}",
+                        "actions": ["net:connect:tcp", "net:connect:udp"],
+                    }
+                )
+        elif command == "create":
+            worker = args[1]
+            (root / worker).mkdir()
+            identity[worker] = f"00000000-0000-0000-0000-{len(creations):012x}"
+            creations.append(worker)
+            if options.reservation == "ambiguous":
+                identity.clear()
+                raise Cancelled
+            return b""
+        elif command == "ls":
+            value = [
+                {"name": name, "id": worker_id} for name, worker_id in identity.items()
+            ]
+        elif command == "inspect":
+            value = report(args[0])
+        elif command == "rm":
+            assert args[0] == "--force" and cancel is None
+            if options.removal == "error":
+                raise OSError("synthetic disposal error")
+            if options.removal is None:
+                del identity[args[1]]
+            return b""
+        else:
+            raise AssertionError((command, args))
+        return json.dumps(value).encode()
+
+    def inspect(worker, deadline, cancel, env, *, expected_id, **kwargs):
+        remaining(deadline, cancel)
+        info = report(worker)
+        assert info["id"] == expected_id
+        return info
+
+    real_popen = subprocess.Popen
+
+    def popen(argv, **kwargs):
+        assert argv[:5] == ["sbx", "--no-input", "exec", "--no-progress", "-w"]
+        assert argv[6] == "--"
+        worker, _, *python = argv[7:]
+        assert python[:3] == ["-I", "-B", "-c"]
+        code = python[3]
+        if code == transport.STAGE_CHECKED:
+            kind = "stage"
+        elif code == transport.RECOVER_SET:
+            kind = "recovery"
+        else:
+            kind = "verification"
+        launches.append((kind, worker))
+        case = root / worker / "benchmark-case"
+        assert artifacts.DIRECTORIES == ("home", "agent", "workspace", "benchmark-case")
+        code = code.replace(
+            'DIRECTORIES = ("home", "agent", "workspace", "benchmark-case")',
+            f"DIRECTORIES = {case.parts[1:]!r}",
+        )
+        if kind == "stage" and options.stage == "digest":
+            code += "\nprint('unconfirmed digest')\n"
+        if kind == "stage" and options.stage == "cancel":
+            cancel.set()
+            code = "import time; time.sleep(20)"
+        if kind == "stage" and options.stage == "partial":
+            code = code.replace(
+                "        out.write(",
+                "        raise OSError('synthetic write failure')\n        out.write(",
+            )
+        if kind == "recovery" and options.recovery is not None:
+            code = options.recovery
+        cwd = root / worker if kind != "verification" else case
+        return real_popen(
+            (sys.executable, *python[:3], code, *python[4:]), cwd=cwd, **kwargs
+        )
+
+    def stop_execution(proc, worker, worker_id, env, *, deadline):
+        assert identity[worker] == worker_id
+        errors = kill_and_reap(proc, "synthetic guest", deadline)
+        cleanup = strict_receipt(worker_id)
+        cleanup.errors.extend(errors)
+        if options.failed_receipt == launches[-1][0]:
+            cleanup.zero_sessions_confirmed = False
+        receipts.append(cleanup)
+        return cleanup
+
+    client = Mock(side_effect=sbx)
+    creations = []
+    monkeypatch.setattr(sandbox, "sbx", client)
+    monkeypatch.setattr(sandbox, "inspect_sandbox_report", inspect)
+    monkeypatch.setattr(verification, "inspect_sandbox_report", inspect)
+    monkeypatch.setattr(verification, "stop_execution", stop_execution)
+    monkeypatch.setattr(verification.subprocess, "Popen", popen)
+    issue = Mock(wraps=artifact_runtime._issue_staged_verifier)
+    monkeypatch.setattr(artifact_runtime, "_issue_staged_verifier", issue)
+
+    agent = RunResult(
+        sandbox_id=WORKER_ID,
+        sandbox_stop="succeeded",
+        returncode=0,
+        termination_reason="completed",
+    )
+    cleanup = strict_receipt(WORKER_ID)
+
+    def recover(*, paths=frozenset({"inventory.py"}), **kwargs):
+        supplied = {"execution_deadline": deadline, "cancel": cancel, **kwargs}
+        return artifact_runtime.recover_artifacts(
+            "agent-worker",
+            agent,
+            cleanup,
+            paths=paths,
+            image_digest=sandbox.IMAGE,
+            **supplied,
+        )
+
+    return SimpleNamespace(
+        recover=recover,
+        agent=agent,
+        agent_cleanup=cleanup,
+        agent_dir=agent_dir,
+        identity=identity,
+        options=options,
+        launches=launches,
+        creations=creations,
+        sandbox=sandbox,
+        deadline=deadline,
+        cancel=cancel,
+        issue=issue,
+        receipts=receipts,
+        client=client,
+    )
+
+
+def test_runtime_recovers_exact_allowed_artifact_set(artifact_workers):
+    guest = artifact_workers
+    files = {"inventory.py": b"\xef\xbb\xbf\xff\r\n" * 1000, "custom.py": b"\0\xff"}
+    for path, raw in files.items():
+        (guest.agent_dir / path).write_bytes(raw)
+    (guest.agent_dir / "unrequested.py").write_text("outside the allowlist")
+    snapshot = guest.recover(paths=frozenset(files))
+    assert snapshot.files == files
+    assert (
+        snapshot.sha256
+        == artifact_runtime.ArtifactSnapshot(dict(reversed(list(files.items())))).sha256
+    )
+    assert (
+        snapshot.sha256
+        != artifact_runtime.ArtifactSnapshot(
+            {"other.py": files["inventory.py"], "custom.py": files["custom.py"]}
+        ).sha256
+    )
+    with pytest.raises(TypeError):
+        snapshot.files["inventory.py"] = b"changed"
+    assert guest.launches == [("recovery", "agent-worker")]
+    assert guest.receipts[0].complete
+    assert guest.identity["agent-worker"] == WORKER_ID
+
+
+@pytest.mark.parametrize(
+    "kind", ["missing", "unsafe", "symlink", "fifo", "oversize", "directory"]
+)
+def test_runtime_rejects_bad_artifact_paths_and_files(artifact_workers, kind):
+    guest = artifact_workers
+    path = guest.agent_dir / "inventory.py"
+    if kind == "unsafe":
+        with pytest.raises(ValueError, match="artifact paths"):
+            guest.recover(paths=frozenset({"../inventory.py"}))
+        assert not guest.client.called
+        return
+    if kind == "symlink":
+        target = path.with_name("target.py")
+        target.write_bytes(b"synthetic")
+        path.symlink_to(target)
+    elif kind == "fifo":
+        os.mkfifo(path)
+    elif kind == "oversize":
+        path.write_bytes(b"x" * (artifacts.MAX_BYTES + 1))
+    elif kind == "directory":
+        path.mkdir()
+    with pytest.raises(guest.sandbox.PilotFailure, match="bounded guest operation"):
+        guest.recover()
+    assert guest.receipts[0].complete
+
+
+@pytest.mark.parametrize(
+    ("response", "message"),
+    [
+        ("other.py\n" + "0" * 64 + "\neA==\n", "unexpected recovered artifact"),
+        ("inventory.py\n" + "0" * 64 + "\n%%\n", "base64|padding|Only base64"),
+        ("inventory.py\n" + "0" * 64 + "\neA==\n", "digest mismatch"),
+        ("inventory.py\n", "malformed artifact"),
+    ],
+)
+def test_runtime_rejects_malformed_recovery_envelopes(
+    artifact_workers, response, message
+):
+    guest = artifact_workers
+    guest.options.recovery = f"print({response!r}, end='')"
+    with pytest.raises(ValueError, match=message):
+        guest.recover()
+    assert guest.receipts[0].complete
+
+
+@pytest.mark.parametrize(
+    "problem", ["receipt", "receipt_id", "interrupted", "cancelled", "identity"]
+)
+def test_runtime_recovers_only_a_confirmed_uninterrupted_agent(
+    artifact_workers, problem
+):
+    guest = artifact_workers
+    if problem == "receipt":
+        guest.agent_cleanup.readers_closed = False
+    elif problem == "receipt_id":
+        guest.agent_cleanup.sandbox_id = OTHER_ID
+    elif problem == "interrupted":
+        guest.agent_cleanup.interrupted = True
+    elif problem == "cancelled":
+        guest.agent.termination_reason = "cancelled"
+    else:
+        guest.identity["agent-worker"] = OTHER_ID
+    with pytest.raises(
+        guest.sandbox.PilotFailure,
+        match="lifecycle evidence|identity no longer matches",
+    ):
+        guest.recover()
+    assert not guest.launches
+    assert not any(entry.args[1] == "rm" for entry in guest.client.call_args_list)
+
+
+@pytest.mark.parametrize("expired", [False, True])
+def test_runtime_recovery_interruption_stops_and_reaps(artifact_workers, expired):
+    guest = artifact_workers
+    guest.options.recovery = "import time; time.sleep(20)"
+    timer = Timer(0.15, guest.cancel.set)
+    if not expired:
+        timer.start()
+    try:
+        with pytest.raises(DeadlineExpired if expired else Cancelled):
+            guest.recover(execution_deadline=time.monotonic() + (0.4 if expired else 5))
+    finally:
+        timer.cancel()
+    assert guest.launches == [("recovery", "agent-worker")]
+    assert guest.receipts[0].complete
+
+
+def verifier_inputs(guest, snapshot=None):
+    files = {"inventory.py": b"\xff\0\r\n"}
+    fixtures = {"AGENTS.md": b"trusted\r\n", "smoke.py": b"# exact fixture\xff"}
+    source = "\n".join(
+        f"assert open({name!r}, 'rb').read() == {raw!r}"
+        for name, raw in (files | fixtures).items()
+    )
+    probe = python_requirement_command(source)
+    task = TaskDefinition(
+        "exact-bytes",
+        "Verify exact bytes",
+        "Implement the candidate",
+        (probe,),
+        requirements=(RequirementDefinition("exact", "Preserve bytes", probe),),
+    )
+    if snapshot is None:
+        snapshot = artifact_runtime.ArtifactSnapshot(files)
+    setup = artifact_runtime.VerifierSetup(fixtures)
+    assessment = RequirementVerifier(
+        task,
+        snapshot.sha256,
+        setup.environment,
+        execution_deadline=guest.deadline,
+        cancel=guest.cancel,
+    )
+
+    def provision():
+        return artifact_runtime.provision_verifier(
+            snapshot, setup, execution_deadline=guest.deadline, cancel=guest.cancel
+        )
+
+    return provision, assessment, snapshot, setup
+
+
+def test_runtime_provisions_fresh_offline_worker_for_each_check(artifact_workers):
+    guest = artifact_workers
+    (guest.agent_dir / "inventory.py").write_bytes(b"\xff\0\r\n")
+    provision, assessment, snapshot, setup = verifier_inputs(guest, guest.recover())
+    for check in ("canonical", "requirement"):
+        with provision() as worker:
+            issued = guest.issue.call_args.kwargs
+            assert issued["cleanup"] is guest.receipts[-1]
+            assert issued["cleanup"].complete
+            assert issued["artifact_sha256"] == snapshot.sha256
+            assert issued["environment"] == setup.environment
+            with (
+                pytest.raises(guest.sandbox.PilotFailure, match="cannot overlap"),
+                provision(),
+            ):
+                pytest.fail("overlapping verifier")
+            result = (
+                worker.verify_canonical(assessment, 1)
+                if check == "canonical"
+                else worker.verify_requirement(assessment, "exact")
+            )
+            assert result.status == "passed"
+            assert result.verification_level == "shared_sandbox"
+            assert result.independently_verified is False
+            with pytest.raises(ValueError, match="single-use|already used"):
+                worker.verify_canonical(assessment, 1)
+        assert guest.creations[-1] not in guest.identity
+    assert guest.issue.call_count == 2
+    assert len(set(guest.creations)) == 2
+    assert [kind for kind, _ in guest.launches] == [
+        "recovery",
+        "stage",
+        "verification",
+        "stage",
+        "verification",
+    ]
+    creates = [
+        entry for entry in guest.client.call_args_list if entry.args[1] == "create"
+    ]
+    for entry in creates:
+        assert entry.args[-7:] == (
+            "--pull",
+            "never",
+            "--template",
+            guest.sandbox.OFFLINE_TEMPLATE,
+            "--deny-network",
+            "**",
+            "opencode",
+        )
+        assert entry.kwargs["builder"] is False
+        assert entry.kwargs["cancel"] is guest.cancel
+
+
+def test_runtime_revokes_abandoned_verifier_handoff(artifact_workers):
+    guest = artifact_workers
+    provision, assessment, _, _ = verifier_inputs(guest)
+    with provision() as worker:
+        issued = worker._staged
+    assert guest.creations[0] not in guest.identity
+    with pytest.raises(guest.sandbox.PilotFailure, match="ownership"):
+        worker.verify_canonical(assessment, 1)
+    with pytest.raises(ValueError, match="already used"):
+        assessment.verify_canonical(1, issued)
+    with provision() as fresh:
+        assert fresh.verify_canonical(assessment, 1).status == "passed"
+
+
+@pytest.mark.parametrize(
+    ("scenario", "message"),
+    [
+        ("digest", "digest does not match"),
+        ("partial", "bounded guest operation"),
+        ("receipt", "cleanup could not be confirmed"),
+    ],
+)
+def test_runtime_staging_failure_never_issues_admission(
+    artifact_workers, scenario, message
+):
+    guest = artifact_workers
+    provision, _, _, _ = verifier_inputs(guest)
+    if scenario == "receipt":
+        guest.options.failed_receipt = "stage"
+    else:
+        guest.options.stage = scenario
+    with pytest.raises(guest.sandbox.PilotFailure, match=message), provision():
+        pytest.fail("unconfirmed staging handoff")
+    assert guest.creations[0] not in guest.identity
+    guest.issue.assert_not_called()
+    if scenario == "receipt":
+        with (
+            pytest.raises(
+                guest.sandbox.PilotFailure, match="unresolved benchmark operation"
+            ),
+            provision(),
+        ):
+            pytest.fail("unresolved staging permitted continuation")
+        assert len(guest.creations) == 1
+
+
+@pytest.mark.parametrize("kind", ["recovery", "verification"])
+def test_runtime_unresolved_client_cleanup_blocks_continuation(artifact_workers, kind):
+    guest = artifact_workers
+    provision, assessment, _, _ = verifier_inputs(guest)
+    guest.options.failed_receipt = kind
+    if kind == "recovery":
+        (guest.agent_dir / "inventory.py").write_bytes(b"synthetic")
+        with pytest.raises(
+            guest.sandbox.PilotFailure, match="cleanup could not be confirmed"
+        ):
+            guest.recover()
+    else:
+        with (
+            pytest.raises(
+                guest.sandbox.PilotFailure, match="unresolved benchmark operation"
+            ),
+            provision() as worker,
+        ):
+            result = worker.verify_canonical(assessment, 1)
+            assert result.status == "cleanup_failed"
+        assert guest.creations[0] not in guest.identity
+    with (
+        pytest.raises(
+            guest.sandbox.PilotFailure, match="unresolved benchmark operation"
+        ),
+        provision(),
+    ):
+        pytest.fail("unresolved client permitted continuation")
+
+
+@pytest.mark.parametrize("failure", ["error", "present"])
+def test_runtime_unconfirmed_disposal_blocks_continuation(artifact_workers, failure):
+    guest = artifact_workers
+    provision, _, _, _ = verifier_inputs(guest)
+    guest.options.removal = failure
+    with (
+        pytest.raises(
+            OSError if failure == "error" else guest.sandbox.PilotFailure,
+            match="disposal error|removal was not confirmed",
+        ),
+        provision(),
+    ):
+        pass
+    assert guest.creations[0] in guest.identity
+    with (
+        pytest.raises(
+            guest.sandbox.PilotFailure, match="unresolved benchmark operation"
+        ),
+        provision(),
+    ):
+        pytest.fail("unresolved disposal permitted continuation")
+
+
+def prepare_operation_resolution(monkeypatch, prefix):
+    resolver = importlib.import_module("resolve_operation")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "resolve",
+            f"{prefix}.start.json",
+            "--creation-settled",
+            "--clients-and-readers-cleaned",
+            "--note",
+            "synthetic cleanup",
+        ],
+    )
+    return resolver
+
+
+@pytest.mark.parametrize(
+    ("inventory", "error", "message"),
+    [
+        ("stopped", artifact_runtime.sandbox.PilotFailure, "removal was not confirmed"),
+        (
+            "replacement",
+            artifact_runtime.sandbox.PilotFailure,
+            "removal was not confirmed",
+        ),
+        ("renamed", PreflightError, "different inventory name"),
+        ("unavailable", OSError, "synthetic inventory error"),
+        ("malformed", PreflightError, "unrecognized sandbox inventory"),
+        ("duplicate-name", PreflightError, "ambiguous sandbox inventory"),
+        ("duplicate-id", PreflightError, "ambiguous sandbox inventory"),
+    ],
+)
+def test_runtime_resolution_requires_verifier_absence(
+    artifact_workers, benchmark_modules, monkeypatch, inventory, error, message
+):
+    guest = artifact_workers
+    _, output, sandbox, _ = benchmark_modules
+    provision, _, _, _ = verifier_inputs(guest)
+    guest.options.removal = "present"
+    with (
+        pytest.raises(sandbox.PilotFailure, match="removal was not confirmed"),
+        provision(),
+    ):
+        pass
+    (worker,) = guest.creations
+    worker_id = guest.identity[worker]
+    report = sandbox.inspect_identity(guest.deadline, worker, worker_id)
+    assert (report["state"], report["sessions"]) == ("stopped", 0)
+    with output.benchmark_lock(resolving=True) as journal:
+        (start,) = journal.path.glob("operation-*.start.json")
+        prefix = start.name.removesuffix(".start.json")
+        terminal = journal.read_json(f"{prefix}.finish.json")
+        for name in terminal["reservations"]:
+            assert journal.read_json(name)["worker_completion"] == "removed"
+    resolver = prepare_operation_resolution(monkeypatch, prefix)
+
+    def inspect_inventory(deadline, command, *args, **kwargs):
+        if command != "ls" or inventory == "stopped":
+            return guest.client(deadline, command, *args, **kwargs)
+        if inventory == "unavailable":
+            raise OSError("synthetic inventory error")
+        if inventory == "malformed":
+            return b'{"missing": "inventory"}'
+        rows = {
+            "replacement": [(worker, OTHER_ID)],
+            "renamed": [("renamed-worker", worker_id)],
+            "duplicate-name": [(worker, worker_id), (worker, OTHER_ID)],
+            "duplicate-id": [(worker, worker_id), ("other-worker", worker_id)],
+        }
+        return json.dumps(
+            [{"name": name, "id": value} for name, value in rows[inventory]]
+        ).encode()
+
+    guest.client.reset_mock()
+    with monkeypatch.context() as patch:
+        patch.setattr(sandbox, "sbx", inspect_inventory)
+        with pytest.raises(error, match=message):
+            resolver.main()
+    assert all(
+        entry.args[1] not in ("inspect", "rm") for entry in guest.client.call_args_list
+    )
+    with output.benchmark_lock(resolving=True) as journal:
+        assert not journal.exists(f"{prefix}.resolution.json")
+    with (
+        pytest.raises(sandbox.PilotFailure, match="unresolved benchmark operation"),
+        provision(),
+    ):
+        pytest.fail("a stopped verifier permitted subsequent provisioning")
+    assert guest.creations == [worker]
+
+    del guest.identity[worker]
+    resolver.main()
+    with output.benchmark_lock() as journal:
+        resolution = journal.read_json(f"{prefix}.resolution.json")
+        assert resolution["inventory_absence_confirmed"] is True
+    guest.options.removal = None
+    with provision():
+        pass
+    assert len(guest.creations) == 2
+
+
+@pytest.mark.parametrize(
+    ("start_completion", "reservation_completion"),
+    [
+        ({}, {}),  # A pre-fix runtime record cannot fall back to stopped.
+        ({"worker_completion": "removed"}, {}),
+        ({"worker_completion": "removed"}, {"worker_completion": None}),
+        ({"worker_completion": "removed"}, {"worker_completion": "stopped"}),
+        ({"worker_completion": "stopped"}, {"worker_completion": "stopped"}),
+        ({"worker_completion": ["removed"]}, {"worker_completion": ["removed"]}),
+    ],
+)
+def test_invalid_runtime_completion_metadata_blocks_resolution(
+    artifact_workers,
+    benchmark_modules,
+    monkeypatch,
+    start_completion,
+    reservation_completion,
+):
+    guest = artifact_workers
+    _, output, sandbox, _ = benchmark_modules
+    lifecycle = importlib.import_module("benchmark_support.lifecycle")
+    prefix = "operation-" + "0" * 32
+    with output.benchmark_lock() as journal:
+        journal.publish_json(
+            f"{prefix}.start.json",
+            {"operation": "runtime offline verifier", **start_completion},
+        )
+        journal.publish_json(
+            f"{prefix}.worker-0.json",
+            {
+                "worker": "synthetic-verifier",
+                "phase": "create",
+                "sandbox_id": None,
+                "expected_image": sandbox.IMAGE,
+                **reservation_completion,
+            },
+        )
+
+    resolver = prepare_operation_resolution(monkeypatch, prefix)
+    with pytest.raises(sandbox.PilotFailure, match="worker completion requirement"):
+        resolver.main()
+    with output.benchmark_lock(resolving=True) as journal:
+        assert not journal.exists(f"{prefix}.resolution.json")
+        _, fingerprint = lifecycle.manifest(journal, prefix, journal.names())
+        journal.publish_json(
+            f"{prefix}.resolution.json",
+            {
+                "manifest_sha256": fingerprint,
+                "creation_settled": True,
+                "client_and_reader_cleanup_confirmed": True,
+                "operator_note": "synthetic cleanup",
+                "inventory_absence_confirmed": True,
+            },
+        )
+    provision, _, _, _ = verifier_inputs(guest)
+    with (
+        pytest.raises(sandbox.PilotFailure, match="worker completion requirement"),
+        provision(),
+    ):
+        pytest.fail("a resolution overrode invalid reservation metadata")
+    guest.client.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "absence_evidence",
+    [
+        {},
+        {"inventory_absence_confirmed": False},
+        {"inventory_absence_confirmed": "true"},
+    ],
+)
+def test_runtime_requires_absence_evidence_in_resolution(
+    artifact_workers, benchmark_modules, absence_evidence
+):
+    guest = artifact_workers
+    _, output, sandbox, _ = benchmark_modules
+    lifecycle = importlib.import_module("benchmark_support.lifecycle")
+    provision, _, _, _ = verifier_inputs(guest)
+    guest.options.removal = "error"
+    with pytest.raises(OSError, match="synthetic disposal error"), provision():
+        pass
+    with output.benchmark_lock(resolving=True) as journal:
+        (prefix,) = lifecycle.journal_operations(journal)
+        _, fingerprint = lifecycle.manifest(journal, prefix, journal.names())
+        journal.publish_json(
+            f"{prefix}.resolution.json",
+            {
+                "manifest_sha256": fingerprint,
+                "creation_settled": True,
+                "client_and_reader_cleanup_confirmed": True,
+                "operator_note": "synthetic cleanup",
+                **absence_evidence,
+            },
+        )
+    guest.client.reset_mock()
+    with (
+        pytest.raises(sandbox.PilotFailure, match="unresolved benchmark operation"),
+        provision(),
+    ):
+        pytest.fail(
+            "a resolution without positive absence evidence permitted provisioning"
+        )
+    guest.client.assert_not_called()
+
+
+def test_stopped_terminal_record_cannot_complete_runtime_disposal(
+    artifact_workers, benchmark_modules
+):
+    guest = artifact_workers
+    _, output, sandbox, _ = benchmark_modules
+    provision, _, _, _ = verifier_inputs(guest)
+    guest.options.removal = "present"
+    with (
+        pytest.raises(sandbox.PilotFailure, match="removal was not confirmed"),
+        provision(),
+    ):
+        pass
+    with output.benchmark_lock(resolving=True) as journal:
+        (finish,) = journal.path.glob("operation-*.finish.json")
+        terminal = journal.read_json(finish.name)
+        terminal.update(issues=[], outcome="returned")
+        state = terminal["workers"][guest.creations[0]]
+        del state["cleanup_unresolved"]
+        assert state["final_state"] == "stopped"
+        finish.unlink()
+        journal.publish_json(finish.name, terminal)
+    guest.client.reset_mock()
+    with (
+        pytest.raises(sandbox.PilotFailure, match="unresolved benchmark operation"),
+        provision(),
+    ):
+        pytest.fail("a stopped terminal worker satisfied the removal requirement")
+    guest.client.assert_not_called()
+
+
+def test_runtime_disposal_error_preserves_primary_failure(artifact_workers):
+    guest = artifact_workers
+    provision, _, _, _ = verifier_inputs(guest)
+    guest.options.stage = "partial"
+    guest.options.removal = "error"
+    with (
+        pytest.raises(
+            guest.sandbox.PilotFailure, match="bounded guest operation"
+        ) as failure,
+        provision(),
+    ):
+        pytest.fail("partial staging was admitted")
+    assert "synthetic disposal error" in failure.value.__notes__[0]
+
+
+def test_runtime_cancelled_provision_preflight_uses_caller_event(artifact_workers):
+    guest = artifact_workers
+    provision, _, _, _ = verifier_inputs(guest)
+    guest.options.reservation = "cancel"
+    with pytest.raises(Cancelled), provision():
+        pytest.fail("cancelled provisioning was admitted")
+    assert not guest.creations and not guest.launches
+    guest.issue.assert_not_called()
+    guest.options.reservation = None
+    guest.cancel.clear()
+    with provision():
+        pass
+
+
+def test_runtime_cancellation_during_staging_disposes_worker(artifact_workers):
+    guest = artifact_workers
+    provision, _, _, _ = verifier_inputs(guest)
+    guest.options.stage = "cancel"
+    with pytest.raises(Cancelled), provision():
+        pytest.fail("cancelled staging was admitted")
+    assert guest.receipts[0].complete
+    assert guest.creations[0] not in guest.identity
+    guest.issue.assert_not_called()
+
+
+def test_runtime_ambiguous_create_blocks_continuation(artifact_workers, monkeypatch):
+    guest = artifact_workers
+    provision, _, _, _ = verifier_inputs(guest)
+    guest.options.reservation = "ambiguous"
+    monkeypatch.setattr(
+        guest.sandbox,
+        "reconcile_create",
+        Mock(side_effect=OSError("synthetic unresolved create")),
+    )
+    with pytest.raises(Cancelled), provision():
+        pytest.fail("ambiguous create was admitted")
+    guest.issue.assert_not_called()
+    with (
+        pytest.raises(
+            guest.sandbox.PilotFailure, match="unresolved benchmark operation"
+        ),
+        provision(),
+    ):
+        pytest.fail("ambiguous create permitted continuation")
+    assert len(guest.creations) == 1

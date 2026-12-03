@@ -12,12 +12,19 @@ ARTIFACT_SOURCE = Path(artifacts.__file__).read_text()
 RECOVER = (
     ARTIFACT_SOURCE
     + """
-raw = snapshot(sys.argv[1])
-print(digest(raw))
-print(base64.b64encode(raw).decode('ascii'))
+sys.stdout.write(recovery_envelope(snapshot(sys.argv[1])))
 """
 )
 ARTIFACT_CAPTURE = 65 + artifacts.encoded_size(artifacts.MAX_BYTES) + 1
+RECOVER_SET = (
+    ARTIFACT_SOURCE
+    + """
+names = sys.argv[1:]
+for name in names:
+    envelope = recovery_envelope(snapshot(name, allowed_names=names))
+    sys.stdout.write(name + "\\n" + envelope)
+"""
+)
 MAX_TRACE_BYTES = 262144
 # zlib's compressBound formula for its default deflate configuration.
 MAX_COMPRESSED_TRACE = (
@@ -40,6 +47,16 @@ if sys.argv[1]:
     with p.open('x') as out:
         out.write(sys.argv[1])
 """
+STAGE_CHECKED = (
+    ARTIFACT_SOURCE
+    + STAGE
+    + """
+names = tuple(json.loads(''.join(sys.argv[2:])))
+if set(root.iterdir()) != {root / name for name in names}:
+    raise ValueError('staged files differ from manifest')
+print(artifact_set_digest({name: snapshot(name, allowed_names=names) for name in names}))
+"""
+)
 
 UNPACK_SCRIPT = """
 import base64, sys, zlib
@@ -60,7 +77,7 @@ def stage_args(files: dict[str, bytes], overlay: str) -> tuple[str, ...]:
         overlay,
         *artifact_arguments(
             files,
-            allowed_names=frozenset((*artifacts.MODULES, "AGENTS.md", "smoke.py")),
+            allowed_names=artifacts.BENCHMARK_NAMES,
         ),
     )
 
@@ -71,3 +88,16 @@ def unpack_recovery(stdout: str) -> bytes:
     if terminator or artifacts.digest(raw) != sha:
         raise ValueError("recovered artifact digest mismatch")
     return raw
+
+
+def unpack_recovered_set(stdout: str, names: tuple[str, ...]) -> dict[str, bytes]:
+    lines = stdout.split("\n")
+    if len(lines) != 3 * len(names) + 1 or lines[-1]:
+        raise ValueError("malformed artifact recovery envelope")
+    files = {}
+    for offset, name in enumerate(names):
+        actual, sha, encoded = lines[3 * offset : 3 * offset + 3]
+        if actual != name:
+            raise ValueError("unexpected recovered artifact path")
+        files[name] = unpack_recovery(f"{sha}\n{encoded}\n")
+    return files
