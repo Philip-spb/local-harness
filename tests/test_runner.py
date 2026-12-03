@@ -4,7 +4,7 @@ import signal
 import subprocess
 import sys
 import time
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 from dataclasses import replace
 from threading import Event, Thread
 from unittest.mock import Mock, call
@@ -1200,12 +1200,104 @@ def test_strict_cleanup_deadline_cannot_authorize_continuation(
     result, outcome = invoke(_cleanup=capture)
     assert outcome == ("invalid_output" if api is runner else "client_error")
     assert "DeadlineExpired" in result.cleanup_error
-    assert not capture.receipt.complete and not capture.receipt.stopped_confirmed
-    assert capture.receipt.readers_closed and proc.stdout.closed and proc.stderr.closed
+    receipt = capture.receipt
+    assert not receipt.complete and not receipt.stopped_confirmed
+    assert not receipt.deadline_met
+    assert receipt.identity_confirmed_before_stop is (stage != "identity")
+    assert stop.called is (stage != "identity")
+    assert receipt.readers_closed and proc.stdout.closed and proc.stderr.closed
     proc.wait.assert_called_once_with(timeout=0 if stage == "identity" else 5)
-    assert [entry.args[1] for entry in cleanup_cli.call_args_list] == (
-        [15.0] * 3 + ([50.0] * 3 if stage == "inspection" else [])
+    assert [entry.args[1] for entry in cleanup_cli.call_args_list] == [50.0] * (
+        6 if stage == "inspection" else 3
     )
+
+
+def test_strict_timeout_cleanup_uses_cleanup_deadline_for_identity(child, monkeypatch):
+    configure, proc, _, stop = child
+    tokens = {
+        "input": 0,
+        "reasoning": 0,
+        "cache": {"read": 0, "write": 0},
+    }
+    data = b"".join(
+        step("tool-calls", str(index), output=output, **tokens)
+        for index, output in enumerate((188, 188, 188, 188, 184))
+    )
+    configure(data, code=None, hold=("stdout",))
+
+    def reap_exec(**_):
+        proc.returncode = -signal.SIGKILL
+        return proc.returncode
+
+    proc.wait.side_effect = reap_exec
+    clock = Mock(return_value=100.0)
+    monkeypatch.setattr(time, "monotonic", clock)
+    monkeypatch.setattr(preflight, "check_daemon_environment", Mock())
+    monkeypatch.setattr(preflight, "check_sandbox_identity", check_sandbox_identity)
+
+    def expire_after_step_stream(*args, **kwargs):
+        with closing(process.chunks(*args, **kwargs)) as stream:
+            for stdout, chunk in stream:
+                yield stdout, chunk
+                if stdout and chunk:
+                    clock.return_value = 250.0
+
+    monkeypatch.setattr(runner, "chunks", expire_after_step_stream)
+    exec_or_stop = subprocess.Popen
+    from_cli = {
+        "version": b"sbx version v0.55.0 hash",
+        "ls": inventory_report(WORKER_ID),
+        "inspect": lifecycle_report(state="running", sessions=1),
+    }
+    inspection_calls = []
+    with ExitStack() as stack:
+
+        def launch(argv, **kwargs):
+            command = argv[2]
+            if command in ("exec", "stop"):
+                return exec_or_stop(argv, **kwargs)
+            inspection_calls.append(command)
+            if not stop.called:
+                # Each read takes two seconds. Together they run past five.
+                clock.return_value += 2.0
+            report = (
+                lifecycle_report()
+                if command == "inspect" and stop.called
+                else from_cli[command]
+            )
+            read, write = os.pipe()
+            pipe = stack.enter_context(os.fdopen(read, "rb"))
+            with os.fdopen(write, "wb") as writer:
+                writer.write(report)
+            empty_read, empty_write = os.pipe()
+            empty = stack.enter_context(os.fdopen(empty_read, "rb"))
+            os.close(empty_write)
+            inspection = Mock(stdout=pipe, stderr=empty, returncode=0)
+            inspection.poll.return_value = 0
+            return inspection
+
+        monkeypatch.setattr(subprocess, "Popen", launch)
+        capture = CleanupCapture()
+        result = run(
+            "prompt",
+            RunnerConfig(timeout_seconds=150, sandbox_id=WORKER_ID),
+            execution_deadline=520.0,
+            _cleanup=capture,
+        )
+
+    assert (
+        result.termination_reason == "timeout" and result.returncode == -signal.SIGKILL
+    )
+    assert result.events.accepted_steps == 5
+    assert result.events.budget_usage.observed_generated_tokens == 936
+    receipt = capture.receipt
+    assert receipt.client_reaped and receipt.readers_closed and receipt.deadline_met
+    assert receipt.complete, receipt
+    assert result.cleanup_error is None and result.sandbox_stop == "succeeded"
+    assert inspection_calls == ["version", "ls", "inspect"] * 2
+    stop.assert_called_once()
+    proc.kill.assert_called_once_with()
+    proc.wait.assert_called_once_with(timeout=5)
 
 
 @pytest.mark.parametrize("reader", ["stdout", "stderr"])
@@ -1373,9 +1465,7 @@ def test_strict_cleanup_deadline_includes_last_reader_close(
     assert result.cleanup_error == ("; ".join(receipt.errors) or None)
     if closure_time == 140.0:
         assert "cleanup deadline reached" in result.cleanup_error
-    assert [entry.args[1] for entry in cleanup_cli.call_args_list] == (
-        [105.0] * 3 + [140.0] * 3
-    )
+    assert [entry.args[1] for entry in cleanup_cli.call_args_list] == [140.0] * 6
     stop.assert_called_once()
 
 

@@ -355,9 +355,9 @@ def stop_and_reap(
     receipt = CleanupReceipt(sandbox_id)
     stop = None
     try:
-        identity_deadline = time.monotonic() + 5
+        # Strict cleanup uses one deadline for identity checks and stop.
+        identity_deadline = deadline if deadline is not None else time.monotonic() + 5
         if deadline is not None:
-            identity_deadline = min(identity_deadline, deadline)
             remaining(identity_deadline, None)
         check_identity(identity_deadline)
         if deadline is not None:
