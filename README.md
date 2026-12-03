@@ -193,7 +193,7 @@ Each entry has a unique `requirement_id`, a public `description`, and a
 lowercase ASCII letters or digits, with optional single dots, underscores or
 hyphens between groups. Descriptions use up to 512 UTF-8 bytes of printable
 single-line text. Keep probe source and private fixture details in the command
-or verifier setup. The current task executor continues to use
+or verifier setup. Legacy `TaskExecutor.execute()` uses
 `verification_commands` for acceptance and retries.
 
 Requirement commands use the default expected exit code `[0]` and omit
@@ -267,7 +267,6 @@ These interfaces use flat filenames in `/home/agent/workspace/benchmark-case`,
 with up to 16 files, 8 KiB per file, and the existing verification argument
 limit for the combined staging payload. Offline provisioning requires the
 supported local sbx daemon and the pinned image and kit in its local cache.
-The adaptive engine still owns sequencing and recovery eligibility.
 
 Verification requires both complete staging cleanup evidence and an
 unconsumed admission bound to that receipt instance, the sandbox name and ID,
@@ -278,6 +277,96 @@ once, in its originating process. Verification checks the staged identity
 and pinned image and requires complete execution cleanup before continuing
 the assessment. An observed SIGINT blocks subsequent checks and correction
 feedback while preserving the execution outcome and any cleanup failure.
+
+### Adaptive execution from Python
+
+`TaskExecutor.execute_adaptive()` accepts a `TaskDefinition`, an explicit
+`artifact_paths` allowlist, trusted starter bytes, a `VerifierSetup`, a
+stopped `AdaptiveWorker`, and an optional distinct correction worker. Pass
+`RuntimeSettings` and an optional cancellation event to the call. The
+executor's `RunnerConfig` supplies the model and reactive budgets. The task
+supplies the absolute task allowance and a separate timeout for each agent.
+`max_attempts=1` disables correction. Larger values permit one correction.
+The existing positional and task CLI modes continue to use legacy execution.
+
+Each agent starts in a fresh `/home/agent/workspace/benchmark-case` with
+checked starter files and one configured launch admission. Keep recovered
+filenames separate from verifier fixtures and use runtime settings for
+OpenCode instruction and config files. Recovery reads every allowed file from
+the stopped worker. Each canonical check runs in task order on the exact
+snapshot and fixtures in its own pinned offline verifier. Canonical
+acceptance requires every check to pass and each verifier to be removed.
+A verified mismatch can trigger fresh requirement checks and one correction
+from the initial snapshot and trusted supplementary starters. Correction
+uses the same settings, a new agent session, and only the normalized
+feedback from the current assessment. Its recovered snapshot goes through
+canonical verification again.
+
+`AdaptiveResult.status` reports `functional_checks_passed` after normal
+completion and `recovered_artifacts_passed` when the accepted attempt timed
+out. Timeout recovery requires a fresh session ID, consistent protocol
+evidence, a client exit of zero or SIGKILL, uninterrupted strict cleanup,
+and time for verification. Stdout EOF observed before protocol completion
+makes the attempt ineligible for recovery, including at the deadline. A timed-out
+attempt additionally needs an accepted step and positive reported generation
+to authorize correction. The result retains each original agent outcome,
+verification evidence, snapshot identities, aggregate token accounting, and
+journal evidence. Only acceptance makes `accepted_artifacts` available.
+If the latest snapshot fails canonical verification, its outcome is final.
+Verification is shared-sandbox functional evidence with
+`independently_verified=False`.
+
+The caller supplies fresh agent workers, keeps their names, IDs, and policies
+under exclusive control, and removes them after the run. The executor
+journals each admitted worker and its recovery separately and confirms stop
+with zero sessions. It leaves an unused correction worker alone. Each
+verifier scope owns creation, checked staging, execution, stop, and removal.
+Unresolved cleanup blocks continuation through the existing journal. The sbx
+CLI operates on names, leaving a race between identity checks and operations.
+The task deadline covers all phases inside the call, including staging,
+recovery, and verifier provisioning. Emergency cleanup uses separate bounded
+waits. Reported generation covers accepted step finishes and may omit work
+in flight at timeout.
+
+#### First real Ornith run
+
+Use the local macOS sbx CLI and daemon v0.55.0, Python 3.12 or newer, uv, and
+the repository's audited OpenCode 2.4.3 Python kit. Follow the kit's host and
+daemon setup, including build access, default-deny network policy, empty
+credential inventories, and Ollama on port 11434 with `ornith-1.5:9b`
+installed. Start with an empty `kit.shortcuts.opencode` setting and a
+resolved shared journal. The local template inventory must include both
+digests in repository `docker.io/library/sandbox-kit-assembled`.
+
+- Offline verifier image `sha256:64c1ff19835714265054b6d615e93e00be9971d52f47a8b9ad0eb626aa3b777b`
+- Cached OpenCode kit `sha256:4c916ce4aedcaebc2d76a1b68fe5f5fa16992331aa687ef159ae348d0f7cb3a6`
+
+From the repository root, confirm the prerequisites and run the calculator
+example. It provisions two uniquely named agents using the existing audited
+Ollama routes, stops them, and invokes the Python API with a 150-second agent
+timeout and 420-second task allowance. Agent provisioning precedes the call.
+
+```sh
+sbx version
+sbx --no-input daemon status --json
+sbx --no-input settings get kit.shortcuts.opencode --json
+sbx --no-input template ls --all --digests --no-trunc --json
+sbx --no-input policy ls --wide
+sbx --no-input secret ls --json --global
+ollama show ornith-1.5:9b
+uv run --locked python -B examples/adaptive_ornith.py
+```
+
+The example prints the provisioning journal ID and recorded worker names and
+immutable IDs, including on provisioning failure or interruption. An adaptive
+result also includes attempt, verification, budget, and cleanup summaries with
+the corresponding journal IDs. Use the existing journal resolution workflow if
+an operation is unresolved or a worker ID is unavailable. Before disposing of
+each recorded agent worker, confirm the journal is resolved and verify that the
+current name and ID match and the worker is stopped with zero sessions. Remove
+each confirmed agent worker with `sbx --no-input rm --force <printed-worker-name>`
+and verify its absence from inventory.
+[Kit setup](kits/README.md) · [Journal resolution](benchmark-results/README.md#lifecycle-records-and-recovery)
 
 ## Python development sandbox
 

@@ -299,15 +299,27 @@ def run(
                 if chunk:
                     parser.feed(chunk)
                 else:
-                    parser.finish()
-                    result.protocol_complete = parser.complete
+                    try:
+                        parser.finish()
+                    finally:
+                        # The reader observed stdout EOF before cleanup. Keep
+                        # that evidence even if the final record or the next
+                        # deadline check interrupts the run.
+                        result.protocol_complete = parser.complete
+                        if (
+                            not observe_only
+                            and not result.protocol_complete
+                            and _protocol_failure(result.events) is None
+                        ):
+                            result.error = (
+                                "stdout ended without a complete OpenCode session"
+                            )
                 remaining(deadline, cancel)
                 failure = _protocol_failure(result.events)
                 if not observe_only and failure is not None:
                     result.termination_reason = failure
                     break
                 if not observe_only and not chunk and not result.protocol_complete:
-                    result.error = "stdout ended without a complete OpenCode session"
                     if proc.poll() not in (0, None):
                         result.termination_reason = "nonzero_exit"
                     break

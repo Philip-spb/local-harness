@@ -126,7 +126,7 @@ def stage():
     if len(payload) > 2 * (4 * ((MAX_BYTES + 2) // 3) + 32):
         raise ValueError("staged artifact envelope exceeds the size limit")
     entries = json.loads(payload)
-    if not entries or not entries.keys() <= {"AGENTS.md", "opencode.json"}:
+    if not entries.keys() <= {"AGENTS.md", "opencode.json"}:
         raise ValueError("unexpected staged artifact")
     contents = {name: base64.b64decode(raw, validate=True) for name, raw in entries.items()}
     if any(not raw or len(raw) > MAX_BYTES for raw in contents.values()):
@@ -270,6 +270,7 @@ def stage_runtime_settings(
     execution_deadline: float,
     cancel: Event | None = None,
     _cleanup: CleanupCapture | None = None,
+    _require_admission: bool = False,
 ) -> StagingResult:
     """Prepare a fresh disposable sandbox for one configured launch.
 
@@ -281,7 +282,7 @@ def stage_runtime_settings(
         _cleanup._reset()
     if not math.isfinite(execution_deadline):
         raise ValueError("staging requires a finite execution deadline")
-    if settings == RuntimeSettings():
+    if settings == RuntimeSettings() and not _require_admission:
         try:
             remaining(execution_deadline, cancel)
         except Cancelled:

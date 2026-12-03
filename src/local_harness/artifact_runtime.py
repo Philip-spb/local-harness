@@ -121,9 +121,14 @@ class VerifierSetup:
 
 def _record_cleanup(
     sandbox_id: str,
-    result: VerificationResult,
+    result: VerificationResult | RunResult,
     receipt: CleanupReceipt | None,
 ) -> bool:
+    status = (
+        result.status
+        if isinstance(result, VerificationResult)
+        else result.termination_reason
+    )
     complete = (
         receipt is not None
         and receipt.complete
@@ -134,16 +139,21 @@ def _record_cleanup(
     )
     unstarted = (
         receipt is None
-        and result.status in ("preflight_error", "launch_error", "timeout", "cancelled")
+        and status
+        in (
+            "preflight_error",
+            "launch_error",
+            "timeout",
+            "cancelled",
+            "budget_unavailable",
+        )
         and result.returncode is None
         and result.sandbox_stop == "not_requested"
         and result.cleanup_error is None
     )
     if not (complete or unstarted):
         detail = result.cleanup_error or "; ".join(receipt.errors if receipt else ())
-        note_issue(
-            f"strict sandbox client cleanup unconfirmed: {detail or result.status}"
-        )
+        note_issue(f"strict sandbox client cleanup unconfirmed: {detail or status}")
     return complete
 
 
@@ -156,8 +166,10 @@ def _strict_guest(
     cancel: Event | None,
     *,
     capture_limit: int,
+    capture: CleanupCapture | None = None,
 ) -> tuple[VerificationResult, CleanupReceipt]:
-    capture = CleanupCapture()
+    if capture is None:
+        capture = CleanupCapture()
     try:
         check = verify(
             command,
@@ -195,6 +207,42 @@ def _strict_guest(
     return check, receipt
 
 
+def _stage_command(files: Mapping[str, bytes]) -> VerificationCommand:
+    files = _freeze_files(files)
+    return VerificationCommand(
+        (
+            *_PYTHON,
+            STAGE_CHECKED,
+            "",
+            *artifact_arguments(files, allowed_names=frozenset(files)),
+        ),
+        expected_stdout=artifact_set_digest(files) + "\n",
+    )
+
+
+def _stage_artifacts(
+    config: RunnerConfig,
+    command: VerificationCommand,
+    image: str,
+    deadline: float,
+    cancel: Event | None,
+    *,
+    capture: CleanupCapture | None = None,
+) -> CleanupReceipt:
+    assert config.sandbox_id is not None
+    _, receipt = _strict_guest(
+        config,
+        command,
+        config.sandbox_id,
+        image,
+        deadline,
+        cancel,
+        capture_limit=MAX_BYTES,
+        capture=capture,
+    )
+    return receipt
+
+
 def recover_artifacts(
     worker: str,
     agent: RunResult,
@@ -204,6 +252,8 @@ def recover_artifacts(
     image_digest: str,
     execution_deadline: float,
     cancel: Event | None = None,
+    _operations: list[Operation] | None = None,
+    _cleanup: CleanupCapture | None = None,
 ) -> ArtifactSnapshot:
     """Read the exact allowlisted files after confirmed, uninterrupted agent cleanup.
 
@@ -240,7 +290,7 @@ def recover_artifacts(
             "final_state": "stopped",
         }
     }
-    with operation("runtime artifact recovery"):
+    with operation("runtime artifact recovery", evidence=_operations):
         sandbox.check_daemon(execution_deadline, cancel)
         report = sandbox.inspect_identity(
             execution_deadline, worker, sandbox_id, cancel=cancel
@@ -258,6 +308,7 @@ def recover_artifacts(
                 execution_deadline,
                 cancel,
                 capture_limit=len(names) * (MAX_NAME + 1 + ARTIFACT_CAPTURE),
+                capture=_cleanup,
             )
             snapshot = ArtifactSnapshot(unpack_recovered_set(check.stdout, names))
     remaining(execution_deadline, cancel)
@@ -354,6 +405,7 @@ def provision_verifier(
     *,
     execution_deadline: float,
     cancel: Event | None = None,
+    _operations: list[Operation] | None = None,
 ) -> Iterator[_PreparedVerifier]:
     """Own a pinned offline worker from creation through one check and removal.
 
@@ -364,19 +416,12 @@ def provision_verifier(
         raise ValueError("provisioning requires a finite deadline")
     if snapshot.files.keys() & setup.fixtures.keys():
         raise ValueError("trusted fixtures overlap recovered artifact paths")
-    files = _freeze_files({**snapshot.files, **setup.fixtures})
-    command = VerificationCommand(
-        (
-            *_PYTHON,
-            STAGE_CHECKED,
-            "",
-            *artifact_arguments(files, allowed_names=frozenset(files)),
-        ),
-        expected_stdout=artifact_set_digest(files) + "\n",
-    )
+    command = _stage_command({**snapshot.files, **setup.fixtures})
     remaining(execution_deadline, cancel)
     workers: dict[str, dict] = {}
-    with operation(RUNTIME_VERIFIER_OPERATION, worker_completion="removed"):
+    with operation(
+        RUNTIME_VERIFIER_OPERATION, worker_completion="removed", evidence=_operations
+    ):
         primary = None
         try:
             worker = sandbox.provision(
@@ -387,14 +432,12 @@ def provision_verifier(
                 valid_sandbox_id(sandbox_id) and workers[worker].get("created") is True,
                 "fresh verifier identity was not confirmed",
             )
-            _, cleanup = _strict_guest(
+            cleanup = _stage_artifacts(
                 RunnerConfig(sandbox=worker, sandbox_id=sandbox_id, workdir=_WORKSPACE),
                 command,
-                sandbox_id,
                 setup.environment.image_digest,
                 execution_deadline,
                 cancel,
-                capture_limit=MAX_BYTES,
             )
             remaining(execution_deadline, cancel)
             owner = ACTIVE.get()
