@@ -267,6 +267,7 @@ These interfaces use flat filenames in `/home/agent/workspace/benchmark-case`,
 with up to 16 files, 8 KiB per file, and the existing verification argument
 limit for the combined staging payload. Offline provisioning requires the
 supported local sbx daemon and the pinned image and kit in its local cache.
+It passes the digest-pinned workload kit reference directly to the daemon.
 
 Verification requires both complete staging cleanup evidence and an
 unconsumed admission bound to that receipt instance, the sandbox name and ID,
@@ -312,6 +313,9 @@ attempt additionally needs an accepted step and positive reported generation
 to authorize correction. The result retains each original agent outcome,
 verification evidence, snapshot identities, aggregate token accounting, and
 journal evidence. Only acceptance makes `accepted_artifacts` available.
+Infrastructure diagnostics in `AdaptiveResult.failure` give the phase,
+operation, category, normalized reason, and available timing. The example
+prints this summary with the lifecycle journal IDs.
 If the latest snapshot fails canonical verification, its outcome is final.
 Verification is shared-sandbox functional evidence with
 `independently_verified=False`.

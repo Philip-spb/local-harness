@@ -1,18 +1,24 @@
 """Sequential agent execution with functional checks in the shared sandbox."""
 
 import signal
-import subprocess
 import time
 from collections.abc import Mapping
+from contextlib import ExitStack
 from dataclasses import dataclass, field, fields, replace
 from threading import Event
 from typing import Literal
 
+from ._diagnostics import (
+    _INFRASTRUCTURE_ERRORS,
+    InfrastructureFailure,
+    _diagnose,
+    _exception_failure,
+    _failure,
+)
 from ._workers import sandbox
 from ._workers.artifacts import MAX_FILES
 from ._workers.lifecycle import (
     Operation,
-    PilotFailure,
     note_issue,
     operation,
     require,
@@ -41,7 +47,7 @@ from .budget import (
     exhausted_budget,
 )
 from .events import TokenUsage, ToolCall
-from .preflight import SANDBOX_NAME, PreflightError, valid_sandbox_id
+from .preflight import SANDBOX_NAME, valid_sandbox_id
 from .process import (
     Cancelled,
     CleanupCapture,
@@ -150,6 +156,7 @@ class AdaptiveResult:
     duration_seconds: float = 0.0
     history_truncated: bool = False
     error: str | None = None
+    failure: InfrastructureFailure | None = field(default=None, kw_only=True)
     correction_blocked: str | None = None
     verification_level: Literal["shared_sandbox"] = field(
         default="shared_sandbox", init=False
@@ -538,22 +545,28 @@ class _AdaptiveExecution:
         result = self.result
         try:
             self.boundary()
-            with benchmark_lock():
+            with ExitStack() as stack:
+                with _diagnose(
+                    "journal_gate", "check lifecycle journal", self.deadline
+                ):
+                    stack.enter_context(benchmark_lock())
                 self.execute(initial, correction, starters, stage)
                 if result.accepted_artifacts is not None:
                     self.boundary()
-        except (Cancelled, KeyboardInterrupt):
-            result.status = "cancelled"
-        except DeadlineExpired:
-            result.status = "timeout"
-        except (
-            PilotFailure,
-            PreflightError,
-            OSError,
-            ValueError,
-            subprocess.SubprocessError,
-        ) as exc:
-            result.error = (str(exc) or type(exc).__name__)[:1024]
+        except _INFRASTRUCTURE_ERRORS as exc:
+            phase, name = {
+                "admission_failed": ("agent_admission", "admit agent worker"),
+                "staging_failed": ("agent_staging", "stage agent workspace"),
+                "agent_failed": ("agent_execution", "run configured agent"),
+            }.get(result.status, ("adaptive_execution", "advance adaptive execution"))
+            failure = _exception_failure(exc, phase, name, self.deadline)
+            result.failure = result.failure or failure
+            if isinstance(exc, (Cancelled, KeyboardInterrupt)):
+                result.status = "cancelled"
+            elif isinstance(exc, DeadlineExpired):
+                result.status = "timeout"
+            else:
+                result.error = failure.reason
 
         result.lifecycle = tuple(
             AdaptiveLifecycle(
@@ -656,7 +669,12 @@ class _AdaptiveExecution:
         fingerprint = verification_fingerprint(self.task, self.setup.environment)
         for requirement in self.task.requirements:
             evidence = self.check(
-                attempt, snapshot, assessment, requirement.requirement_id, fingerprint
+                attempt,
+                snapshot,
+                assessment,
+                requirement.requirement_id,
+                fingerprint,
+                requirement.command.timeout_seconds,
             )
             if evidence not in ("passed", "mismatch"):
                 result.correction_blocked = "requirement_evidence"
@@ -740,20 +758,21 @@ class _AdaptiveExecution:
         result.status = "recovery_failed"
         capture = CleanupCapture()
         assert attempt.agent_cleanup is not None
-        try:
-            snapshot = recover_artifacts(
-                worker.name,
-                agent,
-                attempt.agent_cleanup,
-                paths=self.paths,
-                image_digest=worker.image_digest,
-                execution_deadline=self.deadline,
-                cancel=self.cancel,
-                _operations=self.operations,
-                _cleanup=capture,
-            )
-        finally:
-            attempt.recovery_cleanup = capture.receipt
+        with _diagnose("artifact_recovery", "recover allowlisted files", self.deadline):
+            try:
+                snapshot = recover_artifacts(
+                    worker.name,
+                    agent,
+                    attempt.agent_cleanup,
+                    paths=self.paths,
+                    image_digest=worker.image_digest,
+                    execution_deadline=self.deadline,
+                    cancel=self.cancel,
+                    _operations=self.operations,
+                    _cleanup=capture,
+                )
+            finally:
+                attempt.recovery_cleanup = capture.receipt
         attempt.artifact_sha256 = snapshot.sha256
         return snapshot
 
@@ -930,8 +949,15 @@ class _AdaptiveExecution:
         )
         fingerprint = verification_fingerprint(self.task, self.setup.environment)
         mismatched = False
-        for index in range(1, len(self.task.verification_commands) + 1):
-            verdict = self.check(attempt, snapshot, assessment, index, fingerprint)
+        for index, command in enumerate(self.task.verification_commands, 1):
+            verdict = self.check(
+                attempt,
+                snapshot,
+                assessment,
+                index,
+                fingerprint,
+                command.timeout_seconds,
+            )
             if verdict is None:
                 return assessment, None
             mismatched |= verdict == "mismatch"
@@ -944,17 +970,24 @@ class _AdaptiveExecution:
         assessment: RequirementVerifier,
         key: int | str,
         fingerprint: str,
+        timeout_seconds: float,
     ) -> Literal["passed", "mismatch"] | None:
         self.boundary()
         result = self.result
         result.status = "verification_error"
-        with provision_verifier(
-            snapshot,
-            self.setup,
-            execution_deadline=self.deadline,
-            cancel=self.cancel,
-            _operations=self.operations,
-        ) as staged:
+        name = (
+            "run canonical check" if isinstance(key, int) else "run requirement check"
+        )
+        with (
+            provision_verifier(
+                snapshot,
+                self.setup,
+                execution_deadline=self.deadline,
+                cancel=self.cancel,
+                _operations=self.operations,
+            ) as staged,
+            _diagnose("verifier_check", name, self.deadline, timeout_seconds),
+        ):
             self.boundary()
             if isinstance(key, int):
                 evidence = staged.verify_canonical(assessment, key)
@@ -974,7 +1007,46 @@ class _AdaptiveExecution:
             result.cancelled |= evidence.cancelled or evidence.status == "cancelled"
             if evidence.status in ("timeout", "cancelled", "cleanup_failed"):
                 result.status = evidence.status
-        self.boundary()
+            reason = {
+                "timeout": "verification deadline expired",
+                "cancelled": "verification was interrupted",
+                "cleanup_failed": "verification cleanup could not be confirmed",
+                "operational_failure": {
+                    "preflight_error": "verification preflight failed",
+                    "launch_error": "verification client could not be launched",
+                    "io_error": "verification client stream failed",
+                    "client_error": "verification client exit was ambiguous",
+                }.get(
+                    evidence.operation.status,
+                    "verification completion could not be confirmed",
+                ),
+            }.get(evidence.status)
+            if (
+                evidence.status == "operational_failure"
+                and evidence.completion == "exception"
+            ):
+                reason = "verification probe raised an exception"
+            elif evidence.status == "timeout" and evidence.completion == "watchdog":
+                reason = "verification probe watchdog expired"
+            if reason is not None:
+                result.failure = _failure(
+                    "verifier_check",
+                    name,
+                    "VerificationResult",
+                    reason,
+                    self.deadline,
+                    timeout_seconds,
+                )
+        try:
+            with _diagnose(
+                "verifier_cleanup", "check after verifier removal", self.deadline
+            ):
+                self.boundary()
+        except (Cancelled, KeyboardInterrupt, DeadlineExpired):
+            if evidence.status != "cleanup_failed":
+                # Let run() report the terminal boundary failure.
+                result.failure = None
+            raise
         if (
             current
             and evidence.artifact_sha256 == snapshot.sha256
@@ -983,6 +1055,15 @@ class _AdaptiveExecution:
             and not result.cancelled
         ):
             return evidence.status
+        if result.failure is None:
+            result.failure = _failure(
+                "verifier_check",
+                name,
+                "VerificationResult",
+                "verification evidence did not match the current assessment",
+                self.deadline,
+                timeout_seconds,
+            )
         return None
 
     def accept(self, attempt: AdaptiveAttempt, snapshot: ArtifactSnapshot) -> None:

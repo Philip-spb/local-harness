@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass, field
 from threading import Event
 from typing import Literal
 
+from ._diagnostics import _diagnose
 from .preflight import SANDBOX_NAME, valid_sandbox_id
 from .process import (
     Cancelled,
@@ -366,15 +367,18 @@ class RequirementVerifier:
     def _verify(
         self, key: int | str, command: VerificationCommand, staged: StagedVerifier
     ) -> VerificationEvidence:
-        if self._blocked:
-            raise ValueError("prior verification boundary lacks complete cleanup")
-        if self._cancelled:
-            raise ValueError("prior verification boundary was cancelled")
-        if key in self._confirmed or staged.sandbox_id in self._used_sandboxes:
-            raise ValueError(
-                "verification checks and staged sandboxes are single-use per assessment"
-            )
-        staged._consume()
+        with _diagnose(
+            "verifier_admission", "consume staging admission", self._deadline
+        ):
+            if self._blocked:
+                raise ValueError("prior verification boundary lacks complete cleanup")
+            if self._cancelled:
+                raise ValueError("prior verification boundary was cancelled")
+            if key in self._confirmed or staged.sandbox_id in self._used_sandboxes:
+                raise ValueError(
+                    "verification checks and staged sandboxes are single-use per assessment"
+                )
+            staged._consume()
         self._used_sandboxes.add(staged.sandbox_id)
         self._blocked = True
         canonical = isinstance(key, int)

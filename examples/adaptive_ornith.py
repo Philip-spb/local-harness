@@ -196,7 +196,18 @@ def print_result(result: AdaptiveResult) -> None:
             f"resolved={entry.resolved}, issues={len(entry.issues)}"
         )
         print_workers(entry.workers)
-    if result.error is not None:
+    if (failure := result.failure) is not None:
+        timeout = (
+            f", operation_timeout={failure.operation_timeout_seconds:.2f}s"
+            if failure.operation_timeout_seconds is not None
+            else ""
+        )
+        print(
+            f"Execution failure phase={failure.phase}, operation={failure.operation}, "
+            f"category={failure.category}, reason={failure.reason}, "
+            f"task_remaining={failure.task_remaining_seconds:.2f}s{timeout}"
+        )
+    elif result.error is not None:
         print("Execution error recorded")
     if result.correction_blocked is not None:
         print(f"Correction blocked {result.correction_blocked}")

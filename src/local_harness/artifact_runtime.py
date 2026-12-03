@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from threading import Event
 from types import MappingProxyType
 
+from ._diagnostics import _diagnose
 from ._workers import sandbox
 from ._workers.artifacts import (
     DIRECTORIES,
@@ -350,14 +351,20 @@ class _PreparedVerifier:
         assessment: RequirementVerifier,
         check: Callable[[StagedVerifier], VerificationEvidence],
     ) -> VerificationEvidence:
-        require(
-            ACTIVE.get() is self._owner and not self._owner.issues,
-            "verifier ownership or cleanup could not be confirmed",
-        )
-        if (assessment._deadline, assessment._cancel) != (self._deadline, self._cancel):
-            raise ValueError(
-                "verification must share the provisioning deadline and cancellation"
+        with _diagnose(
+            "verifier_admission", "validate verifier handoff", self._deadline
+        ):
+            require(
+                ACTIVE.get() is self._owner and not self._owner.issues,
+                "verifier ownership or cleanup could not be confirmed",
             )
+            if (assessment._deadline, assessment._cancel) != (
+                self._deadline,
+                self._cancel,
+            ):
+                raise ValueError(
+                    "verification must share the provisioning deadline and cancellation"
+                )
         admission = self._staged._admission
         assert admission is not None
         previously_used = admission._used
@@ -416,40 +423,66 @@ def provision_verifier(
         raise ValueError("provisioning requires a finite deadline")
     if snapshot.files.keys() & setup.fixtures.keys():
         raise ValueError("trusted fixtures overlap recovered artifact paths")
-    command = _stage_command({**snapshot.files, **setup.fixtures})
-    remaining(execution_deadline, cancel)
+    with _diagnose(
+        "verifier_staging", "prepare artifact transport", execution_deadline
+    ):
+        command = _stage_command({**snapshot.files, **setup.fixtures})
+    with _diagnose(
+        "verifier_provisioning", "enter offline verifier scope", execution_deadline
+    ):
+        remaining(execution_deadline, cancel)
     workers: dict[str, dict] = {}
-    with operation(
-        RUNTIME_VERIFIER_OPERATION, worker_completion="removed", evidence=_operations
+    with (
+        _diagnose("verifier_lifecycle", "journal offline verifier", execution_deadline),
+        operation(
+            RUNTIME_VERIFIER_OPERATION,
+            worker_completion="removed",
+            evidence=_operations,
+        ),
     ):
         primary = None
         try:
-            worker = sandbox.provision(
-                execution_deadline, workers, "verify", False, cancel=cancel
-            )
-            sandbox_id = workers[worker]["sandbox_id"]
-            require(
-                valid_sandbox_id(sandbox_id) and workers[worker].get("created") is True,
-                "fresh verifier identity was not confirmed",
-            )
-            cleanup = _stage_artifacts(
-                RunnerConfig(sandbox=worker, sandbox_id=sandbox_id, workdir=_WORKSPACE),
-                command,
-                setup.environment.image_digest,
+            with _diagnose(
+                "verifier_provisioning", "provision offline worker", execution_deadline
+            ):
+                worker = sandbox.provision(
+                    execution_deadline, workers, "verify", False, cancel=cancel
+                )
+                sandbox_id = workers[worker]["sandbox_id"]
+                require(
+                    valid_sandbox_id(sandbox_id)
+                    and workers[worker].get("created") is True,
+                    "fresh verifier identity was not confirmed",
+                )
+            with _diagnose(
+                "verifier_staging",
+                "stage files and validate digest",
                 execution_deadline,
-                cancel,
-            )
-            remaining(execution_deadline, cancel)
-            owner = ACTIVE.get()
-            assert owner is not None
-            require(not owner.issues, "verifier lifecycle cleanup is unresolved")
-            staged = _issue_staged_verifier(
-                sandbox=worker,
-                sandbox_id=sandbox_id,
-                artifact_sha256=snapshot.sha256,
-                environment=setup.environment,
-                cleanup=cleanup,
-            )
+                command.timeout_seconds,
+            ):
+                cleanup = _stage_artifacts(
+                    RunnerConfig(
+                        sandbox=worker, sandbox_id=sandbox_id, workdir=_WORKSPACE
+                    ),
+                    command,
+                    setup.environment.image_digest,
+                    execution_deadline,
+                    cancel,
+                )
+            with _diagnose(
+                "verifier_admission", "issue staging admission", execution_deadline
+            ):
+                remaining(execution_deadline, cancel)
+                owner = ACTIVE.get()
+                assert owner is not None
+                require(not owner.issues, "verifier lifecycle cleanup is unresolved")
+                staged = _issue_staged_verifier(
+                    sandbox=worker,
+                    sandbox_id=sandbox_id,
+                    artifact_sha256=snapshot.sha256,
+                    environment=setup.environment,
+                    cleanup=cleanup,
+                )
             try:
                 yield _PreparedVerifier(staged, owner, execution_deadline, cancel)
             finally:
@@ -462,4 +495,7 @@ def provision_verifier(
                 if state.get("created") is True and not state.get(
                     "creation_unconfirmed"
                 ):
-                    _dispose(worker, workers, primary)
+                    with _diagnose(
+                        "verifier_cleanup", "remove offline worker", execution_deadline
+                    ):
+                        _dispose(worker, workers, primary)

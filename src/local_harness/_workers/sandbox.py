@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from threading import Event
 
+from local_harness._diagnostics import _diagnose
 from local_harness.json_data import json_object, json_value
 from local_harness.preflight import (
     MAX_REPORT,
@@ -205,7 +206,7 @@ def offline_create_args(deadline, *, cancel=CANCEL):
         OFFLINE_TEMPLATE,
         "--deny-network",
         "**",
-        "opencode",
+        BUILTIN_KIT,  # The daemon's floating "opencode" alias can change.
     )
 
 
@@ -623,7 +624,11 @@ def provision(deadline, workers, role, network, *, cancel=CANCEL):
             cancel=cancel,
         )
     try:
-        configure_workload(deadline, worker, state, cancel=cancel)
+        if network:
+            configure_workload(deadline, worker, state, cancel=cancel)
+        else:
+            with _diagnose("verifier_provisioning", "audit offline worker", deadline):
+                configure_workload(deadline, worker, state, cancel=cancel)
     except BaseException as exc:
         try:
             stop(worker, workers)
