@@ -2,6 +2,8 @@
 
 Run an OpenCode prompt or a task with functional checks in a dedicated Docker Sandbox and get one JSON result on stdout. Python runs on macOS, OpenCode runs in the sandbox, and the configured Ollama provider handles inference on the Mac.
 
+For artifact recovery, offline checks, and optional correction, see [Adaptive execution from the CLI](#adaptive-execution-from-the-cli).
+
 ## Run a prompt
 
 Use Python 3.12+, uv, the local Docker Sandboxes CLI, and an existing sandbox configured for OpenCode 2.4.3. Give the runner **exclusive use of the sandbox** for the full inspection, execution, and cleanup interval. The runtime records the daemon’s sandbox ID and checks it before emergency stop. If the ID is missing or has changed, it reaps the local client and reports the sandbox as unresolved. Name-based sbx operations can still race a replacement between the check and the operation.
@@ -41,7 +43,7 @@ The result includes attempt and check metadata, session IDs, aggregate token cou
 
 ## Context and generation budgets
 
-These experimental defaults apply to prompt and task mode. All five limits are enabled. Override them through the CLI or pass `BudgetLimits` from `local_harness.budget` as `RunnerConfig.budgets` in Python. Task JSON stays compatible.
+These experimental defaults apply to prompt, legacy task, and adaptive mode. All five limits are enabled. Override them through the CLI or pass `BudgetLimits` from `local_harness.budget` as `RunnerConfig.budgets` in Python. Task JSON stays compatible.
 
 | Option | Default | Scope |
 | --- | ---: | --- |
@@ -55,7 +57,7 @@ The harness evaluates budgets at each accepted successful or continuing `step_fi
 
 The context thresholds, step count, attempt generation allowance, and attempt timeout reset for each fresh session. The task generation allowance and absolute task deadline span all attempts. Generated-token budgets apply to agent generation. A successful terminal step exactly at the attempt or task generation limit can still proceed to deterministic functional checks. Each check remains subject to its own timeout and the task deadline. A confirmed mismatch can trigger a fresh attempt only while the task still has time and a known positive generation allowance.
 
-A missing or malformed required counter makes the affected budgets unavailable even on a terminal `stop` finish. The harness stops the sandbox, kills and reaps its client, and returns `budget_unavailable` without attempting verification or retry. `unavailable_budget` lists the affected budgets, derived metrics, and missing or malformed counters. Unsupported providers receive the same outcome before launch. `budget_exhausted` and `budget_unavailable` both exit 1. `exhausted_budget` identifies the triggering limit and observation, and `budget_enforcement_seconds` measures time from runner entry to the decision, before cleanup. `sandbox_stop` and `cleanup_error` record cleanup. In task mode unconfirmed cleanup yields `cleanup_failed` with the original budget details retained.
+A missing or malformed required counter makes the affected budgets unavailable even on a terminal `stop` finish. The harness stops the sandbox, kills and reaps its client, and returns `budget_unavailable` without attempting verification or retry. `unavailable_budget` lists the affected budgets, derived metrics, and missing or malformed counters. Unsupported providers receive the same outcome before agent launch. `budget_exhausted` and `budget_unavailable` both exit 1 in prompt and legacy task modes. `exhausted_budget` identifies the triggering limit and observation, and `budget_enforcement_seconds` measures time from runner entry to the decision, before cleanup. `sandbox_stop` and `cleanup_error` record cleanup. In task modes unconfirmed cleanup yields `cleanup_failed` with the original budget details retained.
 
 Limits are reactive. OpenCode and Ollama can finish generating a step before its event arrives, and the next inference or tool execution can already be in progress when the harness requests stop. The context window option is a harness threshold. Ollama's server configuration controls the actual inference window. Provider-side retries, unfinished responses and activity outside accepted finishes are absent from this accounting. The harness uses fresh sessions only for confirmed functional mismatches with remaining allowance. It performs no automatic context recovery.
 
@@ -110,9 +112,29 @@ The result retains up to 256 tool events, the number omitted, the final 8,192 te
 
 ## Interruption and cleanup
 
-Ctrl-C, SIGTERM, deadline expiry, or a failed active stream trigger sandbox cleanup. The runner allows up to 5 seconds to check the recorded sandbox identity before launching `sbx stop`. It independently attempts to kill and reap its exec client even when identity confirmation or the stop request fails. It waits up to 5 seconds to reap the client and up to 30 seconds for the stop command. A stuck stop client gets its own kill and bounded reap attempt. Cancellation takes precedence when the deadline also expires.
+Ctrl-C, SIGTERM, deadline expiry, or a failed active stream trigger sandbox cleanup. By default, the runner allows up to 5 seconds to check the recorded sandbox identity before launching `sbx stop`. It independently attempts to kill and reap its exec client even when identity confirmation or the stop request fails. It waits up to 5 seconds to reap the client and up to 30 seconds for the stop command. A stuck stop client gets its own kill and bounded reap attempt. Cancellation takes precedence when the deadline also expires.
 
 `sandbox_stop` reports `not_requested`, `succeeded`, or `failed`. Success records a zero exit from the stop command. A failed stop leaves remote termination unconfirmed. `cleanup_error` retains cleanup failures alongside the original outcome. Normal command completion leaves the sandbox lifecycle to Docker, and detached guest work may survive the command.
+
+Internal callers can pass a `CleanupCapture` as `_cleanup` to `run` or `verify` at an operation boundary. This requests a stop even after normal completion. The receipt binds fresh inspections before and after the stop to the recorded sandbox ID and checks the image digest across both. `complete` requires a successful stop command, confirmed stopped state and zero sessions, a reaped local exec client, positive closure evidence for both required exec readers, and cleanup without interruption or diagnostics. Strict cleanup uses one independent 40-second deadline that covers both inspections, stop, and receipt publication. Local clients can still receive a bounded emergency reap after expiry. Strict cleanup failures appear in `cleanup_error` alongside the primary outcome. The receipt stays outside the serialized result.
+
+For a launched operation using strict cleanup on the main thread with Python's
+default SIGINT handler, the harness temporarily defers SIGINT from the start
+of cleanup through receipt publication. Signals received while that handler
+is active are recorded once, including repeated SIGINTs. Cleanup retains its
+original deadlines and returns the established execution outcome and cleanup
+facts. The receipt records `interrupted` and is incomplete, and `cleanup_error`
+includes the signal alongside any other cleanup diagnostics. Requirement
+verification blocks subsequent checks and correction feedback at that boundary.
+
+The harness restores the default handler when the scope exits. Callers with a
+custom SIGINT handler, callers running in worker threads, and legacy operations
+retain their signal handling. Explicit cancellation events keep their existing
+behavior, and the temporary handler records interruption without setting a
+caller event. A caught `KeyboardInterrupt` during inspection cleanup is
+preserved through exception translation. Deferral applies only while the
+temporary handler is installed and provides no guarantee for arbitrary
+asynchronous exceptions.
 
 ## Python API and development
 
@@ -126,6 +148,37 @@ result = run("Reply with OK.", RunnerConfig(timeout_seconds=120), cancel=cancel)
 print(result.returncode, result.protocol_complete, result.events.tokens)
 ```
 
+Use `stage_runtime_settings()` and `run_configured()` from
+`local_harness.runtime_settings` for explicit settings. Pass the same
+`RunnerConfig`, `RuntimeSettings`, absolute monotonic deadline, and cancellation
+event to both calls. The configured runtime assumes trusted host-side callers
+and exclusive sandbox ownership. Staging requires a fresh, disposable sandbox
+with a recorded ID and an existing directory under `/home/agent/workspace`.
+Successful staging with confirmed cleanup issues a process-bound,
+non-transferable admission. The host process that staged the settings can
+consume it once. The launcher checks the sandbox identity and rechecks the
+staged files in the guest before starting OpenCode. The staging result's
+`operation` carries the execution outcome and cleanup diagnostics.
+
+After successful staging, discard the sandbox once the configured run ends or
+as soon as the launch is abandoned. Also discard it after any failed or
+interrupted staging attempt. Staged files can persist after the sandbox stops.
+Use a fresh sandbox for subsequent work, including legacy `run()` calls that
+expect clean defaults. `thinking="default"` and `profile="none"` leave existing
+guest configuration in effect.
+
+`thinking="off"` supports the shipped OpenCode 2.4.3 Python kit and its exact
+configuration for `ollama/ornith-1.5:9b`. The workspace overlay sets only that
+model's `body.reasoning_effort` to `"none"`. Staging and launch reject additional
+configuration sources, including managed and user config, competing project
+config, existing OpenCode user state, and environment overrides. The launch uses
+the release's bundled model catalog. Managed configuration stays in place.
+`profile="python-lightweight"` stages the exact packaged `AGENTS.md` and reports
+its SHA-256 digest.
+[Validated overlay](benchmark-results/ornith-no-thinking/REPORT.md) ·
+[OpenCode 2.4.3 config loading](https://github.com/anomalyco/opencode/blob/v2.4.3/packages/core/src/config.ts#L310-L394) ·
+[OpenCode 2.4.3 provider merge](https://github.com/anomalyco/opencode/blob/v2.4.3/packages/core/src/config/plugin/provider.ts#L170-L224)
+
 ```sh
 uv run --locked pytest -q
 uv run --locked ruff check .
@@ -133,6 +186,284 @@ uv run --locked ruff format --check .
 ```
 
 The tests use synthetic configuration reports, mocked clients, and local pipes. The first CLI example exercises the real sandbox.
+
+### Requirement-level verification
+
+Trusted task JSON can include a `requirements` array with up to 16 entries.
+Each entry has a unique `requirement_id`, a public `description`, and a
+`command` using the existing verification command schema. IDs use up to 64
+lowercase ASCII letters or digits, with optional single dots, underscores or
+hyphens between groups. Descriptions use up to 512 UTF-8 bytes of printable
+single-line text. Keep probe source and private fixture details in the command
+or verifier setup. Legacy `TaskExecutor.execute()` uses
+`verification_commands` for acceptance and retries.
+
+Requirement commands use the default expected exit code `[0]` and omit
+`expected_stdout`. Normal completion requires exactly two stdout lines,
+`requirement:passed` with exit code 0 or `requirement:mismatch` with exit code
+10, followed by `requirement:completed`. The watchdog emits
+`requirement:watchdog` and exits with 124. Each line ends in a newline.
+`python_requirement_command()` builds a Python-kit probe that arms the
+watchdog before loading the candidate and reports assertions raised by the
+trusted test body. The wrapper reports unexpected exceptions with a final
+`requirement:exception` line and exit code 11. Exceptions and missing,
+contradictory, or truncated completion evidence yield an operational failure.
+The host command timeout and task deadline also apply.
+
+Canonical checks still use the configured exit codes and exact stdout
+expectation for acceptance. Staged correction additionally requires a failed
+canonical check to report a confirmed functional mismatch. The supported
+contract uses the unchanged command produced by `python_requirement_command()`
+with exit code 0 accepted, codes 10, 11, and 124 rejected, and no expected stdout.
+Arbitrary canonical commands can satisfy acceptance through their existing
+criteria. A failed command without the supported contract is ineligible for
+correction, even if its output resembles a verifier verdict.
+
+`RequirementVerifier` in `local_harness.requirements` collects one sequential
+assessment for an exact artifact SHA-256 or artifact-set SHA-256. Call
+`verify_canonical()` by one-based check index and `verify_requirement()` by ID.
+Each call consumes a fresh staged worker within the assessment and returns
+evidence bound to the candidate digest and `verification_fingerprint()`.
+The fingerprint covers the canonical commands, requirement definitions and
+commands, protocol version, and pinned verifier environment. The result
+reports `passed`, `mismatch`, `timeout`, `cancelled`, `operational_failure`,
+or `cleanup_failed`. It retains the execution outcome, completion evidence,
+per-command diagnostics, and cleanup evidence for the operator. Cancellation
+observed during cleanup is recorded alongside the original execution outcome
+and any cleanup failure. Either condition ends the assessment. Evidence reports
+`verification_level="shared_sandbox"` and `independently_verified=false`.
+The candidate can influence the guest and, for Python probes, shares the
+probe's interpreter.
+
+`correction_feedback()` requires the current candidate digest and verifier
+fingerprint. It returns a message only after every check has a confirmed
+outcome and at least one canonical check mismatched. It renders normalized
+canonical facts and the trusted requirement IDs, public descriptions and
+verdicts in task order. The assessment retains those bounded facts.
+Diagnostics and probe source stay outside the feedback. A message exceeding
+16 KiB is withheld in full.
+
+The internal `local_harness.artifact_runtime` interfaces share the benchmark
+worker lifecycle and journal. `recover_artifacts()` takes an agent result,
+its complete cleanup receipt, the recorded worker name and image, and an
+explicit set of required filenames. The caller selects the eligible agent
+outcome and keeps exclusive use of that worker through recovery. Recovery
+confirms the stopped identity before opening the guest, reads only the
+requested files, and reconfirms cleanup before returning immutable bytes.
+The artifact-set SHA-256 covers a canonical manifest of filenames and
+per-file SHA-256 digests.
+
+`VerifierSetup` freezes trusted fixtures and exposes the pinned
+`VerifierEnvironment` to build a `RequirementVerifier` assessment.
+`provision_verifier()` owns a fresh offline worker for the duration of a
+context. It stages the recovered bytes and fixtures, checks their combined
+digest, and issues one admission with the original strict staging cleanup
+receipt. The context supports one `verify_canonical()` or
+`verify_requirement()` call on the assessment under the same deadline and
+cancellation event. On exit it revokes the handoff, confirms the worker has
+stopped, removes it, and confirms its absence from inventory. Unresolved
+client cleanup, creation, or disposal blocks later operations through the
+existing journal and operator resolution workflow.
+
+These interfaces use flat filenames in `/home/agent/workspace/benchmark-case`,
+with up to 16 files, 8 KiB per file, and the existing verification argument
+limit for the combined staging payload. Offline provisioning requires the
+supported local sbx daemon and the pinned image and kit in its local cache.
+It passes the digest-pinned workload kit reference directly to the daemon.
+
+Verification requires both complete staging cleanup evidence and an
+unconsumed admission bound to that receipt instance, the sandbox name and ID,
+candidate digest, and effective verifier environment. Receipt construction
+and serialization only produce lifecycle evidence. Shallow handoff copies
+and dataclass replacements carry the same claim. Admission can be consumed
+once, in its originating process. Verification checks the staged identity
+and pinned image and requires complete execution cleanup before continuing
+the assessment. An observed SIGINT blocks subsequent checks and correction
+feedback while preserving the execution outcome and any cleanup failure.
+
+### Adaptive execution from Python
+
+`TaskExecutor.execute_adaptive()` accepts a `TaskDefinition`, an explicit
+`artifact_paths` allowlist, trusted starter bytes, a `VerifierSetup`, a
+stopped `AdaptiveWorker`, and an optional distinct correction worker. Pass
+`RuntimeSettings` and an optional cancellation event to the call. The
+executor's `RunnerConfig` supplies the model and reactive budgets. The task
+supplies the absolute task allowance and a separate timeout for each agent.
+`max_attempts=1` disables correction. Larger values permit one correction.
+
+Each agent starts in a fresh `/home/agent/workspace/benchmark-case` with
+checked starter files and one configured launch admission. Keep recovered
+filenames separate from verifier fixtures and use runtime settings for
+OpenCode instruction and config files. Recovery reads every allowed file from
+the stopped worker. Each canonical check runs in task order on the exact
+snapshot and fixtures in its own pinned offline verifier. Canonical
+acceptance requires every check to pass and each verifier to be removed.
+A verified mismatch can trigger fresh requirement checks and one correction
+from the initial snapshot and trusted supplementary starters. Correction
+uses the same settings, a new agent session, and only the normalized
+feedback from the current assessment. Its recovered snapshot goes through
+canonical verification again.
+
+`AdaptiveResult.status` reports `functional_checks_passed` after normal
+completion and `recovered_artifacts_passed` when the accepted attempt timed
+out. Timeout recovery requires a fresh session ID, consistent protocol
+evidence, a client exit of zero or SIGKILL, uninterrupted strict cleanup,
+and time for verification. Stdout EOF observed before protocol completion
+makes the attempt ineligible for recovery, including at the deadline. A timed-out
+attempt additionally needs an accepted step and positive reported generation
+to authorize correction. The result retains each original agent outcome,
+verification evidence, snapshot identities, aggregate token accounting, and
+journal evidence. Only acceptance makes `accepted_artifacts` available.
+Infrastructure diagnostics in `AdaptiveResult.failure` give the phase,
+operation, category, normalized reason, and available timing. The example
+prints this summary with the lifecycle journal IDs.
+If the latest snapshot fails canonical verification, its outcome is final.
+Verification is shared-sandbox functional evidence with
+`independently_verified=False`.
+
+The caller supplies fresh agent workers, keeps their names, IDs, and policies
+under exclusive control, and removes them after the run. The executor
+journals each admitted worker and its recovery separately and confirms stop
+with zero sessions. It leaves an unused correction worker alone. Each
+verifier scope owns creation, checked staging, execution, stop, and removal.
+Unresolved cleanup blocks continuation through the existing journal. The sbx
+CLI operates on names, leaving a race between identity checks and operations.
+The task deadline covers all phases inside the call, including staging,
+recovery, and verifier provisioning. Emergency cleanup uses separate bounded
+waits. Reported generation covers accepted step finishes and may omit work
+in flight at timeout.
+
+### Adaptive execution from the CLI
+
+Use `--adaptive --task FILE` with a recorded initial worker and at least one
+`--artifact NAME`. A positional prompt or `--task FILE` by itself uses the
+existing runner. The calculator example needs only an initial worker. Set
+`INITIAL_NAME` and `INITIAL_ID` to the recorded sandbox name and full sandbox
+UUID.
+
+```sh
+uv run --locked local-harness --adaptive --task examples/python-calculator.json \
+  --initial-worker "$INITIAL_NAME" "$INITIAL_ID" \
+  --artifact calculator.py --thinking off --profile python-lightweight
+```
+
+The CLI uses the existing task JSON schema for prompts, timeouts, canonical
+checks, and optional requirement definitions. Every `--artifact NAME` is a
+required file in the fixed guest directory `/home/agent/workspace/benchmark-case`.
+Repeat `--starter NAME PATH` to stage trusted host files for the agent, and
+`--verifier-fixture NAME PATH` to stage trusted host files for the offline
+verifier. The guest names are flat, and each set of names must be unique.
+Starters may seed an artifact, and verifier fixture names must be disjoint
+from the artifact allowlist. The CLI reads the exact bytes of each regular
+host file. The runtime limits files to 8 KiB each, up to 16 in any staged set,
+and applies the verification argument limit to the encoded payload. A
+recovered set can exceed that combined limit and fail later during staging.
+Keep task JSON, starters, and fixtures under operator control and outside
+the agent's writable workspace.
+
+To enable one correction, provide `--correction-worker NAME ID` with a
+distinct name and full UUID. The task must have `max_attempts` of at least
+2 and a nonempty `requirements` array. Checks that can trigger correction
+must use the supported canonical mismatch contract.
+[Requirement-level verification](#requirement-level-verification)
+
+The command below uses a prepared task and a recorded correction worker.
+
+```sh
+uv run --locked local-harness --adaptive --task ./adaptive-task.json \
+  --initial-worker "$INITIAL_NAME" "$INITIAL_ID" \
+  --correction-worker "$CORRECTION_NAME" "$CORRECTION_ID" \
+  --artifact calculator.py \
+  --starter calculator.py ./starter/calculator.py \
+  --verifier-fixture cases.json ./checks/cases.json \
+  --profile python-lightweight --max-steps 10
+```
+
+The settings default to `--thinking default --profile none`. Thinking
+`off` requires `--model ollama/ornith-1.5:9b`, the default model. All five
+[budget flags](#context-and-generation-budgets) apply. Set the agent and task
+timeouts in JSON with `agent_timeout_seconds` and `task_timeout_seconds`.
+Omit `--sandbox`, `--workdir`, and `--timeout` in adaptive mode.
+
+Provision the initial worker and any correction worker beforehand on the
+supported local daemon with the pinned image and audited Ollama policy
+described below. Record the full worker IDs with `sbx --no-input ls --json`.
+Keep exclusive control of the supplied workers and start with each stopped
+and at zero sessions. The executor journals and stops attempted workers, leaves an
+unused correction worker alone, and owns creation and removal of the
+offline verifiers. The operator owns removal of the supplied workers.
+Check the reported journal state and confirm each worker's name, ID, and
+stopped state with zero sessions before removal. Resolve any pending operation
+before running again. [Kit setup](kits/README.md#provision) ·
+[Journal resolution](benchmark-results/README.md#lifecycle-records-and-recovery)
+
+An adaptive run emits one JSON object. It reports the final status and any
+primary status retained after cleanup failure, the original agent outcomes
+and protocol completion, per-attempt and cumulative budget usage, check
+outcomes and verification fingerprints, and lifecycle journal IDs with
+resolution state. `accepted_artifact_sha256` is populated only on acceptance
+and identifies the exact artifact set that passed. The CLI reports
+normalized infrastructure failures when available and counts for raw
+cleanup diagnostics. It omits subprocess output, guest error strings,
+raw session IDs, and artifact contents. Both the result and check evidence
+report `verification_level="shared_sandbox"` and
+`independently_verified=false`.
+
+| Adaptive exit | Outcome |
+| --- | --- |
+| 0 | `functional_checks_passed` or `recovered_artifacts_passed` |
+| 1 | Infrastructure or operational failure, including `admission_failed`, `staging_failed`, `agent_failed`, `recovery_failed`, `verification_error`, `budget_unavailable`, or `cleanup_failed` |
+| 2 | Invalid CLI arguments or task inputs, reported on stderr before sandbox execution |
+| 3 | `attempts_exhausted` after a confirmed functional mismatch |
+| 4 | `budget_exhausted` |
+| 124 | `timeout` without acceptance |
+| 130 | `cancelled` |
+
+Unresolved cleanup takes precedence over timeout and cancellation and exits
+1. Check `primary_status` and `cancelled` for the preceding outcome.
+If an agent timeout yields eligible artifacts and all canonical checks
+pass with resolved cleanup within the task deadline, the CLI exits 0 and
+retains the original agent timeout in the attempt summary.
+
+### First real Ornith run
+
+Use the local macOS sbx CLI and daemon v0.55.0, Python 3.12 or newer, uv, and
+the repository's audited OpenCode 2.4.3 Python kit. Follow the kit's host and
+daemon setup, including build access, default-deny network policy, empty
+credential inventories, and Ollama on port 11434 with `ornith-1.5:9b`
+installed. Start with an empty `kit.shortcuts.opencode` setting and a
+resolved shared journal. The local template inventory must include both
+digests in repository `docker.io/library/sandbox-kit-assembled`.
+
+- Agent and offline verifier image `sha256:64c1ff19835714265054b6d615e93e00be9971d52f47a8b9ad0eb626aa3b777b`
+- Cached OpenCode kit `sha256:4c916ce4aedcaebc2d76a1b68fe5f5fa16992331aa687ef159ae348d0f7cb3a6`
+
+From the repository root, confirm the prerequisites and run the calculator
+example. It provisions two uniquely named agents using the existing audited
+Ollama routes, stops them, and invokes the Python API with a 150-second agent
+timeout and 420-second task allowance. Agent provisioning precedes the call.
+
+```sh
+sbx version
+sbx --no-input daemon status --json
+sbx --no-input settings get kit.shortcuts.opencode --json
+sbx --no-input template ls --all --digests --no-trunc --json
+sbx --no-input policy ls --wide
+sbx --no-input secret ls --json --global
+ollama show ornith-1.5:9b
+uv run --locked python -B examples/adaptive_ornith.py
+```
+
+The example prints the provisioning journal ID and recorded worker names and
+immutable IDs, including on provisioning failure or interruption. An adaptive
+result also includes attempt, verification, budget, and cleanup summaries with
+the corresponding journal IDs. Use the existing journal resolution workflow if
+an operation is unresolved or a worker ID is unavailable. Before disposing of
+each recorded agent worker, confirm the journal is resolved and verify that the
+current name and ID match and the worker is stopped with zero sessions. Remove
+each confirmed agent worker with `sbx --no-input rm --force <printed-worker-name>`
+and verify its absence from inventory.
+[Kit setup](kits/README.md) · [Journal resolution](benchmark-results/README.md#lifecycle-records-and-recovery)
 
 ## Python development sandbox
 

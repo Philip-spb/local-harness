@@ -27,14 +27,20 @@ from .preflight import (
     inspect_sandbox,
 )
 from .process import (
+    _CLEANUP_TIMEOUT_SECONDS,
     Cancelled,
+    CleanupCapture,
+    CleanupReceipt,
     DeadlineExpired,
     SandboxStop,
+    _defer_cleanup_sigint,
     chunks,
+    cleanup_detail,
     close_pipes,
+    collect_stop_receipt,
     remaining,
-    stop_and_reap,
 )
+from .sandbox import stop_execution
 
 type TerminationReason = Literal[
     "completed",
@@ -152,8 +158,12 @@ def run(
     prior_task_generated_tokens: int = 0,
     observe_only: bool = False,
     session_observer: SessionObserver | None = None,
+    _cleanup: CleanupCapture | None = None,
+    _opencode_command: tuple[str, ...] = ("opencode",),
 ) -> RunResult:
     """Run one session. Observation mode leaves protocol and budget enforcement off."""
+    if _cleanup is not None:
+        _cleanup._reset()
     if not prompt.strip() or "\0" in prompt:
         raise ValueError("prompt must be nonempty and contain no NUL")
     if type(prior_task_generated_tokens) is not int or not (
@@ -169,8 +179,21 @@ def run(
         deadline = min(deadline, execution_deadline)
     env = client_env()
 
-    def check_identity(cleanup_deadline: float) -> None:
-        check_sandbox_identity(config.sandbox, result.sandbox_id, cleanup_deadline, env)
+    def stop_client(
+        client: "subprocess.Popen[bytes]", cleanup_deadline: float | None = None
+    ) -> CleanupReceipt:
+        return collect_stop_receipt(
+            lambda: stop_execution(
+                client,
+                config.sandbox,
+                result.sandbox_id,
+                env,
+                deadline=cleanup_deadline,
+            ),
+            client,
+            result.sandbox_id,
+            cleanup_deadline,
+        )
 
     proc = None
     abort = True
@@ -249,7 +272,7 @@ def run(
                 "-w",
                 config.workdir,
                 config.sandbox,
-                "opencode",
+                *_opencode_command,
                 "run",
                 "--standalone",
                 "--model",
@@ -266,7 +289,7 @@ def run(
             stderr=subprocess.PIPE,
         )
         stage = "io_error"
-        with closing(chunks(proc, deadline, cancel)) as stream:
+        with closing(chunks(proc, deadline, cancel, _cleanup=_cleanup)) as stream:
             for stdout, chunk in stream:
                 if not stdout:
                     result.stderr_truncated |= len(stderr) + len(chunk) > 8192
@@ -276,15 +299,27 @@ def run(
                 if chunk:
                     parser.feed(chunk)
                 else:
-                    parser.finish()
-                    result.protocol_complete = parser.complete
+                    try:
+                        parser.finish()
+                    finally:
+                        # The reader observed stdout EOF before cleanup. Keep
+                        # that evidence even if the final record or the next
+                        # deadline check interrupts the run.
+                        result.protocol_complete = parser.complete
+                        if (
+                            not observe_only
+                            and not result.protocol_complete
+                            and _protocol_failure(result.events) is None
+                        ):
+                            result.error = (
+                                "stdout ended without a complete OpenCode session"
+                            )
                 remaining(deadline, cancel)
                 failure = _protocol_failure(result.events)
                 if not observe_only and failure is not None:
                     result.termination_reason = failure
                     break
                 if not observe_only and not chunk and not result.protocol_complete:
-                    result.error = "stdout ended without a complete OpenCode session"
                     if proc.poll() not in (0, None):
                         result.termination_reason = "nonzero_exit"
                     break
@@ -320,54 +355,81 @@ def run(
             "cancelled" if cancel is not None and cancel.is_set() else stage
         )
     finally:
-        if proc is not None:
-            observer_error = None
-            if session_observer is not None:
-                try:
-                    session_observer.stop_collecting()
-                except (OSError, RuntimeError, ValueError, KeyboardInterrupt) as exc:
-                    observer_error = (
-                        f"observer shutdown: {(str(exc) or type(exc).__name__)[:256]}"
-                    )
-            # Close failures matter even after clean EOF. Attempt both closes.
-            errors = []
-            if abort:
-                result.sandbox_stop, errors = stop_and_reap(
-                    proc, config.sandbox, env, check_identity
-                )
-                try:
-                    _stderr_tail(proc, stderr, result)
-                except (OSError, ValueError) as exc:
-                    errors.append(f"stderr drain: {str(exc)[:256]}")
-            close_errors = close_pipes(proc)
-            if not abort:
-                if close_errors:
-                    result.termination_reason = "io_error"
-                elif execution_deadline is not None:
+        with _defer_cleanup_sigint(_cleanup if proc is not None else None):
+            receipt = None
+            cleanup_deadline = None
+            if proc is not None:
+                if _cleanup is not None:
+                    cleanup_deadline = time.monotonic() + _CLEANUP_TIMEOUT_SECONDS
+                observer_error = None
+                if session_observer is not None:
                     try:
-                        remaining(deadline, cancel)
-                    except (Cancelled, DeadlineExpired) as exc:
-                        result.termination_reason = (
-                            "cancelled" if isinstance(exc, Cancelled) else "timeout"
-                        )
-                if close_errors or result.termination_reason in (
-                    "timeout",
-                    "cancelled",
-                ):
-                    result.sandbox_stop, errors = stop_and_reap(
-                        proc, config.sandbox, env, check_identity
+                        session_observer.stop_collecting()
+                    except (
+                        OSError,
+                        RuntimeError,
+                        ValueError,
+                        KeyboardInterrupt,
+                    ) as exc:
+                        observer_error = exc
+                errors = []
+                if _cleanup is not None and result.cleanup_error:
+                    errors.append(result.cleanup_error[:1024])
+                if abort or cleanup_deadline is not None:
+                    receipt = stop_client(proc, cleanup_deadline)
+                if abort:
+                    try:
+                        _stderr_tail(proc, stderr, result)
+                    except (OSError, ValueError, KeyboardInterrupt) as exc:
+                        if receipt is not None:
+                            receipt._mark_interrupt(exc)
+                        errors.append(f"stderr drain: {cleanup_detail(exc)}")
+                close_errors = close_pipes(
+                    proc, receipt._mark_interrupt if receipt is not None else None
+                )
+                if not abort and cleanup_deadline is None:
+                    if close_errors:
+                        result.termination_reason = "io_error"
+                    elif execution_deadline is not None:
+                        try:
+                            remaining(deadline, cancel)
+                        except (Cancelled, DeadlineExpired) as exc:
+                            result.termination_reason = (
+                                "cancelled" if isinstance(exc, Cancelled) else "timeout"
+                            )
+                    if close_errors or result.termination_reason in (
+                        "timeout",
+                        "cancelled",
+                    ):
+                        receipt = stop_client(proc)
+                errors.extend(close_errors)
+                if observer_error is not None:
+                    errors.append(
+                        f"observer shutdown: {(str(observer_error) or type(observer_error).__name__)[:256]}"
                     )
-            errors.extend(close_errors)
-            if observer_error:
-                errors.append(observer_error)
+                if receipt is not None:
+                    if observer_error is not None:
+                        receipt._mark_interrupt(observer_error)
+                    result.sandbox_stop = receipt.legacy_stop
+                    receipt.errors.extend(errors)
+                    errors = receipt.errors
+                    if _cleanup is not None:
+                        _cleanup._record_readers(receipt, proc, close_errors)
+                result.returncode = proc.returncode
+            if (
+                result.termination_reason in ("budget_exhausted", "budget_unavailable")
+                and cancel is not None
+                and cancel.is_set()
+            ):
+                result.termination_reason = "cancelled"
+            result.stderr_tail = stderr.decode("utf-8", errors="replace")
+            result.duration_seconds = time.monotonic() - start
+            if (
+                _cleanup is not None
+                and receipt is not None
+                and cleanup_deadline is not None
+            ):
+                _cleanup._publish(receipt, cleanup_deadline)
+        if proc is not None:
             result.cleanup_error = "; ".join(errors) or None
-            result.returncode = proc.returncode
-        if (
-            result.termination_reason in ("budget_exhausted", "budget_unavailable")
-            and cancel is not None
-            and cancel.is_set()
-        ):
-            result.termination_reason = "cancelled"
-        result.stderr_tail = stderr.decode("utf-8", errors="replace")
-        result.duration_seconds = time.monotonic() - start
     return result

@@ -1,9 +1,10 @@
 """Fixed guest code and bounded transports for exact artifact bytes."""
 
 import base64
-import json
 import zlib
 from pathlib import Path
+
+from local_harness.artifact_transport import argument_chunks, artifact_arguments
 
 from . import artifacts
 
@@ -11,12 +12,19 @@ ARTIFACT_SOURCE = Path(artifacts.__file__).read_text()
 RECOVER = (
     ARTIFACT_SOURCE
     + """
-raw = snapshot(sys.argv[1])
-print(digest(raw))
-print(base64.b64encode(raw).decode('ascii'))
+sys.stdout.write(recovery_envelope(snapshot(sys.argv[1])))
 """
 )
 ARTIFACT_CAPTURE = 65 + artifacts.encoded_size(artifacts.MAX_BYTES) + 1
+RECOVER_SET = (
+    ARTIFACT_SOURCE
+    + """
+names = sys.argv[1:]
+for name in names:
+    envelope = recovery_envelope(snapshot(name, allowed_names=names))
+    sys.stdout.write(name + "\\n" + envelope)
+"""
+)
 MAX_TRACE_BYTES = 262144
 # zlib's compressBound formula for its default deflate configuration.
 MAX_COMPRESSED_TRACE = (
@@ -39,6 +47,16 @@ if sys.argv[1]:
     with p.open('x') as out:
         out.write(sys.argv[1])
 """
+STAGE_CHECKED = (
+    ARTIFACT_SOURCE
+    + STAGE
+    + """
+names = tuple(json.loads(''.join(sys.argv[2:])))
+if set(root.iterdir()) != {root / name for name in names}:
+    raise ValueError('staged files differ from manifest')
+print(artifact_set_digest({name: snapshot(name, allowed_names=names) for name in names}))
+"""
+)
 
 UNPACK_SCRIPT = """
 import base64, sys, zlib
@@ -49,27 +67,19 @@ exec(compile(script, "<operator guest script>", "exec"))
 """
 
 
-def argument_chunks(payload: str) -> tuple[str, ...]:
-    return tuple(
-        payload[start : start + 4096] for start in range(0, len(payload), 4096)
-    )
-
-
 def packed_script(source: str, *args: str) -> tuple[str, ...]:
     encoded = base64.b64encode(zlib.compress(source.encode())).decode("ascii")
     return (UNPACK_SCRIPT, *argument_chunks(encoded), "--", *args)
 
 
 def stage_args(files: dict[str, bytes], overlay: str) -> tuple[str, ...]:
-    if not files.keys() <= {*artifacts.MODULES, "AGENTS.md", "smoke.py"}:
-        raise ValueError("unexpected staged artifact")
-    if any(len(raw) > artifacts.MAX_BYTES for raw in files.values()):
-        raise ValueError("staged artifact exceeds the size limit")
-    payload = json.dumps(
-        {name: base64.b64encode(raw).decode("ascii") for name, raw in files.items()},
-        separators=(",", ":"),
+    return (
+        overlay,
+        *artifact_arguments(
+            files,
+            allowed_names=artifacts.BENCHMARK_NAMES,
+        ),
     )
-    return (overlay, *argument_chunks(payload))
 
 
 def unpack_recovery(stdout: str) -> bytes:
@@ -78,3 +88,16 @@ def unpack_recovery(stdout: str) -> bytes:
     if terminator or artifacts.digest(raw) != sha:
         raise ValueError("recovered artifact digest mismatch")
     return raw
+
+
+def unpack_recovered_set(stdout: str, names: tuple[str, ...]) -> dict[str, bytes]:
+    lines = stdout.split("\n")
+    if len(lines) != 3 * len(names) + 1 or lines[-1]:
+        raise ValueError("malformed artifact recovery envelope")
+    files = {}
+    for offset, name in enumerate(names):
+        actual, sha, encoded = lines[3 * offset : 3 * offset + 3]
+        if actual != name:
+            raise ValueError("unexpected recovered artifact path")
+        files[name] = unpack_recovery(f"{sha}\n{encoded}\n")
+    return files

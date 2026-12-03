@@ -2,14 +2,20 @@
 
 import base64
 import hashlib
+import json
 import os
+import re
 import stat
 import sys
+from collections.abc import Collection, Mapping
 from contextlib import ExitStack
 
 MAX_BYTES = 8192
 MAX_READS = 24
+MAX_FILES = 16
+MAX_NAME = 128
 MODULES = ("calculator.py", "inventory.py", "limiter.py")
+BENCHMARK_NAMES = frozenset((*MODULES, "AGENTS.md", "smoke.py"))
 DIRECTORIES = ("home", "agent", "workspace", "benchmark-case")
 
 
@@ -19,6 +25,27 @@ def encoded_size(size: int) -> int:
 
 def digest(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
+
+
+def recovery_envelope(raw: bytes) -> str:
+    return f"{digest(raw)}\n{base64.b64encode(raw).decode('ascii')}\n"
+
+
+def artifact_set_digest(files: Mapping[str, bytes]) -> str:
+    manifest = json.dumps(
+        {name: digest(raw) for name, raw in files.items()},
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("ascii")
+    return digest(manifest)
+
+
+def valid_artifact_name(name: object) -> bool:
+    return (
+        isinstance(name, str)
+        and len(name) <= MAX_NAME
+        and re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", name) is not None
+    )
 
 
 def fingerprint(info: os.stat_result) -> tuple[int, ...]:
@@ -33,8 +60,10 @@ def fingerprint(info: os.stat_result) -> tuple[int, ...]:
     )
 
 
-def snapshot_metadata(name: str) -> tuple[bytes, os.stat_result]:
-    if name not in (*MODULES, "AGENTS.md", "smoke.py"):
+def snapshot_metadata(
+    name: str, *, allowed_names: Collection[str] = BENCHMARK_NAMES
+) -> tuple[bytes, os.stat_result]:
+    if not valid_artifact_name(name) or name not in allowed_names:
         raise ValueError("unexpected artifact name")
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     with ExitStack() as stack:
@@ -75,8 +104,8 @@ def snapshot_metadata(name: str) -> tuple[bytes, os.stat_result]:
         return data, before
 
 
-def snapshot(module: str) -> bytes:
-    return snapshot_metadata(module)[0]
+def snapshot(module: str, *, allowed_names: Collection[str] = BENCHMARK_NAMES) -> bytes:
+    return snapshot_metadata(module, allowed_names=allowed_names)[0]
 
 
 def stream_checkpoints(module: str) -> None:

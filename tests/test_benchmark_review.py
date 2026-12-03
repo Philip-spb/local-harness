@@ -6,12 +6,14 @@ import importlib.util
 import json
 import os
 import random
+import signal
 import subprocess
 import sys
 import time
-from contextlib import nullcontext
-from dataclasses import replace
+from contextlib import closing, nullcontext
+from dataclasses import asdict, replace
 from datetime import datetime
+from io import StringIO
 from pathlib import Path
 from threading import Event, Timer
 from types import SimpleNamespace
@@ -19,9 +21,33 @@ from unittest.mock import Mock, call
 
 import pytest
 
+from local_harness import (
+    artifact_runtime,
+    cli,
+    executor,
+    runner,
+    runtime_settings,
+    verification,
+)
+from local_harness._workers import artifacts, lifecycle
 from local_harness.preflight import PreflightError
-from local_harness.process import Cancelled
-from local_harness.task import VerificationCommand, load_task
+from local_harness.process import (
+    Cancelled,
+    CleanupReceipt,
+    DeadlineExpired,
+    kill_and_reap,
+    remaining,
+)
+from local_harness.requirements import RequirementVerifier, python_requirement_command
+from local_harness.runner import RunResult
+from local_harness.task import (
+    MAX_ARGV_BYTES,
+    MAX_TASK_BYTES,
+    RequirementDefinition,
+    TaskDefinition,
+    VerificationCommand,
+    load_task,
+)
 from local_harness.verification import VerificationResult
 
 RESULTS = Path(__file__).resolve().parents[1] / "benchmark-results"
@@ -30,6 +56,20 @@ WORKER_ID = "c552b500-78cc-429a-8ee8-c4784ae9a69d"
 OTHER_ID = "90b1c88a-6c8c-4368-a849-4ae3baa16cd4"
 CLEAN_RECEIPT = {"complete": True, "issues": []}
 CLEAN_CLIENT = {"returncode": 0, "cleanup_error": None, "sandbox_stop": "not_requested"}
+
+
+def strict_receipt(worker_id):
+    return CleanupReceipt(
+        worker_id,
+        identity_confirmed_before_stop=True,
+        stop_command="succeeded",
+        stopped_confirmed=True,
+        zero_sessions_confirmed=True,
+        termination_confirmed=True,
+        client_reaped=True,
+        readers_closed=True,
+        deadline_met=True,
+    )
 
 
 @pytest.fixture
@@ -407,7 +447,7 @@ def test_offline_verifier_requires_local_pinned_cache_and_forbids_source_build(
             sandbox.OFFLINE_TEMPLATE,
             "--deny-network",
             "**",
-            "opencode",
+            sandbox.BUILTIN_KIT,
         )
     else:
         with pytest.raises(sandbox.PilotFailure, match="local cache"):
@@ -502,15 +542,90 @@ def test_provisioning_client_wait_is_cancellable(benchmark_modules):
     assert time.monotonic() - started < 5
 
 
+def identity_report(sandbox, worker, **overrides):
+    return {
+        "name": worker,
+        "id": WORKER_ID,
+        "daemon_version": sandbox.VERSION,
+        "image_digest": sandbox.IMAGE,
+        "state": "stopped",
+        "sessions": 0,
+        **overrides,
+    }
+
+
+@pytest.mark.parametrize(
+    ("initial", "final", "message"),
+    [
+        ("stopped", {}, None),
+        ("running", {}, None),
+        ("running", {"state": "running"}, "stop not confirmed"),
+        ("stopped", {"sessions": 1}, "stop not confirmed"),
+        ("running", {"sessions": False}, "state could not be confirmed"),
+        ("running", {"id": OTHER_ID}, "state could not be confirmed"),
+        ("running", {"id": None}, "state could not be confirmed"),
+        ("running", {"image_digest": "sha256:" + "a" * 64}, "stop not confirmed"),
+        ("running", b'{"sessions":1,', "malformed"),
+    ],
+)
+def test_stop_requires_positive_inspection_evidence(
+    benchmark_modules, monkeypatch, initial, final, message
+):
+    _, _, sandbox, _ = benchmark_modules
+    worker = "cleanup-worker"
+    inventory = json.dumps([{"name": worker, "id": WORKER_ID}]).encode()
+    malformed = isinstance(final, bytes)
+    if malformed:
+        stopped = final + json.dumps(identity_report(sandbox, worker)).encode()[1:]
+    else:
+        stopped = json.dumps(identity_report(sandbox, worker, **final)).encode()
+    replies = [inventory, stopped]
+    if initial == "running":
+        running = json.dumps(identity_report(sandbox, worker, state=initial)).encode()
+        replies = [inventory, running, b"", *replies]
+    client = Mock(side_effect=replies)
+    monkeypatch.setattr(sandbox, "check_daemon", Mock())
+    monkeypatch.setattr(sandbox, "sbx", client)
+    state = {"sandbox_id": WORKER_ID, "expected_image": sandbox.IMAGE}
+    workers = {worker: state}
+
+    if message:
+        expected = PreflightError if malformed else sandbox.PilotFailure
+        with pytest.raises(expected, match=message):
+            sandbox.stop(worker, workers)
+        assert state["cleanup_unresolved"] is True
+        assert message in state["cleanup_errors"][0]
+        assert "final_state" not in state
+    else:
+        sandbox.stop(worker, workers)
+        assert state["final_state"] == "stopped"
+        assert "cleanup_unresolved" not in state
+    commands = [entry.args[1] for entry in client.call_args_list]
+    assert commands == (
+        ["ls", "inspect", "stop", "ls", "inspect"]
+        if initial == "running"
+        else ["ls", "inspect"]
+    )
+    assert len({entry.args[0] for entry in client.call_args_list}) == 1
+    assert all(entry.kwargs["cancel"] is None for entry in client.call_args_list)
+
+
 def test_cleanup_failure_preserves_cancellation(benchmark_modules, monkeypatch):
     _, _, sandbox, _ = benchmark_modules
-    monkeypatch.setattr(sandbox, "stop", Mock(side_effect=OSError("cleanup failed")))
+    worker = "cancelled-worker"
+    report = json.dumps(identity_report(sandbox, worker, state="running")).encode()
+    monkeypatch.setattr(sandbox, "check_daemon", Mock())
+    monkeypatch.setattr(sandbox, "inventory_id", Mock(return_value=WORKER_ID))
+    monkeypatch.setattr(sandbox, "sbx", Mock(side_effect=[report, b"", report]))
+    state = {"sandbox_id": WORKER_ID}
     with (
         pytest.raises(Cancelled) as caught,
-        sandbox.stop_after("worker", {"worker": {}}),
+        sandbox.stop_after(worker, {worker: state}),
     ):
         raise Cancelled
-    assert caught.value.__notes__ == ["sandbox cleanup: cleanup failed"]
+    assert caught.value.__notes__ == ["sandbox cleanup: sandbox stop not confirmed"]
+    assert state["cleanup_unresolved"] is True
+    assert state["cleanup_errors"] == ["sandbox stop not confirmed"]
 
 
 @pytest.mark.parametrize(
@@ -1849,11 +1964,24 @@ def test_fresh_entry_point_blocks_on_client_reap_failure(
     monkeypatch.setattr(pilot, "provision", provision)
     monkeypatch.setattr(pilot, "stage", Mock())
     monkeypatch.setattr(pilot, "checked_workload", Mock())
-    monkeypatch.setattr(
-        sandbox,
-        "stop",
-        lambda worker, workers: workers[worker].update(final_state="stopped"),
-    )
+
+    def sandbox_evidence(deadline, command, *args, **kwargs):
+        active = lifecycle.ACTIVE.get()
+        if command == "ls":
+            evidence = [
+                {"name": worker, "id": state["sandbox_id"]}
+                for worker, state in active.workers.items()
+            ]
+        else:
+            assert command == "inspect"
+            worker = args[0]
+            evidence = identity_report(
+                sandbox, worker, id=active.workers[worker]["sandbox_id"]
+            )
+        return json.dumps(evidence).encode()
+
+    monkeypatch.setattr(sandbox, "check_daemon", Mock())
+    monkeypatch.setattr(sandbox, "sbx", sandbox_evidence)
     monkeypatch.setattr(
         pilot,
         "cmd",
@@ -1913,6 +2041,7 @@ def test_fresh_entry_point_blocks_on_client_reap_failure(
         assert any(
             "client reap failed" in issue for issue in record["lifecycle"]["issues"]
         )
+        assert not sandbox.cleanup_confirmed(record)
         assert len(used) == model_run.call_count == 1
         with pytest.raises(
             sandbox.PilotFailure, match="unresolved benchmark operation"
@@ -2232,8 +2361,9 @@ def test_missing_referenced_reservation_blocks_resolution_and_continuation(
         assert journal.read(finish) == original_finish
 
 
+@pytest.mark.parametrize("historical", [False, True])
 def test_terminal_operation_resolution_checks_every_reserved_worker(
-    benchmark_modules, monkeypatch
+    benchmark_modules, monkeypatch, historical
 ):
     _, output, sandbox, _ = benchmark_modules
     lifecycle = importlib.import_module("benchmark_support.lifecycle")
@@ -2253,6 +2383,12 @@ def test_terminal_operation_resolution_checks_every_reserved_worker(
             )
             raise Cancelled
         resolution = f"{active.prefix}.resolution.json"
+        if historical:
+            for name in (f"{active.prefix}.start.json", *active.reservations):
+                record = journal.read_json(name)
+                del record["worker_completion"]
+                (journal.path / name).unlink()
+                journal.publish_json(name, record)
 
     def worker_inventory(deadline, worker, cancel):
         return {"absent-worker": None, "surviving-worker": WORKER_ID}[worker]
@@ -2290,7 +2426,7 @@ def test_terminal_operation_resolution_checks_every_reserved_worker(
     ]
     assert inspect.call_args.args[1:] == ("surviving-worker", WORKER_ID)
     with output.benchmark_lock() as journal:
-        assert journal.exists(resolution)
+        assert "inventory_absence_confirmed" not in journal.read_json(resolution)
 
 
 def test_failed_assessment_publication_still_blocks_later_operation(
@@ -2315,3 +2451,2559 @@ def test_failed_assessment_publication_still_blocks_later_operation(
     ):
         targeted.assessment(records, "trial.json", b"sample", action)
     action.assert_not_called()
+
+
+@pytest.fixture
+def artifact_workers(benchmark_modules, monkeypatch, tmp_path):
+    """Use the benchmark journal, fake daemon reports, and harmless pipe clients."""
+    _, _, sandbox, transport = benchmark_modules
+    root = tmp_path.resolve() / "guests"
+    root.mkdir()
+    agent_dir = root / "agent-worker" / "benchmark-case"
+    agent_dir.mkdir(parents=True)
+    identity = {"agent-worker": WORKER_ID}
+    receipts = []
+    kit_references = {}
+    launches = []
+    scripts = {}
+    prompts = {}
+    options = SimpleNamespace(
+        stage=None,
+        recovery=None,
+        failed_receipt=None,
+        removal=None,
+        reservation=None,
+        default_kit=sandbox.BUILTIN_KIT,
+    )
+    cancel = Event()
+    deadline = time.monotonic() + 10
+
+    def report(worker):
+        return identity_report(
+            sandbox,
+            worker,
+            id=identity[worker],
+            cpus=2,
+            memory="2g",
+            kits=[kit_references.get(worker, sandbox.BUILTIN_KIT)],
+            mcp_mode="static",
+            mcp_servers=[],
+            created_at=datetime.now().astimezone().isoformat(),
+            created_version=sandbox.VERSION,
+        )
+
+    def sbx(deadline, command, *args, cancel=None, **kwargs):
+        remaining(deadline, cancel)
+        if command == "version":
+            return f"sbx version {sandbox.VERSION} test".encode()
+        if command == "daemon":
+            value = {
+                "status": "running",
+                "socket": str(sandbox.RUNTIME_DIR.parent / "sandboxd.sock"),
+                "update": {"running_version": sandbox.VERSION},
+            }
+        elif command == "secret":
+            value = {
+                "secrets": [],
+                "custom_secrets": [],
+                "shadowed_services": [],
+                "env_only_count": 0,
+            }
+        elif command == "settings":
+            if options.reservation == "cancel":
+                cancel.set()
+                remaining(deadline, cancel)
+            value = {"key": "kit.shortcuts.opencode", "value": ""}
+        elif command == "template":
+            value = [
+                {"repository": sandbox.TEMPLATE_REPO, "digest": dig}
+                for dig in (sandbox.IMAGE, sandbox.BUILTIN_KIT.split("@")[1])
+            ]
+        elif command == "policy":
+            deny = {
+                "id": "default-deny-all",
+                "decision": "deny",
+                "status": "active",
+                "scope": "global",
+                "resource_type": "network",
+                "resources": ["**"],
+            }
+            value = {"rules": [deny]}
+            if args[1] != "--json":
+                value["rules"].append(
+                    {
+                        **deny,
+                        "id": "explicit-deny",
+                        "scope": f"sandbox:{args[1]}",
+                        "actions": ["net:connect:tcp", "net:connect:udp"],
+                    }
+                )
+        elif command == "create":
+            worker = args[1]
+            kit_references[worker] = (
+                options.default_kit if args[-1] == "opencode" else args[-1]
+            )
+            (root / worker).mkdir()
+            identity[worker] = f"00000000-0000-0000-0000-{len(creations):012x}"
+            creations.append(worker)
+            if options.reservation == "ambiguous":
+                identity.clear()
+                raise Cancelled
+            return b""
+        elif command == "ls":
+            value = [
+                {"name": name, "id": worker_id} for name, worker_id in identity.items()
+            ]
+        elif command == "inspect":
+            value = report(args[0])
+        elif command == "rm":
+            assert args[0] == "--force" and cancel is None
+            if options.removal == "error":
+                raise OSError("synthetic disposal error")
+            if options.removal is None:
+                del identity[args[1]]
+            return b""
+        else:
+            raise AssertionError((command, args))
+        return json.dumps(value).encode()
+
+    def inspect(worker, deadline, cancel, env, *, expected_id, **kwargs):
+        remaining(deadline, cancel)
+        info = report(worker)
+        assert info["id"] == expected_id
+        return info
+
+    real_popen = subprocess.Popen
+
+    def popen(argv, **kwargs):
+        if argv[:4] == ["sbx", "--no-input", "exec", "-w"]:
+            worker = argv[5]
+            if argv[6] == "opencode":
+                launches.append(("legacy-agent", worker))
+                return real_popen(
+                    (sys.executable, "-I", "-B", "-c", scripts[worker]),
+                    cwd=root / worker / "benchmark-case",
+                    **kwargs,
+                )
+            assert argv[6:10] == ["/usr/local/bin/python3", "-I", "-B", "-c"]
+            script, case_path, mode, claim, digests = argv[10:15]
+            assert script == runtime_settings._STAGE and mode == "launch"
+            assert case_path == artifact_runtime._CASE
+            assert argv[15:-1] == [
+                "run",
+                "--standalone",
+                "--model",
+                "ollama/ornith-1.5:9b",
+                "--format",
+                "json",
+                "--",
+            ]
+            prompts[worker] = argv[-1]
+            launches.append(("agent", worker))
+            root_path = root / worker
+            assert (root_path / ".local-harness-runtime-staged").read_text() == claim
+            for name, sha256 in json.loads(digests).items():
+                assert (
+                    artifacts.digest((root_path / "benchmark-case" / name).read_bytes())
+                    == sha256
+                )
+            return real_popen(
+                (sys.executable, "-I", "-B", "-c", scripts[worker]),
+                cwd=root_path / "benchmark-case",
+                **kwargs,
+            )
+        assert argv[:5] == ["sbx", "--no-input", "exec", "--no-progress", "-w"]
+        assert argv[6] == "--"
+        worker, _, *python = argv[7:]
+        assert python[:3] == ["-I", "-B", "-c"]
+        code = python[3]
+        if code == transport.STAGE_CHECKED:
+            kind = "stage"
+        elif code == transport.RECOVER_SET:
+            kind = "recovery"
+        elif code == runtime_settings._STAGE:
+            kind = "settings"
+        else:
+            kind = "verification"
+        launches.append((kind, worker))
+        case = root / worker / "benchmark-case"
+        assert artifacts.DIRECTORIES == ("home", "agent", "workspace", "benchmark-case")
+        code = code.replace(
+            'DIRECTORIES = ("home", "agent", "workspace", "benchmark-case")',
+            f"DIRECTORIES = {case.parts[1:]!r}",
+        )
+        if kind == "stage" and options.stage == "digest":
+            code += "\nprint('unconfirmed digest')\n"
+        if kind == "stage" and options.stage == "cancel":
+            cancel.set()
+            code = "import time; time.sleep(20)"
+        if kind == "stage" and options.stage == "partial":
+            code = code.replace(
+                "        out.write(",
+                "        raise OSError('synthetic write failure')\n        out.write(",
+            )
+        if kind == "recovery" and options.recovery is not None:
+            code = options.recovery
+        if kind == "settings":
+            code = code.replace(
+                'WORKSPACE = Path("/home/agent/workspace")',
+                f"WORKSPACE = Path({str(root / worker)!r})",
+            )
+            python[4] = str(case)
+        cwd = root / worker if kind in ("stage", "recovery") else case
+        return real_popen(
+            (sys.executable, *python[:3], code, *python[4:]), cwd=cwd, **kwargs
+        )
+
+    def stop_execution(proc, worker, worker_id, env, *, deadline):
+        assert identity[worker] == worker_id
+        errors = kill_and_reap(proc, "synthetic guest", deadline)
+        cleanup = strict_receipt(worker_id)
+        cleanup.errors.extend(errors)
+        if options.failed_receipt == launches[-1][0]:
+            cleanup.zero_sessions_confirmed = False
+        receipts.append(cleanup)
+        return cleanup
+
+    client = Mock(side_effect=sbx)
+    creations = []
+    monkeypatch.setattr(sandbox, "sbx", client)
+    monkeypatch.setattr(sandbox, "inspect_sandbox_report", inspect)
+    monkeypatch.setattr(verification, "inspect_sandbox_report", inspect)
+    monkeypatch.setattr(
+        verification,
+        "inspect_sandbox",
+        lambda worker, deadline, cancel, env, expected_id: inspect(
+            worker, deadline, cancel, env, expected_id=expected_id
+        )["id"],
+    )
+    monkeypatch.setattr(runner, "inspect_sandbox", verification.inspect_sandbox)
+    monkeypatch.setattr(runner, "stop_execution", stop_execution)
+    monkeypatch.setattr(verification, "stop_execution", stop_execution)
+    monkeypatch.setattr(verification.subprocess, "Popen", popen)
+    issue = Mock(wraps=artifact_runtime._issue_staged_verifier)
+    monkeypatch.setattr(artifact_runtime, "_issue_staged_verifier", issue)
+
+    agent = RunResult(
+        sandbox_id=WORKER_ID,
+        sandbox_stop="succeeded",
+        returncode=0,
+        termination_reason="completed",
+    )
+    cleanup = strict_receipt(WORKER_ID)
+
+    def recover(*, paths=frozenset({"inventory.py"}), **kwargs):
+        supplied = {"execution_deadline": deadline, "cancel": cancel, **kwargs}
+        return artifact_runtime.recover_artifacts(
+            "agent-worker",
+            agent,
+            cleanup,
+            paths=paths,
+            image_digest=sandbox.IMAGE,
+            **supplied,
+        )
+
+    return SimpleNamespace(
+        recover=recover,
+        agent=agent,
+        agent_cleanup=cleanup,
+        agent_dir=agent_dir,
+        identity=identity,
+        options=options,
+        launches=launches,
+        creations=creations,
+        sandbox=sandbox,
+        deadline=deadline,
+        cancel=cancel,
+        issue=issue,
+        receipts=receipts,
+        client=client,
+        root=root,
+        scripts=scripts,
+        prompts=prompts,
+    )
+
+
+def test_runtime_recovers_exact_allowed_artifact_set(artifact_workers):
+    guest = artifact_workers
+    files = {"inventory.py": b"\xef\xbb\xbf\xff\r\n" * 1000, "custom.py": b"\0\xff"}
+    for path, raw in files.items():
+        (guest.agent_dir / path).write_bytes(raw)
+    (guest.agent_dir / "unrequested.py").write_text("outside the allowlist")
+    snapshot = guest.recover(paths=frozenset(files))
+    assert snapshot.files == files
+    assert (
+        snapshot.sha256
+        == artifact_runtime.ArtifactSnapshot(dict(reversed(list(files.items())))).sha256
+    )
+    assert (
+        snapshot.sha256
+        != artifact_runtime.ArtifactSnapshot(
+            {"other.py": files["inventory.py"], "custom.py": files["custom.py"]}
+        ).sha256
+    )
+    with pytest.raises(TypeError):
+        snapshot.files["inventory.py"] = b"changed"
+    assert guest.launches == [("recovery", "agent-worker")]
+    assert guest.receipts[0].complete
+    assert guest.identity["agent-worker"] == WORKER_ID
+
+
+@pytest.mark.parametrize(
+    "kind", ["missing", "unsafe", "symlink", "fifo", "oversize", "directory"]
+)
+def test_runtime_rejects_bad_artifact_paths_and_files(artifact_workers, kind):
+    guest = artifact_workers
+    path = guest.agent_dir / "inventory.py"
+    if kind == "unsafe":
+        with pytest.raises(ValueError, match="artifact paths"):
+            guest.recover(paths=frozenset({"../inventory.py"}))
+        assert not guest.client.called
+        return
+    if kind == "symlink":
+        target = path.with_name("target.py")
+        target.write_bytes(b"synthetic")
+        path.symlink_to(target)
+    elif kind == "fifo":
+        os.mkfifo(path)
+    elif kind == "oversize":
+        path.write_bytes(b"x" * (artifacts.MAX_BYTES + 1))
+    elif kind == "directory":
+        path.mkdir()
+    with pytest.raises(guest.sandbox.PilotFailure, match="bounded guest operation"):
+        guest.recover()
+    assert guest.receipts[0].complete
+
+
+@pytest.mark.parametrize(
+    ("response", "message"),
+    [
+        ("other.py\n" + "0" * 64 + "\neA==\n", "unexpected recovered artifact"),
+        ("inventory.py\n" + "0" * 64 + "\n%%\n", "base64|padding|Only base64"),
+        ("inventory.py\n" + "0" * 64 + "\neA==\n", "digest mismatch"),
+        ("inventory.py\n", "malformed artifact"),
+    ],
+)
+def test_runtime_rejects_malformed_recovery_envelopes(
+    artifact_workers, response, message
+):
+    guest = artifact_workers
+    guest.options.recovery = f"print({response!r}, end='')"
+    with pytest.raises(ValueError, match=message):
+        guest.recover()
+    assert guest.receipts[0].complete
+
+
+@pytest.mark.parametrize(
+    "problem", ["receipt", "receipt_id", "interrupted", "cancelled", "identity"]
+)
+def test_runtime_recovers_only_a_confirmed_uninterrupted_agent(
+    artifact_workers, problem
+):
+    guest = artifact_workers
+    if problem == "receipt":
+        guest.agent_cleanup.readers_closed = False
+    elif problem == "receipt_id":
+        guest.agent_cleanup.sandbox_id = OTHER_ID
+    elif problem == "interrupted":
+        guest.agent_cleanup.interrupted = True
+    elif problem == "cancelled":
+        guest.agent.termination_reason = "cancelled"
+    else:
+        guest.identity["agent-worker"] = OTHER_ID
+    with pytest.raises(
+        guest.sandbox.PilotFailure,
+        match="lifecycle evidence|identity no longer matches",
+    ):
+        guest.recover()
+    assert not guest.launches
+    assert not any(entry.args[1] == "rm" for entry in guest.client.call_args_list)
+
+
+@pytest.mark.parametrize("expired", [False, True])
+def test_runtime_recovery_interruption_stops_and_reaps(artifact_workers, expired):
+    guest = artifact_workers
+    guest.options.recovery = "import time; time.sleep(20)"
+    timer = Timer(0.15, guest.cancel.set)
+    if not expired:
+        timer.start()
+    try:
+        with pytest.raises(DeadlineExpired if expired else Cancelled):
+            guest.recover(execution_deadline=time.monotonic() + (0.4 if expired else 5))
+    finally:
+        timer.cancel()
+    assert guest.launches == [("recovery", "agent-worker")]
+    assert guest.receipts[0].complete
+
+
+def verifier_inputs(guest, snapshot=None):
+    files = {"inventory.py": b"\xff\0\r\n"}
+    fixtures = {"AGENTS.md": b"trusted\r\n", "smoke.py": b"# exact fixture\xff"}
+    source = "\n".join(
+        f"assert open({name!r}, 'rb').read() == {raw!r}"
+        for name, raw in (files | fixtures).items()
+    )
+    probe = python_requirement_command(source)
+    task = TaskDefinition(
+        "exact-bytes",
+        "Verify exact bytes",
+        "Implement the candidate",
+        (probe,),
+        requirements=(RequirementDefinition("exact", "Preserve bytes", probe),),
+    )
+    if snapshot is None:
+        snapshot = artifact_runtime.ArtifactSnapshot(files)
+    setup = artifact_runtime.VerifierSetup(fixtures)
+    assessment = RequirementVerifier(
+        task,
+        snapshot.sha256,
+        setup.environment,
+        execution_deadline=guest.deadline,
+        cancel=guest.cancel,
+    )
+
+    def provision():
+        return artifact_runtime.provision_verifier(
+            snapshot, setup, execution_deadline=guest.deadline, cancel=guest.cancel
+        )
+
+    return provision, assessment, snapshot, setup
+
+
+def test_runtime_provisions_fresh_offline_worker_for_each_check(artifact_workers):
+    guest = artifact_workers
+    guest.options.default_kit = (
+        "docker.io/sbx/opencode@sha256:"
+        "1edfd4f560f44f1496af8f7c6952248b8169f3df99dd6a220abf2c372ac0be2a"
+    )
+    (guest.agent_dir / "inventory.py").write_bytes(b"\xff\0\r\n")
+    provision, assessment, snapshot, setup = verifier_inputs(guest, guest.recover())
+    for check in ("canonical", "requirement"):
+        with provision() as worker:
+            issued = guest.issue.call_args.kwargs
+            assert issued["cleanup"] is guest.receipts[-1]
+            assert issued["cleanup"].complete
+            assert issued["artifact_sha256"] == snapshot.sha256
+            assert issued["environment"] == setup.environment
+            with (
+                pytest.raises(guest.sandbox.PilotFailure, match="cannot overlap"),
+                provision(),
+            ):
+                pytest.fail("overlapping verifier")
+            result = (
+                worker.verify_canonical(assessment, 1)
+                if check == "canonical"
+                else worker.verify_requirement(assessment, "exact")
+            )
+            assert result.status == "passed"
+            assert result.verification_level == "shared_sandbox"
+            assert result.independently_verified is False
+            with pytest.raises(ValueError, match="single-use|already used"):
+                worker.verify_canonical(assessment, 1)
+        assert guest.creations[-1] not in guest.identity
+    assert guest.issue.call_count == 2
+    assert len(set(guest.creations)) == 2
+    assert [kind for kind, _ in guest.launches] == [
+        "recovery",
+        "stage",
+        "verification",
+        "stage",
+        "verification",
+    ]
+    creates = [
+        entry for entry in guest.client.call_args_list if entry.args[1] == "create"
+    ]
+    for entry in creates:
+        assert entry.args[-7:] == (
+            "--pull",
+            "never",
+            "--template",
+            guest.sandbox.OFFLINE_TEMPLATE,
+            "--deny-network",
+            "**",
+            guest.sandbox.BUILTIN_KIT,
+        )
+        assert entry.kwargs["builder"] is False
+        assert entry.kwargs["cancel"] is guest.cancel
+
+
+def test_runtime_revokes_abandoned_verifier_handoff(artifact_workers):
+    guest = artifact_workers
+    provision, assessment, _, _ = verifier_inputs(guest)
+    with provision() as worker:
+        issued = worker._staged
+    assert guest.creations[0] not in guest.identity
+    with pytest.raises(guest.sandbox.PilotFailure, match="ownership"):
+        worker.verify_canonical(assessment, 1)
+    with pytest.raises(ValueError, match="already used"):
+        assessment.verify_canonical(1, issued)
+    with provision() as fresh:
+        assert fresh.verify_canonical(assessment, 1).status == "passed"
+
+
+@pytest.mark.parametrize(
+    ("scenario", "message"),
+    [
+        ("digest", "digest does not match"),
+        ("partial", "bounded guest operation"),
+        ("receipt", "cleanup could not be confirmed"),
+    ],
+)
+def test_runtime_staging_failure_never_issues_admission(
+    artifact_workers, scenario, message
+):
+    guest = artifact_workers
+    provision, _, _, _ = verifier_inputs(guest)
+    if scenario == "receipt":
+        guest.options.failed_receipt = "stage"
+    else:
+        guest.options.stage = scenario
+    with pytest.raises(guest.sandbox.PilotFailure, match=message), provision():
+        pytest.fail("unconfirmed staging handoff")
+    assert guest.creations[0] not in guest.identity
+    guest.issue.assert_not_called()
+    if scenario == "receipt":
+        with (
+            pytest.raises(
+                guest.sandbox.PilotFailure, match="unresolved benchmark operation"
+            ),
+            provision(),
+        ):
+            pytest.fail("unresolved staging permitted continuation")
+        assert len(guest.creations) == 1
+
+
+@pytest.mark.parametrize("kind", ["recovery", "verification"])
+def test_runtime_unresolved_client_cleanup_blocks_continuation(artifact_workers, kind):
+    guest = artifact_workers
+    provision, assessment, _, _ = verifier_inputs(guest)
+    guest.options.failed_receipt = kind
+    if kind == "recovery":
+        (guest.agent_dir / "inventory.py").write_bytes(b"synthetic")
+        with pytest.raises(
+            guest.sandbox.PilotFailure, match="cleanup could not be confirmed"
+        ):
+            guest.recover()
+    else:
+        with (
+            pytest.raises(
+                guest.sandbox.PilotFailure, match="unresolved benchmark operation"
+            ),
+            provision() as worker,
+        ):
+            result = worker.verify_canonical(assessment, 1)
+            assert result.status == "cleanup_failed"
+        assert guest.creations[0] not in guest.identity
+    with (
+        pytest.raises(
+            guest.sandbox.PilotFailure, match="unresolved benchmark operation"
+        ),
+        provision(),
+    ):
+        pytest.fail("unresolved client permitted continuation")
+
+
+@pytest.mark.parametrize("failure", ["error", "present"])
+def test_runtime_unconfirmed_disposal_blocks_continuation(artifact_workers, failure):
+    guest = artifact_workers
+    provision, _, _, _ = verifier_inputs(guest)
+    guest.options.removal = failure
+    with (
+        pytest.raises(
+            OSError if failure == "error" else guest.sandbox.PilotFailure,
+            match="disposal error|removal was not confirmed",
+        ),
+        provision(),
+    ):
+        pass
+    assert guest.creations[0] in guest.identity
+    with (
+        pytest.raises(
+            guest.sandbox.PilotFailure, match="unresolved benchmark operation"
+        ),
+        provision(),
+    ):
+        pytest.fail("unresolved disposal permitted continuation")
+
+
+def prepare_operation_resolution(monkeypatch, prefix):
+    resolver = importlib.import_module("resolve_operation")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "resolve",
+            f"{prefix}.start.json",
+            "--creation-settled",
+            "--clients-and-readers-cleaned",
+            "--note",
+            "synthetic cleanup",
+        ],
+    )
+    return resolver
+
+
+@pytest.mark.parametrize(
+    ("inventory", "error", "message"),
+    [
+        ("stopped", artifact_runtime.sandbox.PilotFailure, "removal was not confirmed"),
+        (
+            "replacement",
+            artifact_runtime.sandbox.PilotFailure,
+            "removal was not confirmed",
+        ),
+        ("renamed", PreflightError, "different inventory name"),
+        ("unavailable", OSError, "synthetic inventory error"),
+        ("malformed", PreflightError, "unrecognized sandbox inventory"),
+        ("duplicate-name", PreflightError, "ambiguous sandbox inventory"),
+        ("duplicate-id", PreflightError, "ambiguous sandbox inventory"),
+    ],
+)
+def test_runtime_resolution_requires_verifier_absence(
+    artifact_workers, benchmark_modules, monkeypatch, inventory, error, message
+):
+    guest = artifact_workers
+    _, output, sandbox, _ = benchmark_modules
+    provision, _, _, _ = verifier_inputs(guest)
+    guest.options.removal = "present"
+    with (
+        pytest.raises(sandbox.PilotFailure, match="removal was not confirmed"),
+        provision(),
+    ):
+        pass
+    (worker,) = guest.creations
+    worker_id = guest.identity[worker]
+    report = sandbox.inspect_identity(guest.deadline, worker, worker_id)
+    assert (report["state"], report["sessions"]) == ("stopped", 0)
+    with output.benchmark_lock(resolving=True) as journal:
+        (start,) = journal.path.glob("operation-*.start.json")
+        prefix = start.name.removesuffix(".start.json")
+        terminal = journal.read_json(f"{prefix}.finish.json")
+        for name in terminal["reservations"]:
+            assert journal.read_json(name)["worker_completion"] == "removed"
+    resolver = prepare_operation_resolution(monkeypatch, prefix)
+
+    def inspect_inventory(deadline, command, *args, **kwargs):
+        if command != "ls" or inventory == "stopped":
+            return guest.client(deadline, command, *args, **kwargs)
+        if inventory == "unavailable":
+            raise OSError("synthetic inventory error")
+        if inventory == "malformed":
+            return b'{"missing": "inventory"}'
+        rows = {
+            "replacement": [(worker, OTHER_ID)],
+            "renamed": [("renamed-worker", worker_id)],
+            "duplicate-name": [(worker, worker_id), (worker, OTHER_ID)],
+            "duplicate-id": [(worker, worker_id), ("other-worker", worker_id)],
+        }
+        return json.dumps(
+            [{"name": name, "id": value} for name, value in rows[inventory]]
+        ).encode()
+
+    guest.client.reset_mock()
+    with monkeypatch.context() as patch:
+        patch.setattr(sandbox, "sbx", inspect_inventory)
+        with pytest.raises(error, match=message):
+            resolver.main()
+    assert all(
+        entry.args[1] not in ("inspect", "rm") for entry in guest.client.call_args_list
+    )
+    with output.benchmark_lock(resolving=True) as journal:
+        assert not journal.exists(f"{prefix}.resolution.json")
+    with (
+        pytest.raises(sandbox.PilotFailure, match="unresolved benchmark operation"),
+        provision(),
+    ):
+        pytest.fail("a stopped verifier permitted subsequent provisioning")
+    assert guest.creations == [worker]
+
+    del guest.identity[worker]
+    resolver.main()
+    with output.benchmark_lock() as journal:
+        resolution = journal.read_json(f"{prefix}.resolution.json")
+        assert resolution["inventory_absence_confirmed"] is True
+    guest.options.removal = None
+    with provision():
+        pass
+    assert len(guest.creations) == 2
+
+
+@pytest.mark.parametrize(
+    ("start_completion", "reservation_completion"),
+    [
+        ({}, {}),  # A pre-fix runtime record cannot fall back to stopped.
+        ({"worker_completion": "removed"}, {}),
+        ({"worker_completion": "removed"}, {"worker_completion": None}),
+        ({"worker_completion": "removed"}, {"worker_completion": "stopped"}),
+        ({"worker_completion": "stopped"}, {"worker_completion": "stopped"}),
+        ({"worker_completion": ["removed"]}, {"worker_completion": ["removed"]}),
+    ],
+)
+def test_invalid_runtime_completion_metadata_blocks_resolution(
+    artifact_workers,
+    benchmark_modules,
+    monkeypatch,
+    start_completion,
+    reservation_completion,
+):
+    guest = artifact_workers
+    _, output, sandbox, _ = benchmark_modules
+    lifecycle = importlib.import_module("benchmark_support.lifecycle")
+    prefix = "operation-" + "0" * 32
+    with output.benchmark_lock() as journal:
+        journal.publish_json(
+            f"{prefix}.start.json",
+            {"operation": "runtime offline verifier", **start_completion},
+        )
+        journal.publish_json(
+            f"{prefix}.worker-0.json",
+            {
+                "worker": "synthetic-verifier",
+                "phase": "create",
+                "sandbox_id": None,
+                "expected_image": sandbox.IMAGE,
+                **reservation_completion,
+            },
+        )
+
+    resolver = prepare_operation_resolution(monkeypatch, prefix)
+    with pytest.raises(sandbox.PilotFailure, match="worker completion requirement"):
+        resolver.main()
+    with output.benchmark_lock(resolving=True) as journal:
+        assert not journal.exists(f"{prefix}.resolution.json")
+        _, fingerprint = lifecycle.manifest(journal, prefix, journal.names())
+        journal.publish_json(
+            f"{prefix}.resolution.json",
+            {
+                "manifest_sha256": fingerprint,
+                "creation_settled": True,
+                "client_and_reader_cleanup_confirmed": True,
+                "operator_note": "synthetic cleanup",
+                "inventory_absence_confirmed": True,
+            },
+        )
+    provision, _, _, _ = verifier_inputs(guest)
+    with (
+        pytest.raises(sandbox.PilotFailure, match="worker completion requirement"),
+        provision(),
+    ):
+        pytest.fail("a resolution overrode invalid reservation metadata")
+    guest.client.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "absence_evidence",
+    [
+        {},
+        {"inventory_absence_confirmed": False},
+        {"inventory_absence_confirmed": "true"},
+    ],
+)
+def test_runtime_requires_absence_evidence_in_resolution(
+    artifact_workers, benchmark_modules, absence_evidence
+):
+    guest = artifact_workers
+    _, output, sandbox, _ = benchmark_modules
+    lifecycle = importlib.import_module("benchmark_support.lifecycle")
+    provision, _, _, _ = verifier_inputs(guest)
+    guest.options.removal = "error"
+    with pytest.raises(OSError, match="synthetic disposal error"), provision():
+        pass
+    with output.benchmark_lock(resolving=True) as journal:
+        (prefix,) = lifecycle.journal_operations(journal)
+        _, fingerprint = lifecycle.manifest(journal, prefix, journal.names())
+        journal.publish_json(
+            f"{prefix}.resolution.json",
+            {
+                "manifest_sha256": fingerprint,
+                "creation_settled": True,
+                "client_and_reader_cleanup_confirmed": True,
+                "operator_note": "synthetic cleanup",
+                **absence_evidence,
+            },
+        )
+    guest.client.reset_mock()
+    with (
+        pytest.raises(sandbox.PilotFailure, match="unresolved benchmark operation"),
+        provision(),
+    ):
+        pytest.fail(
+            "a resolution without positive absence evidence permitted provisioning"
+        )
+    guest.client.assert_not_called()
+
+
+def test_stopped_terminal_record_cannot_complete_runtime_disposal(
+    artifact_workers, benchmark_modules
+):
+    guest = artifact_workers
+    _, output, sandbox, _ = benchmark_modules
+    provision, _, _, _ = verifier_inputs(guest)
+    guest.options.removal = "present"
+    with (
+        pytest.raises(sandbox.PilotFailure, match="removal was not confirmed"),
+        provision(),
+    ):
+        pass
+    with output.benchmark_lock(resolving=True) as journal:
+        (finish,) = journal.path.glob("operation-*.finish.json")
+        terminal = journal.read_json(finish.name)
+        terminal.update(issues=[], outcome="returned")
+        state = terminal["workers"][guest.creations[0]]
+        del state["cleanup_unresolved"]
+        assert state["final_state"] == "stopped"
+        finish.unlink()
+        journal.publish_json(finish.name, terminal)
+    guest.client.reset_mock()
+    with (
+        pytest.raises(sandbox.PilotFailure, match="unresolved benchmark operation"),
+        provision(),
+    ):
+        pytest.fail("a stopped terminal worker satisfied the removal requirement")
+    guest.client.assert_not_called()
+
+
+def test_runtime_disposal_error_preserves_primary_failure(artifact_workers):
+    guest = artifact_workers
+    provision, _, _, _ = verifier_inputs(guest)
+    guest.options.stage = "partial"
+    guest.options.removal = "error"
+    with (
+        pytest.raises(
+            guest.sandbox.PilotFailure, match="bounded guest operation"
+        ) as failure,
+        provision(),
+    ):
+        pytest.fail("partial staging was admitted")
+    assert "synthetic disposal error" in failure.value.__notes__[0]
+
+
+def test_runtime_cancelled_provision_preflight_uses_caller_event(artifact_workers):
+    guest = artifact_workers
+    provision, _, _, _ = verifier_inputs(guest)
+    guest.options.reservation = "cancel"
+    with pytest.raises(Cancelled), provision():
+        pytest.fail("cancelled provisioning was admitted")
+    assert not guest.creations and not guest.launches
+    guest.issue.assert_not_called()
+    guest.options.reservation = None
+    guest.cancel.clear()
+    with provision():
+        pass
+
+
+def test_runtime_cancellation_during_staging_disposes_worker(artifact_workers):
+    guest = artifact_workers
+    provision, _, _, _ = verifier_inputs(guest)
+    guest.options.stage = "cancel"
+    with pytest.raises(Cancelled), provision():
+        pytest.fail("cancelled staging was admitted")
+    assert guest.receipts[0].complete
+    assert guest.creations[0] not in guest.identity
+    guest.issue.assert_not_called()
+
+
+def test_runtime_ambiguous_create_blocks_continuation(artifact_workers, monkeypatch):
+    guest = artifact_workers
+    provision, _, _, _ = verifier_inputs(guest)
+    guest.options.reservation = "ambiguous"
+    monkeypatch.setattr(
+        guest.sandbox,
+        "reconcile_create",
+        Mock(side_effect=OSError("synthetic unresolved create")),
+    )
+    with pytest.raises(Cancelled), provision():
+        pytest.fail("ambiguous create was admitted")
+    guest.issue.assert_not_called()
+    with (
+        pytest.raises(
+            guest.sandbox.PilotFailure, match="unresolved benchmark operation"
+        ),
+        provision(),
+    ):
+        pytest.fail("ambiguous create permitted continuation")
+    assert len(guest.creations) == 1
+
+
+@pytest.fixture
+def adaptive_workers(artifact_workers):
+    guest = artifact_workers
+    guest.agent_dir.rmdir()
+    (guest.root / "correction-worker").mkdir()
+    guest.identity["correction-worker"] = OTHER_ID
+    guest.initial = executor.AdaptiveWorker("agent-worker", WORKER_ID)
+    guest.correction = executor.AdaptiveWorker("correction-worker", OTHER_ID)
+    guest.starters = {"inventory.py": b"starter\r\n", "public.txt": b"trusted\xff"}
+    guest.fixtures = {"hidden.txt": b"canonical\0\xff"}
+    guest.good = b"good\r\n\xff\0"
+    guest.bad = b"bad\r\n\0\xff"
+    guest.extra = b"\0binary\xff"
+    guest.paths = frozenset({"inventory.py", "extra.bin"})
+
+    def script(
+        worker, raw, *, timeout=False, output=2, session=None, finish=True, start=None
+    ):
+        session = session or f"session-{worker.name}"
+        records = [
+            {
+                "type": "step_start",
+                "sessionID": session,
+                "part": {
+                    "type": "step-start",
+                    "sessionID": session,
+                    "messageID": "msg-one",
+                },
+            },
+        ]
+        if finish:
+            records.append(
+                {
+                    "type": "step_finish",
+                    "sessionID": session,
+                    "part": {
+                        "type": "step-finish",
+                        "sessionID": session,
+                        "messageID": "msg-one",
+                        "reason": "tool-calls" if timeout else "stop",
+                        "tokens": {
+                            "input": 1,
+                            "output": output,
+                            "reasoning": 1,
+                            "cache": {"read": 0, "write": 0},
+                        },
+                    },
+                }
+            )
+        initial = guest.starters["inventory.py"] if start is None else start
+        guest.scripts[worker.name] = "\n".join(
+            [
+                "from pathlib import Path",
+                "import time",
+                f"assert Path('inventory.py').read_bytes() == {initial!r}",
+                f"assert Path('public.txt').read_bytes() == {guest.starters['public.txt']!r}",
+                "assert not Path('hidden.txt').exists()",
+                "assert not Path('excluded.py').exists()",
+                (
+                    f"assert Path('extra.bin').read_bytes() == {guest.extra!r}"
+                    if start is not None
+                    else "assert not Path('extra.bin').exists()"
+                ),
+                f"Path('inventory.py').write_bytes({raw!r})",
+                f"Path('extra.bin').write_bytes({guest.extra!r})",
+                "Path('excluded.py').write_text('outside allowlist')",
+                *(f"print({json.dumps(record)!r}, flush=True)" for record in records),
+                "time.sleep(20)" if timeout else "pass",
+            ]
+        )
+
+    setup = "\n".join(
+        [
+            "from pathlib import Path",
+            f"assert Path('hidden.txt').read_bytes() == {guest.fixtures['hidden.txt']!r}",
+            f"assert Path('extra.bin').read_bytes() == {guest.extra!r}",
+            "assert not Path('public.txt').exists()",
+            "assert not Path('excluded.py').exists()",
+        ]
+    )
+    canonical = python_requirement_command(
+        f"assert Path('inventory.py').read_bytes() == {guest.good!r}", setup=setup
+    )
+    requirement = python_requirement_command(
+        f"assert Path('inventory.py').read_bytes().startswith({guest.good[:4]!r})",
+        setup=setup + "\nimport sys\nprint('private diagnostic', file=sys.stderr)",
+    )
+    guest.task = TaskDefinition(
+        "adaptive",
+        "Implement inventory",
+        "Update the candidate",
+        (canonical, python_requirement_command("assert True", setup=setup)),
+        max_attempts=3,
+        task_timeout_seconds=6,
+        agent_timeout_seconds=0.6,
+        requirements=(
+            RequirementDefinition("good", "Inventory handles valid data", requirement),
+        ),
+    )
+
+    def execute(**options):
+        config = options.pop("config", None)
+        task = options.pop("task", guest.task)
+        return executor.TaskExecutor(config).execute_adaptive(
+            task,
+            **{
+                "artifact_paths": guest.paths,
+                "starters": guest.starters,
+                "verifier_setup": artifact_runtime.VerifierSetup(guest.fixtures),
+                "initial_worker": guest.initial,
+                "correction_worker": guest.correction,
+                "cancel": guest.cancel,
+                **options,
+            },
+        )
+
+    guest.execute = execute
+    guest.script = script
+    script(guest.initial, guest.good)
+    script(guest.correction, guest.good, start=guest.bad)
+    return guest
+
+
+@pytest.fixture
+def adaptive_cli(adaptive_workers, tmp_path, monkeypatch, capsys):
+    guest = adaptive_workers
+    task_path = tmp_path / "adaptive-task.json"
+    inputs = []
+    for flag, files in (
+        ("--starter", guest.starters),
+        ("--verifier-fixture", guest.fixtures),
+    ):
+        for name, raw in files.items():
+            path = tmp_path / name
+            path.write_bytes(raw)
+            inputs.extend((flag, name, str(path)))
+
+    def invoke(
+        *extra,
+        task=guest.task,
+        correction=False,
+        initial_id=guest.initial.sandbox_id,
+        correction_id=guest.correction.sandbox_id,
+    ):
+        if isinstance(task, Path):
+            source = task
+        else:
+            task_path.write_text(json.dumps(asdict(task)), encoding="utf-8")
+            source = task_path
+        args = [
+            "local-harness",
+            "--adaptive",
+            "--task",
+            str(source),
+            "--initial-worker",
+            guest.initial.name,
+            initial_id,
+            "--artifact",
+            "inventory.py",
+            "--artifact",
+            "extra.bin",
+            *inputs,
+        ]
+        if correction:
+            args.extend(
+                (
+                    "--correction-worker",
+                    guest.correction.name,
+                    correction_id,
+                )
+            )
+        monkeypatch.setattr(sys, "argv", [*args, *extra])
+        code = cli.main()
+        captured = capsys.readouterr()
+        assert captured.err == ""
+        return code, json.loads(captured.out)
+
+    return invoke
+
+
+def test_adaptive_cli_accepts_and_reports_allowlisted_evidence(
+    adaptive_cli, adaptive_workers
+):
+    guest = adaptive_workers
+    private = "private guest stream data"
+    guest.script(guest.initial, guest.good, session=private)
+    guest.scripts[guest.initial.name] += (
+        f"\nimport sys\nprint({private!r}, file=sys.stderr)"
+    )
+    code, result = adaptive_cli(
+        "--thinking",
+        "default",
+        "--profile",
+        "python-lightweight",
+        "--max-task-generated-tokens",
+        "3",
+        correction=True,
+    )
+    assert code == 0 and result["status"] == "functional_checks_passed"
+    assert result["verification_level"] == "shared_sandbox"
+    assert result["independently_verified"] is False
+    assert result["budgets"]["max_task_generated_tokens"] == 3
+    assert result["budget_usage"]["generated_tokens"] == 3
+    assert result["tokens"] == {
+        "input": 1,
+        "output": 2,
+        "reasoning": 1,
+        "cache_read": 0,
+        "cache_write": 0,
+    }
+    (attempt,) = result["attempts"]
+    assert attempt["agent"]["termination_reason"] == "completed"
+    assert attempt["agent"]["protocol_complete"]
+    assert attempt["agent"]["session_id_recorded"]
+    assert attempt["agent_cleanup"]["complete"]
+    digest = artifacts.artifact_set_digest(
+        {"inventory.py": guest.good, "extra.bin": guest.extra}
+    )
+    assert result["accepted_artifact_sha256"] == digest == attempt["artifact_sha256"]
+    assert [check["status"] for check in attempt["canonical"]] == ["passed", "passed"]
+    assert all(
+        check["artifact_sha256"] == digest
+        and check["verification_level"] == "shared_sandbox"
+        and check["independently_verified"] is False
+        and check["cleanup"]["complete"]
+        for check in attempt["canonical"]
+    )
+    assert all(
+        entry["resolved"] and entry["journal_id"] for entry in result["lifecycle"]
+    )
+    assert result["lifecycle"][-1]["worker_completion"] == "removed"
+    assert attempt["requirements"] == [] and not result["correction_occurred"]
+    assert set(guest.identity) == {guest.initial.name, guest.correction.name}
+    assert (guest.agent_dir / "AGENTS.md").is_file()
+    assert private not in json.dumps(result)
+    assert {"text_tail", "stderr_tail", "session_id"}.isdisjoint(attempt["agent"])
+    assert {"stdout", "stderr"}.isdisjoint(attempt["canonical"][0]["operation"])
+    assert "accepted_artifacts" not in result
+
+
+def test_adaptive_cli_passes_requirements_and_correction_worker(
+    adaptive_cli, adaptive_workers
+):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.bad)
+    code, result = adaptive_cli(correction=True)
+    assert code == 0 and result["correction_occurred"]
+    initial, correction = result["attempts"]
+    (requirement,) = initial["requirements"]
+    assert requirement["requirement_id"] == "good"
+    assert requirement["status"] == "mismatch"
+    assert correction["worker"]["sandbox_id"] == guest.correction.sandbox_id
+    assert correction["agent"]["prior_task_generated_tokens"] == 3
+    assert result["accepted_artifact_sha256"] == correction["artifact_sha256"]
+    assert "private diagnostic" not in json.dumps(result)
+
+
+def test_adaptive_cli_accepts_recovered_timeout(adaptive_cli, adaptive_workers):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.good, timeout=True)
+    code, result = adaptive_cli()
+    assert code == 0 and result["status"] == "recovered_artifacts_passed"
+    assert result["accepted_artifact_sha256"] and result["usage_partial"]
+    (attempt,) = result["attempts"]
+    assert attempt["agent"]["termination_reason"] == "timeout"
+    assert attempt["agent"]["returncode"] == -signal.SIGKILL
+    assert not attempt["agent"]["protocol_complete"]
+    assert attempt["recovery_cleanup"]["complete"]
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--adaptive", "prompt"], "--adaptive requires --task"),
+        (["prompt", "--thinking", "off"], "options require --adaptive"),
+    ],
+)
+def test_adaptive_cli_rejects_wrong_mode(args, message, monkeypatch, capsys):
+    run = Mock()
+    monkeypatch.setattr(cli, "run", run)
+    monkeypatch.setattr(sys, "argv", ["local-harness", *args])
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+    assert exc.value.code == 2
+    captured = capsys.readouterr()
+    assert captured.out == "" and message in captured.err
+    run.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--sandbox", "local-worker"], "omit --sandbox and --workdir"),
+        (["--timeout", "30"], "--timeout applies to prompt mode"),
+        (["--initial-worker", "agent-worker"], "expected 2 arguments"),
+        (["--correction-worker", "correction-worker", WORKER_ID], "distinct worker"),
+        (["--artifact", "../candidate.py"], "artifact paths"),
+        (["--artifact", "inventory.py"], "names must be unique"),
+        (["--artifact", "hidden.txt"], "disjoint from verifier fixtures"),
+        (["--starter", "missing.txt", "absent.txt"], "could not read"),
+        (["--thinking", "off", "--model", "ollama/other"], "thinking off requires"),
+        (["--max-steps", "0"], "positive 64-bit integer"),
+    ],
+)
+def test_adaptive_cli_rejects_invalid_input_before_sandbox(
+    adaptive_cli, adaptive_workers, capsys, args, message
+):
+    with pytest.raises(SystemExit) as exc:
+        adaptive_cli(*args)
+    assert exc.value.code == 2
+    captured = capsys.readouterr()
+    assert captured.out == "" and message in captured.err
+    adaptive_workers.client.assert_not_called()
+    assert not adaptive_workers.launches
+
+
+def test_adaptive_cli_rejects_invalid_worker_identity(
+    adaptive_cli, adaptive_workers, capsys
+):
+    with pytest.raises(SystemExit) as exc:
+        adaptive_cli(initial_id="not-an-id")
+    assert exc.value.code == 2
+    assert "recorded name, ID" in capsys.readouterr().err
+    adaptive_workers.client.assert_not_called()
+
+
+@pytest.mark.parametrize("role", ["initial", "correction"])
+@pytest.mark.parametrize("invalid_first", [False, True])
+def test_adaptive_cli_rejects_repeated_worker(
+    adaptive_cli, adaptive_workers, capsys, monkeypatch, role, invalid_first
+):
+    worker = getattr(adaptive_workers, role)
+    option = f"--{role}-worker"
+    first = {f"{role}_id": "not-an-id"} if invalid_first else {}
+    execute = Mock()
+    monkeypatch.setattr(executor.TaskExecutor, "execute_adaptive", execute)
+    with pytest.raises(SystemExit) as exc:
+        adaptive_cli(option, worker.name, worker.sandbox_id, correction=True, **first)
+    assert exc.value.code == 2
+    assert f"{option} may only be specified once" in capsys.readouterr().err
+    execute.assert_not_called()
+    adaptive_workers.client.assert_not_called()
+
+
+@pytest.mark.parametrize("task_options", [{"max_attempts": 1}, {"requirements": ()}])
+def test_adaptive_cli_requires_task_to_allow_explicit_correction(
+    adaptive_cli, adaptive_workers, capsys, task_options
+):
+    task = replace(adaptive_workers.task, **task_options)
+    with pytest.raises(SystemExit) as exc:
+        adaptive_cli(task=task, correction=True)
+    assert exc.value.code == 2
+    assert "--correction-worker requires" in capsys.readouterr().err
+    adaptive_workers.client.assert_not_called()
+
+
+@pytest.mark.parametrize("kind", ["oversized", "fifo"])
+def test_adaptive_cli_rejects_unsuitable_fixture_files(
+    adaptive_cli, adaptive_workers, tmp_path, capsys, kind
+):
+    source = tmp_path / "input"
+    if kind == "fifo":
+        os.mkfifo(source)
+        message = "requires a regular host file"
+    else:
+        source.write_bytes(b"x" * (artifacts.MAX_BYTES + 1))
+        message = "files may contain at most"
+    with pytest.raises(SystemExit) as exc:
+        adaptive_cli("--verifier-fixture", "cases.txt", str(source))
+    assert exc.value.code == 2
+    assert message in capsys.readouterr().err
+    adaptive_workers.client.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("name", "nonempty_artifact", "expected_status"),
+    [
+        ("cc", False, "functional_checks_passed"),
+        ("ccc", False, "functional_checks_passed"),
+        ("cccc", False, None),
+        ("c" * 33, False, None),
+        ("ccc", True, "verification_error"),
+    ],
+)
+def test_adaptive_cli_checks_combined_verifier_payload(
+    adaptive_cli,
+    adaptive_workers,
+    tmp_path,
+    capsys,
+    monkeypatch,
+    name,
+    nonempty_artifact,
+    expected_status,
+):
+    guest = adaptive_workers
+    fixtures = {"a": b"a" * artifacts.MAX_BYTES, "b": b"b" * artifacts.MAX_BYTES}
+    fixtures[name] = b"c" * 4125
+    options = []
+    for entry, raw in fixtures.items():
+        path = tmp_path / entry
+        path.write_bytes(raw)
+        options.extend(("--verifier-fixture", entry, str(path)))
+    fixtures.update(guest.fixtures)
+    fixture_only = artifact_runtime._stage_command(fixtures)
+    assert sum(len(arg.encode("utf-8")) + 1 for arg in fixture_only.argv) == (
+        MAX_ARGV_BYTES + len(name) - 36
+    )
+    # Each extra character in the fixture name adds one encoded argument byte.
+    # The required artifact entries add another 33 bytes.
+    minimum = dict.fromkeys(guest.paths, b"") | fixtures
+    if expected_status is None:
+        with pytest.raises(ValueError, match="argv exceeds the aggregate limit"):
+            artifact_runtime._stage_command(minimum)
+        execute = Mock()
+        monkeypatch.setattr(executor.TaskExecutor, "execute_adaptive", execute)
+        with pytest.raises(SystemExit) as exc:
+            adaptive_cli(*options)
+        assert exc.value.code == 2
+        assert "argv exceeds the aggregate limit" in capsys.readouterr().err
+        execute.assert_not_called()
+        guest.client.assert_not_called()
+        return
+
+    command = artifact_runtime._stage_command(minimum)
+    assert sum(len(arg.encode("utf-8")) + 1 for arg in command.argv) == (
+        MAX_ARGV_BYTES + len(name) - 3
+    )
+    guest.extra = b"x" if nonempty_artifact else b""
+    guest.script(guest.initial, b"")
+    task = replace(
+        guest.task,
+        verification_commands=(
+            python_requirement_command(
+                "assert Path('inventory.py').read_bytes() == b''\n"
+                "assert Path('extra.bin').read_bytes() == b''",
+                setup="from pathlib import Path",
+            ),
+        ),
+    )
+    code, result = adaptive_cli(*options, task=task)
+    assert result["status"] == expected_status
+    if nonempty_artifact:
+        assert code == 1 and result["failure"]["phase"] == "verifier_staging"
+        assert guest.launches and not guest.creations
+    else:
+        assert code == 0
+        assert result["accepted_artifact_sha256"] == artifacts.artifact_set_digest(
+            dict.fromkeys(guest.paths, b"")
+        )
+
+
+@pytest.mark.parametrize("replace_at_open", [False, True])
+def test_adaptive_cli_rejects_task_fifo_without_blocking(tmp_path, replace_at_open):
+    task = tmp_path / "task"
+    fifo = tmp_path / "fifo" if replace_at_open else task
+    os.mkfifo(fifo)
+    if replace_at_open:
+        task.write_text("{}", encoding="utf-8")
+    child = """
+import os
+import sys
+from local_harness import cli
+
+fifo, task = sys.argv[1:3]
+if fifo:
+    original_open = os.open
+
+    def open_with_replacement(path, flags, *args, **kwargs):
+        if path != task:
+            return original_open(path, flags, *args, **kwargs)
+        backup = task + ".regular"
+        os.replace(task, backup)
+        os.replace(fifo, task)
+        try:
+            return original_open(path, flags, *args, **kwargs)
+        finally:
+            os.replace(backup, task)
+
+    os.open = open_with_replacement
+
+def unexpected_executor(*args, **kwargs):
+    raise AssertionError("invalid input reached the executor")
+
+cli.TaskExecutor = unexpected_executor
+sys.argv = [sys.argv[0], "--task", task, *sys.argv[3:]]
+sys.exit(cli.main())
+"""
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            child,
+            str(fifo) if replace_at_open else "",
+            str(task),
+            "--adaptive",
+            "--initial-worker",
+            "agent-worker",
+            WORKER_ID,
+            "--artifact",
+            "inventory.py",
+        ],
+        check=False,
+        capture_output=True,
+        timeout=5,
+    )
+    assert proc.returncode == 2
+    assert not proc.stdout and b"task file must be a regular file" in proc.stderr
+
+
+@pytest.mark.parametrize("extra_bytes", [0, 1])
+def test_adaptive_cli_bounds_task_file_read(
+    adaptive_cli, adaptive_workers, tmp_path, capsys, extra_bytes
+):
+    source = tmp_path / "bounded-task.json"
+    data = json.dumps(asdict(adaptive_workers.task)).encode("utf-8")
+    source.write_bytes(data.ljust(MAX_TASK_BYTES + extra_bytes, b" "))
+    if extra_bytes:
+        with pytest.raises(SystemExit) as exc:
+            adaptive_cli(task=source)
+        assert exc.value.code == 2
+        assert "task file exceeds 1 MiB" in capsys.readouterr().err
+        adaptive_workers.client.assert_not_called()
+    else:
+        code, result = adaptive_cli(task=source)
+        assert code == 0 and result["status"] == "functional_checks_passed"
+
+
+def test_adaptive_cli_defers_task_load_cancellation_to_executor(
+    adaptive_cli, adaptive_workers, monkeypatch
+):
+    previous = signal.getsignal(signal.SIGTERM)
+    original_load = cli.load_task
+
+    def load_then_interrupt(*args, **kwargs):
+        task = original_load(*args, **kwargs)
+        signal.raise_signal(signal.SIGTERM)
+        return task
+
+    monkeypatch.setattr(cli, "load_task", load_then_interrupt)
+    code, result = adaptive_cli()
+    assert code == 130 and result["status"] == "cancelled" and result["cancelled"]
+    adaptive_workers.client.assert_not_called()
+    assert signal.getsignal(signal.SIGTERM) == previous
+
+
+@pytest.mark.parametrize(
+    ("missing_usage", "status", "exit_code"),
+    [(False, "budget_exhausted", 4), (True, "budget_unavailable", 1)],
+)
+def test_adaptive_cli_reports_terminal_budget_outcomes(
+    adaptive_cli, adaptive_workers, missing_usage, status, exit_code
+):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.good, timeout=True)
+    if missing_usage:
+        guest.scripts[guest.initial.name] = guest.scripts[guest.initial.name].replace(
+            '"reasoning": 1, ', ""
+        )
+    code, result = adaptive_cli("--max-steps", "1")
+    assert code == exit_code and result["status"] == status
+    assert result["accepted_artifact_sha256"] is None and not guest.creations
+    if missing_usage:
+        assert result["unavailable_budget"]["missing_token_fields"] == ["reasoning"]
+        assert result["budget_usage"]["generated_tokens"] is None
+    else:
+        assert result["exhausted_budget"]["budget_type"] == "max_steps"
+        assert result["exhausted_budget"]["boundary"] == "further_execution_blocked"
+
+
+def test_adaptive_cli_reports_confirmed_mismatch(adaptive_cli, adaptive_workers):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.bad)
+    code, result = adaptive_cli()
+    assert code == 3 and result["status"] == "attempts_exhausted"
+    assert result["attempts"][0]["canonical"][0]["status"] == "mismatch"
+    assert result["accepted_artifact_sha256"] is None
+    assert result["correction_blocked"] == "missing_worker"
+
+
+def test_adaptive_cli_normalizes_operational_verification_failure(
+    adaptive_cli, adaptive_workers
+):
+    private = "private probe exception and output"
+    task = replace(
+        adaptive_workers.task,
+        verification_commands=(
+            python_requirement_command(f"raise RuntimeError({private!r})"),
+        ),
+    )
+    code, result = adaptive_cli(task=task)
+    assert code == 1 and result["status"] == "verification_error"
+    (check,) = result["attempts"][0]["canonical"]
+    assert check["status"] == "operational_failure"
+    assert result["failure"]["phase"] == "verifier_check"
+    assert result["failure"]["reason"] == "verification probe raised an exception"
+    assert private not in json.dumps(result)
+
+
+def test_adaptive_cli_cancels_active_agent_and_restores_handler(
+    adaptive_cli, adaptive_workers, monkeypatch
+):
+    previous = signal.getsignal(signal.SIGTERM)
+    feed = runner.EventParser.feed
+
+    def interrupt(parser, chunk):
+        feed(parser, chunk)
+        signal.raise_signal(signal.SIGTERM)
+
+    monkeypatch.setattr(runner.EventParser, "feed", interrupt)
+    code, result = adaptive_cli()
+    assert code == 130 and result["status"] == "cancelled" and result["cancelled"]
+    assert result["attempts"][0]["agent"]["termination_reason"] == "cancelled"
+    assert result["attempts"][0]["agent_cleanup"]["complete"]
+    assert not adaptive_workers.creations and result["accepted_artifact_sha256"] is None
+    assert signal.getsignal(signal.SIGTERM) == previous
+
+
+def test_adaptive_cli_reports_unaccepted_timeout(
+    adaptive_cli, adaptive_workers, monkeypatch
+):
+    monkeypatch.setattr(
+        adaptive_workers.sandbox, "provision", Mock(side_effect=DeadlineExpired)
+    )
+    code, result = adaptive_cli()
+    assert code == 124 and result["status"] == "timeout"
+    assert result["accepted_artifact_sha256"] is None and result["recovery_occurred"]
+    assert result["failure"]["category"] == "DeadlineExpired"
+
+
+def test_adaptive_cli_preserves_cleanup_failure_and_journal_gate(
+    adaptive_cli, adaptive_workers
+):
+    guest = adaptive_workers
+    guest.options.removal = "error"
+    code, result = adaptive_cli()
+    assert code == 1 and result["status"] == "cleanup_failed"
+    assert result["primary_status"] == "verification_error"
+    assert result["accepted_artifact_sha256"] is None
+    assert result["attempts"][0]["canonical"][0]["status"] == "passed"
+    entry = result["lifecycle"][-1]
+    assert not entry["resolved"] and entry["issue_count"] > 0
+    assert result["failure"]["phase"] == "verifier_cleanup"
+    assert "synthetic disposal error" not in json.dumps(result)
+    guest.client.reset_mock()
+    code, blocked = adaptive_cli()
+    assert code == 1 and blocked["status"] == "admission_failed"
+    assert blocked["failure"]["reason"] == "lifecycle journal continuation blocked"
+    guest.client.assert_not_called()
+
+
+def test_adaptive_accepts_exact_initial_bytes_with_strict_disposal(adaptive_workers):
+    guest = adaptive_workers
+    result = guest.execute(
+        settings=runtime_settings.RuntimeSettings(profile="python-lightweight")
+    )
+    assert result.status == "functional_checks_passed", result.error
+    assert result.recovery_occurred and not result.correction_occurred
+    assert (
+        result.verification_level == "shared_sandbox"
+        and not result.independently_verified
+    )
+    (attempt,) = result.attempts
+    assert [entry.canonical_check for entry in attempt.canonical] == [1, 2]
+    assert not attempt.requirements
+    assert (
+        attempt.agent.termination_reason == "completed" and attempt.agent.error is None
+    )
+    assert attempt.agent.protocol_complete and attempt.agent_cleanup.complete
+    assert attempt.settings_cleanup.complete and attempt.starter_cleanup.complete
+    assert attempt.recovery_cleanup.complete
+    assert (guest.agent_dir / "AGENTS.md").read_bytes() == runtime_settings._read_asset(
+        "python-lightweight", "AGENTS.md"
+    )
+    files = {"inventory.py": guest.good, "extra.bin": guest.extra}
+    assert result.accepted_artifacts.files == files
+    assert result.artifact_sha256 == artifacts.artifact_set_digest(files)
+    assert all(
+        check.artifact_sha256 == result.artifact_sha256 for check in attempt.canonical
+    )
+    assert all(entry.resolved for entry in result.lifecycle)
+    assert [entry.worker_completion for entry in result.lifecycle] == [
+        "stopped",
+        "stopped",
+        "removed",
+        "removed",
+    ]
+    assert all(name not in guest.identity for name in guest.creations)
+    assert not (guest.root / guest.correction.name / "benchmark-case").exists()
+    assert result.tokens.output == 2 and result.budget_usage.generated_tokens == 3
+
+
+@pytest.mark.parametrize("final_passes", [True, False])
+def test_adaptive_targeted_correction_uses_fresh_worker_session_and_exact_snapshot(
+    adaptive_workers, final_passes
+):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.bad)
+    guest.script(
+        guest.correction, guest.good if final_passes else guest.bad, start=guest.bad
+    )
+    result = guest.execute(
+        settings=runtime_settings.RuntimeSettings(profile="python-lightweight")
+    )
+    assert result.status == (
+        "functional_checks_passed" if final_passes else "attempts_exhausted"
+    )
+    assert result.recovery_occurred and result.correction_occurred
+    initial, correction = result.attempts
+    assert initial.worker.sandbox_id != correction.worker.sandbox_id
+    assert initial.agent.events.session_id != correction.agent.events.session_id
+    assert initial.agent.prior_task_generated_tokens == 0
+    assert correction.agent.prior_task_generated_tokens == 3
+    assert result.tokens.output == 4 and result.budget_usage.generated_tokens == 6
+    assert [check.status for check in initial.canonical] == ["mismatch", "passed"]
+    assert [check.status for check in correction.canonical] == [
+        "passed" if final_passes else "mismatch",
+        "passed",
+    ]
+    assert initial.requirements[0].status == "mismatch"
+    assert initial.requirements[0].artifact_sha256 == initial.artifact_sha256
+    assert not correction.requirements
+    assert len(guest.creations) == len(set(guest.creations)) == 5
+    assert (result.accepted_artifacts is not None) is final_passes
+    assert (initial.artifact_sha256 != correction.artifact_sha256) is final_passes
+    assert correction.agent_cleanup.complete and correction.recovery_cleanup.complete
+    assert (
+        guest.root / guest.correction.name / "benchmark-case" / "AGENTS.md"
+    ).read_bytes() == (guest.agent_dir / "AGENTS.md").read_bytes()
+    prompt = guest.prompts[guest.correction.name]
+    assert "Check 1: mismatch=exit_code" in prompt
+    assert "good — Inventory handles valid data — mismatch" in prompt
+    assert "private diagnostic" not in prompt and "hidden.txt" not in prompt
+    assert "requirement:completed" not in prompt
+
+
+@pytest.mark.parametrize("finish", [False, True])
+def test_adaptive_accepts_an_eligible_timeout_with_original_evidence(
+    adaptive_workers, finish
+):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.good, timeout=True, finish=finish)
+    result = guest.execute()
+    assert result.status == "recovered_artifacts_passed", result.error
+    assert result.accepted_artifacts.files["inventory.py"] == guest.good
+    (attempt,) = result.attempts
+    assert (
+        attempt.agent.termination_reason == "timeout"
+        and not attempt.agent.protocol_complete
+    )
+    assert attempt.agent.events.accepted_steps == int(finish)
+    assert attempt.agent.returncode == -signal.SIGKILL
+    assert attempt.agent.error is None
+    assert attempt.agent_cleanup.complete
+    assert result.usage_partial and not result.correction_occurred
+
+
+@pytest.mark.parametrize("offset", [-0.001, 0, 0.001], ids=["before", "at", "after"])
+@pytest.mark.parametrize("newline", [True, False], ids=["jsonl", "buffered-record"])
+def test_adaptive_preserves_incomplete_stdout_at_the_deadline(
+    adaptive_workers, monkeypatch, offset, newline
+):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.good, finish=False)
+    if not newline:
+        guest.scripts[guest.initial.name] = guest.scripts[guest.initial.name].replace(
+            ", flush=True)", ", end='', flush=True)"
+        )
+    chunks = runner.chunks
+
+    def time_stdout_eof(proc, deadline, cancel, **kwargs):
+        with closing(chunks(proc, deadline, cancel, **kwargs)) as stream:
+            for stdout, chunk in stream:
+                if stdout and not chunk:
+                    # The child exited on its own. Move the clock only while the
+                    # runner handles the actual EOF, independent of OS timing.
+                    assert proc.wait(timeout=1) == 0
+                    with monkeypatch.context() as eof:
+                        eof.setattr(time, "monotonic", lambda: deadline + offset)
+                        yield stdout, chunk
+                else:
+                    yield stdout, chunk
+
+    monkeypatch.setattr(runner, "chunks", time_stdout_eof)
+    result = guest.execute()
+    (attempt,) = result.attempts
+    agent = attempt.agent
+    assert agent.returncode == 0
+    assert agent.events.session_id == f"session-{guest.initial.name}"
+    assert agent.events.protocol_error is None and not agent.protocol_complete
+    assert attempt.agent_cleanup.complete
+    assert agent.termination_reason == ("invalid_output" if offset < 0 else "timeout")
+    assert result.status == ("agent_failed" if offset < 0 else "timeout")
+    assert agent.error == "stdout ended without a complete OpenCode session"
+    assert not result.recovery_occurred and result.accepted_artifacts is None
+    assert not guest.creations
+
+
+def test_adaptive_timeout_without_reported_generation_cannot_authorize_correction(
+    adaptive_workers,
+):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.bad, timeout=True, finish=False)
+    result = guest.execute()
+    assert result.status == "attempts_exhausted"
+    assert result.correction_blocked == "insufficient_timeout_evidence"
+    assert result.recovery_occurred and not result.correction_occurred
+    assert result.accepted_artifacts is None
+
+
+def test_adaptive_timeout_with_positive_evidence_can_correct(adaptive_workers):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.bad, timeout=True)
+    result = guest.execute()
+    assert result.status == "functional_checks_passed"
+    assert result.attempts[0].agent.termination_reason == "timeout"
+    assert result.attempts[1].agent.prior_task_generated_tokens == 3
+    assert result.correction_occurred and result.usage_partial
+
+
+def test_adaptive_accepts_latest_snapshot_after_correction_timeout(adaptive_workers):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.bad)
+    guest.script(guest.correction, guest.good, timeout=True, start=guest.bad)
+    result = guest.execute()
+    assert result.status == "recovered_artifacts_passed"
+    initial, correction = result.attempts
+    assert initial.artifact_sha256 != correction.artifact_sha256
+    assert correction.agent.termination_reason == "timeout"
+    assert result.accepted_artifacts.files["inventory.py"] == guest.good
+    assert result.accepted_artifacts.sha256 == correction.artifact_sha256
+
+
+def test_adaptive_timeout_cannot_hide_a_client_failure(adaptive_workers, monkeypatch):
+    guest = adaptive_workers
+    guest.scripts[guest.initial.name] += "\nraise SystemExit(7)"
+    chunks = runner.chunks
+
+    def delayed_completion(proc, deadline, cancel, **kwargs):
+        yield from chunks(proc, deadline, cancel, **kwargs)
+        time.sleep(remaining(deadline, cancel))
+        remaining(deadline, cancel)
+
+    monkeypatch.setattr(runner, "chunks", delayed_completion)
+    result = guest.execute()
+    assert result.status == "timeout"
+    assert result.attempts[0].agent.protocol_complete
+    assert result.attempts[0].agent.returncode == 7
+    assert not result.recovery_occurred and result.accepted_artifacts is None
+
+
+@pytest.mark.parametrize(
+    ("command", "reason"),
+    [
+        (
+            VerificationCommand(
+                ("/usr/local/bin/python3", "-I", "-B", "-c", "raise SystemExit(1)")
+            ),
+            "verification completion could not be confirmed",
+        ),
+        (
+            python_requirement_command("raise RuntimeError('private exception')"),
+            "verification probe raised an exception",
+        ),
+    ],
+)
+def test_adaptive_canonical_operational_failure_does_not_authorize_correction(
+    adaptive_workers, command, reason
+):
+    guest = adaptive_workers
+    result = guest.execute(task=replace(guest.task, verification_commands=(command,)))
+    assert result.status == "verification_error"
+    assert result.attempts[0].canonical[0].execution_outcome == "operational_failure"
+    assert result.recovery_occurred and not result.correction_occurred
+    assert result.accepted_artifacts is None
+    assert result.failure.phase == "verifier_check"
+    assert result.failure.operation == "run canonical check"
+    assert result.failure.category == "VerificationResult"
+    assert result.failure.reason == reason
+    assert result.failure.operation_timeout_seconds == command.timeout_seconds
+
+
+@pytest.mark.parametrize(
+    ("failure", "phase", "operation", "category", "reason"),
+    [
+        (
+            "kit",
+            "verifier_provisioning",
+            "audit offline worker",
+            "PilotFailure",
+            "unexpected built-in kit for offline verifier",
+        ),
+        (
+            "client",
+            "verifier_provisioning",
+            "audit offline worker",
+            "CalledProcessError",
+            "subprocess exited unsuccessfully",
+        ),
+        (
+            "digest",
+            "verifier_staging",
+            "stage files and validate digest",
+            "PilotFailure",
+            "staged artifact and fixture digest does not match",
+        ),
+        (
+            "admission",
+            "verifier_admission",
+            "issue staging admission",
+            "ValueError",
+            "operation inputs or evidence were invalid",
+        ),
+    ],
+)
+def test_adaptive_reports_verifier_failure_without_private_data(
+    adaptive_workers,
+    adaptive_example,
+    monkeypatch,
+    capsys,
+    failure,
+    phase,
+    operation,
+    category,
+    reason,
+):
+    guest = adaptive_workers
+    private = "private verifier diagnostic"
+    if failure == "kit":
+        inspect = guest.sandbox.inspect_sandbox_report
+
+        def unexpected_kit(*args, **kwargs):
+            return {**inspect(*args, **kwargs), "kits": [private]}
+
+        monkeypatch.setattr(guest.sandbox, "inspect_sandbox_report", unexpected_kit)
+    elif failure == "client":
+        monkeypatch.setattr(
+            guest.sandbox,
+            "configure_workload",
+            Mock(
+                side_effect=subprocess.CalledProcessError(
+                    1,
+                    ["sbx", private],
+                    output=private,
+                    stderr=private,
+                )
+            ),
+        )
+    elif failure == "digest":
+        stage = artifact_runtime._stage_artifacts
+
+        def incorrect_digest(*args, **kwargs):
+            guest.options.stage = "digest"
+            return stage(*args, **kwargs)
+
+        monkeypatch.setattr(artifact_runtime, "_stage_artifacts", incorrect_digest)
+    else:
+        guest.issue.side_effect = ValueError(private)
+
+    result = guest.execute()
+    assert result.status == "verification_error" and result.error == reason
+    assert result.recovery_occurred and not result.attempts[0].canonical
+    assert result.lifecycle[-1].resolved and guest.creations[0] not in guest.identity
+    diagnostic = result.failure
+    assert (
+        diagnostic.phase,
+        diagnostic.operation,
+        diagnostic.category,
+        diagnostic.reason,
+    ) == (
+        phase,
+        operation,
+        category,
+        reason,
+    )
+    assert 0 < diagnostic.task_remaining_seconds <= guest.task.task_timeout_seconds
+    if failure == "digest":
+        assert (
+            diagnostic.operation_timeout_seconds
+            == artifact_runtime._stage_command({}).timeout_seconds
+        )
+
+    example, _, _ = adaptive_example
+    example.print_result(result)
+    printed = capsys.readouterr().out
+    assert (
+        f"phase={phase}, operation={operation}, category={category}, reason={reason}"
+        in printed
+    )
+    assert "task_remaining=" in printed
+    assert private not in printed
+    assert "unconfirmed digest" not in printed
+
+
+@pytest.mark.parametrize("scenario", ["missing", "stale", "inconclusive"])
+def test_adaptive_requires_current_definitive_requirements(
+    adaptive_workers, monkeypatch, scenario
+):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.bad)
+    task = guest.task
+    if scenario == "missing":
+        task = replace(task, requirements=())
+    elif scenario == "stale":
+        method = artifact_runtime._PreparedVerifier.verify_requirement
+
+        def stale(*args):
+            return replace(method(*args), artifact_sha256="0" * 64)
+
+        monkeypatch.setattr(
+            artifact_runtime._PreparedVerifier, "verify_requirement", stale
+        )
+    else:
+        task = replace(
+            task,
+            requirements=(
+                replace(
+                    task.requirements[0],
+                    command=python_requirement_command("raise RuntimeError()"),
+                ),
+            ),
+        )
+    result = guest.execute(task=task)
+    assert result.status == (
+        "attempts_exhausted" if scenario == "missing" else "verification_error"
+    )
+    assert result.correction_blocked == "requirement_evidence"
+    assert not result.correction_occurred and result.accepted_artifacts is None
+
+
+@pytest.mark.parametrize("worker_available", [True, False])
+def test_adaptive_honors_worker_availability_and_attempt_cap(
+    adaptive_workers, worker_available
+):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.bad)
+    result = guest.execute(
+        correction_worker=guest.correction if worker_available else None,
+        task=replace(guest.task, max_attempts=1 if worker_available else 2),
+    )
+    assert result.status == "attempts_exhausted"
+    assert result.correction_blocked == (
+        "attempt_limit" if worker_available else "missing_worker"
+    )
+    assert len(guest.creations) == 2
+    assert not result.correction_occurred and result.accepted_artifacts is None
+
+
+@pytest.mark.parametrize(
+    "boundary",
+    ["before_staging", "after_agent"],
+)
+def test_adaptive_cancellation_at_transitions(adaptive_workers, monkeypatch, boundary):
+    guest = adaptive_workers
+    if boundary == "before_staging":
+        guest.cancel.set()
+    else:
+        stop = runner.stop_execution
+
+        def cancel_after_stop(*args, **kwargs):
+            receipt = stop(*args, **kwargs)
+            guest.cancel.set()
+            return receipt
+
+        monkeypatch.setattr(runner, "stop_execution", cancel_after_stop)
+    result = guest.execute()
+    assert result.status == "cancelled" and result.cancelled
+    assert result.accepted_artifacts is None
+    if boundary == "before_staging":
+        assert not guest.launches
+    else:
+        assert not result.recovery_occurred
+
+
+@pytest.mark.parametrize("check", ["canonical", "requirement"])
+@pytest.mark.parametrize(
+    "operational_failure", [False, True], ids=["completed-probe", "failed-probe"]
+)
+@pytest.mark.parametrize(
+    ("status", "category", "reason"),
+    [
+        ("cancelled", "Cancelled", "cancellation requested"),
+        ("timeout", "DeadlineExpired", "operation deadline expired"),
+    ],
+)
+def test_adaptive_reports_interruption_after_verifier_removal(
+    adaptive_workers, monkeypatch, check, operational_failure, status, category, reason
+):
+    guest = adaptive_workers
+    task = guest.task
+    before_correction = check == "requirement"
+    if before_correction:
+        guest.script(guest.initial, guest.bad)
+    if operational_failure:
+        command = python_requirement_command("raise RuntimeError('private exception')")
+        if before_correction:
+            (requirement,) = task.requirements
+            task = replace(task, requirements=(replace(requirement, command=command),))
+        else:
+            task = replace(
+                task, verification_commands=(task.verification_commands[0], command)
+            )
+    verifier_count = 3 if before_correction else 2
+    dispose = artifact_runtime._dispose
+
+    with monkeypatch.context() as boundary:
+
+        def interrupt_after_dispose(*args):
+            dispose(*args)
+            if len(guest.creations) == verifier_count:
+                if status == "cancelled":
+                    guest.cancel.set()
+                else:
+                    expired = time.monotonic() + guest.task.task_timeout_seconds
+                    boundary.setattr(time, "monotonic", lambda: expired)
+
+        boundary.setattr(artifact_runtime, "_dispose", interrupt_after_dispose)
+        result = guest.execute(task=task)
+
+    assert result.status == status
+    assert result.cancelled is (status == "cancelled")
+    assert result.accepted_artifacts is None and not result.correction_occurred
+    (attempt,) = result.attempts
+    assert len(attempt.canonical) == 2
+    assert len(attempt.requirements) == int(before_correction)
+    probe = attempt.requirements[-1] if before_correction else attempt.canonical[-1]
+    if operational_failure:
+        assert probe.status == probe.execution_outcome == "operational_failure"
+    else:
+        assert probe.status == ("mismatch" if before_correction else "passed")
+    assert len(guest.creations) == verifier_count
+    assert all(worker not in guest.identity for worker in guest.creations)
+    assert all(entry.resolved for entry in result.lifecycle)
+    assert result.failure.phase == "verifier_cleanup"
+    assert result.failure.operation == "check after verifier removal"
+    assert result.failure.category == category
+    assert result.failure.reason == reason
+    assert result.failure.operation_timeout_seconds is None
+    if status == "timeout":
+        assert result.failure.task_remaining_seconds == 0
+
+
+def test_adaptive_task_deadline_includes_verifier_provisioning(
+    adaptive_workers, monkeypatch
+):
+    guest = adaptive_workers
+    provision = guest.sandbox.provision
+
+    def exhausted_at_provision(deadline, *args, **kwargs):
+        assert deadline < time.monotonic() + 2
+        time.sleep(max(0, deadline - time.monotonic()))
+        return provision(deadline, *args, **kwargs)
+
+    monkeypatch.setattr(guest.sandbox, "provision", exhausted_at_provision)
+    result = guest.execute(task=replace(guest.task, task_timeout_seconds=1.5))
+    assert result.status == "timeout"
+    assert result.failure.phase == "verifier_provisioning"
+    assert result.failure.category == "DeadlineExpired"
+    assert result.failure.task_remaining_seconds == 0
+    assert result.recovery_occurred and result.accepted_artifacts is None
+    assert not guest.creations
+
+
+@pytest.mark.parametrize("limit", [3, 5, 6])
+def test_adaptive_shares_task_generation_and_accepts_exact_terminal_limit(
+    adaptive_workers, limit
+):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.bad)
+    config = runner.RunnerConfig(
+        budgets=executor.BudgetLimits(max_task_generated_tokens=limit)
+    )
+    result = guest.execute(config=config)
+    assert result.status == (
+        "functional_checks_passed" if limit == 6 else "budget_exhausted"
+    )
+    assert result.correction_occurred is (limit > 3)
+    assert result.budget_usage.generated_tokens == (6 if limit > 3 else 3)
+    assert (result.accepted_artifacts is not None) is (limit == 6)
+    if limit < 6:
+        assert result.exhausted_budget.budget_type == "max_task_generated_tokens"
+    if limit == 5:
+        assert (
+            not result.attempts[1].canonical
+            and result.attempts[1].artifact_sha256 is None
+        )
+
+
+@pytest.mark.parametrize("failure", ["agent", "recovery", "disposal"])
+def test_adaptive_incomplete_lifecycle_blocks_progress(
+    adaptive_workers, benchmark_modules, failure
+):
+    guest = adaptive_workers
+    _, output, _, _ = benchmark_modules
+    if failure == "disposal":
+        guest.options.removal = "error"
+    else:
+        guest.options.failed_receipt = failure
+    result = guest.execute()
+    assert result.status == "cleanup_failed"
+    assert result.accepted_artifacts is None and not result.correction_occurred
+    assert not result.lifecycle[-1].resolved and result.lifecycle[-1].issues
+    assert result.recovery_occurred is (failure == "disposal")
+    assert len(guest.creations) == (1 if failure == "disposal" else 0)
+    if failure == "disposal":
+        assert guest.creations[0] in guest.identity
+    # The task cannot bypass the shared journal's unresolved operation on reentry.
+    launches = list(guest.launches)
+    guest.client.reset_mock()
+    with output.benchmark_lock(resolving=True) as journal:
+        records = {
+            name: journal.read(name) for name in journal.names() if name != "lock"
+        }
+    blocked = guest.execute()
+    assert blocked.status == "admission_failed"
+    assert blocked.failure.phase == "journal_gate"
+    assert blocked.failure.operation == "check lifecycle journal"
+    assert blocked.failure.category == "PilotFailure"
+    assert blocked.failure.reason == "lifecycle journal continuation blocked"
+    assert blocked.error == blocked.failure.reason
+    assert not blocked.attempts and not blocked.lifecycle
+    assert guest.launches == launches
+    guest.client.assert_not_called()
+    with (
+        pytest.raises(
+            guest.sandbox.PilotFailure, match="unresolved benchmark operation"
+        ),
+        output.benchmark_lock(),
+    ):
+        pytest.fail("unresolved cleanup permitted continuation")
+    with output.benchmark_lock(resolving=True) as journal:
+        assert {
+            name: journal.read(name) for name in journal.names() if name != "lock"
+        } == records
+
+
+def test_adaptive_rejects_repeated_session_even_on_distinct_workers(adaptive_workers):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.bad, session="repeated")
+    guest.script(guest.correction, guest.good, start=guest.bad, session="repeated")
+    result = guest.execute()
+    assert result.status == "agent_failed"
+    assert result.correction_occurred and result.artifact_sha256 is None
+    assert result.accepted_artifacts is None
+    assert "fresh session" in result.error
+
+
+def test_adaptive_rejects_same_worker_id_without_touching_sandbox(adaptive_workers):
+    guest = adaptive_workers
+    with pytest.raises(ValueError, match="distinct"):
+        guest.execute(correction_worker=replace(guest.correction, sandbox_id=WORKER_ID))
+    guest.client.assert_not_called()
+
+
+def test_adaptive_preserves_unknown_generation_and_refuses_recovery(adaptive_workers):
+    guest = adaptive_workers
+    guest.scripts[guest.initial.name] = guest.scripts[guest.initial.name].replace(
+        '"reasoning": 1, ', ""
+    )
+    result = guest.execute()
+    assert result.status == "budget_unavailable"
+    assert result.tokens.reasoning is None and result.observed_tokens.output == 2
+    assert result.budget_usage.generated_tokens is None and result.usage_partial
+    assert not result.recovery_occurred and result.accepted_artifacts is None
+    assert len(result.lifecycle) == 1 and result.lifecycle[0].resolved
+
+
+def test_adaptive_requires_safe_staging_before_configured_launch(adaptive_workers):
+    guest = adaptive_workers
+    guest.agent_dir.mkdir()
+    (guest.agent_dir / "inventory.py").write_bytes(b"existing workspace")
+    result = guest.execute()
+    assert result.status == "staging_failed"
+    assert guest.launches == [("stage", guest.initial.name)]
+    assert result.attempts[0].starter_cleanup.complete
+    assert result.attempts[0].agent is None
+
+
+def test_legacy_task_executes_in_place_without_adaptive_operations(adaptive_workers):
+    guest = adaptive_workers
+    guest.agent_dir.mkdir()
+    for name, raw in guest.starters.items():
+        (guest.agent_dir / name).write_bytes(raw)
+    command = python_requirement_command("assert True")
+    task = replace(guest.task, verification_commands=(command,))
+    result = executor.TaskExecutor(
+        runner.RunnerConfig(
+            sandbox=guest.initial.name,
+            sandbox_id=guest.initial.sandbox_id,
+            workdir=artifact_runtime._CASE,
+        )
+    ).execute(task)
+    assert result.status == "functional_checks_passed"
+    assert result.attempts[0].agent.sandbox_stop == "not_requested"
+    assert result.attempts[0].verification[0].sandbox_stop == "not_requested"
+    assert guest.launches == [
+        ("legacy-agent", guest.initial.name),
+        ("verification", guest.initial.name),
+    ]
+    assert not guest.creations
+
+
+@pytest.fixture
+def adaptive_example(benchmark_modules, monkeypatch):
+    example_path = RESULTS.parent / "examples" / "adaptive_ornith.py"
+    spec = importlib.util.spec_from_file_location("adaptive_ornith", example_path)
+    example = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(example)
+    _, output, _, _ = benchmark_modules
+    execute = Mock(
+        return_value=executor.AdaptiveResult("example", runner.BudgetLimits())
+    )
+    monkeypatch.setattr(
+        example, "TaskExecutor", Mock(return_value=Mock(execute_adaptive=execute))
+    )
+    return example, output, execute
+
+
+def script_example_provisioning(monkeypatch, sandbox, failure=None, identified=True):
+    def provision(deadline, workers, role, network):
+        name = f"example-{role}"
+        state = {"role": role}
+        sandbox.reserve_worker(name, workers, state, expected_image=sandbox.IMAGE)
+        state["creation_attempted"] = True
+        if role == "initial" or identified:
+            state["sandbox_id"] = WORKER_ID if role == "initial" else OTHER_ID
+            sandbox.enroll(name, state, phase="identified")
+        else:
+            state["creation_unconfirmed"] = "synthetic ambiguous creation"
+        if role == "correction" and failure is not None:
+            raise failure
+        return name
+
+    def stop(name, workers):
+        assert workers[name]["sandbox_id"] in (WORKER_ID, OTHER_ID)
+        workers[name]["final_state"] = "stopped"
+
+    monkeypatch.setattr(sandbox, "check_daemon", Mock())
+    monkeypatch.setattr(sandbox, "offline_create_args", Mock())
+    monkeypatch.setattr(sandbox, "provision", provision)
+    monkeypatch.setattr(sandbox, "stop", stop)
+
+
+@pytest.mark.parametrize(
+    ("failure", "identified"),
+    [
+        (None, True),
+        (lifecycle.PilotFailure("synthetic ambiguous creation"), False),
+        (OSError("synthetic configuration failure"), True),
+        (KeyboardInterrupt(), True),
+    ],
+    ids=["success", "partial", "oserror", "interrupt"],
+)
+def test_adaptive_example_reports_provisioning_journal_and_recorded_workers(
+    adaptive_example, monkeypatch, capsys, failure, identified
+):
+    example, output, execute = adaptive_example
+    script_example_provisioning(monkeypatch, example.sandbox, failure, identified)
+    if failure is None:
+        execute.return_value.accepted_artifacts = artifact_runtime.ArtifactSnapshot(
+            {"calculator.py": b"synthetic"}
+        )
+        execute.return_value.status = "functional_checks_passed"
+        assert example.main() == 0
+        execute.assert_called_once()
+    else:
+        with pytest.raises(type(failure)) as caught:
+            example.main()
+        assert caught.value is failure
+        execute.assert_not_called()
+
+    with output.benchmark_lock(resolving=True) as journal:
+        (entry,) = [name for name in journal.names() if name.endswith(".finish.json")]
+        record = journal.read_json(entry)
+    assert record["outcome"] == (
+        "returned" if failure is None else type(failure).__name__
+    )
+    assert record["workers"]["example-initial"]["sandbox_id"] == WORKER_ID
+    assert record["workers"]["example-correction"].get("sandbox_id") == (
+        OTHER_ID if identified else None
+    )
+
+    printed = capsys.readouterr().out
+    if identified:
+        assert f"example-correction, ID {OTHER_ID}, state stopped" in printed
+    else:
+        assert "example-correction, ID unavailable" in printed
+        assert "example-correction, ID unavailable, state unavailable" in printed
+    assert f"Provisioning journal {entry.removesuffix('.finish.json')}" in printed
+    assert f"example-initial, ID {WORKER_ID}, state stopped" in printed
+    assert "state removed" not in printed
+
+
+def test_adaptive_example_provisions_both_agents(
+    adaptive_example, artifact_workers, monkeypatch, capsys
+):
+    example, output, _ = adaptive_example
+    guest = artifact_workers
+    monkeypatch.setattr(guest.sandbox, "configure_workload", Mock())
+
+    workers = example.provision_agents()
+    assert [worker.name for worker in workers] == guest.creations
+    printed = capsys.readouterr().out
+    with output.benchmark_lock() as journal:
+        ((prefix, names),) = lifecycle.journal_operations(journal).items()
+        terminal, reservations, _, completion = lifecycle.operation_records(
+            journal, prefix, names
+        )
+    assert terminal["outcome"] == "returned" and not terminal["issues"]
+    assert completion == "stopped" and len(terminal["reservations"]) == 6
+    assert f"Provisioning journal {prefix}" in printed
+    for worker in workers:
+        assert reservations[worker.name] == (worker.image_digest, worker.sandbox_id)
+        assert guest.identity[worker.name] == worker.sandbox_id
+        assert f"{worker.name}, ID {worker.sandbox_id}, state stopped" in printed
+
+
+@pytest.mark.parametrize("phase", ["provision", "identified"])
+@pytest.mark.parametrize("error", [OSError, KeyboardInterrupt])
+def test_adaptive_example_reconciles_interrupted_enrollment(
+    adaptive_example, artifact_workers, monkeypatch, capsys, phase, error
+):
+    example, output, execute = adaptive_example
+    guest = artifact_workers
+    configure = Mock()
+    monkeypatch.setattr(guest.sandbox, "configure_workload", configure)
+    failure = error("synthetic enrollment interruption")
+    publish = output.OutputDirectory.publish_json
+    interrupted = {}
+
+    def interrupt_after_publication(journal, name, data):
+        publish(journal, name, data)
+        if (
+            not interrupted
+            and data.get("phase") == phase
+            and data["worker"].startswith("orn-adapt-correction-")
+        ):
+            interrupted.update(data)
+            raise failure
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            output.OutputDirectory, "publish_json", interrupt_after_publication
+        )
+        with pytest.raises(error) as caught:
+            example.main()
+    assert caught.value is failure
+    execute.assert_not_called()
+    configure.assert_called_once()
+
+    initial = guest.creations[0]
+    correction = interrupted["worker"]
+    worker_id = interrupted["sandbox_id"]
+    assert guest.creations == ([initial, correction] if worker_id else [initial])
+    printed = capsys.readouterr().out
+    with output.benchmark_lock(resolving=True) as journal:
+        ((prefix, names),) = lifecycle.journal_operations(journal).items()
+        finish = f"{prefix}.finish.json"
+        terminal = journal.read_json(finish)
+        reservations = sorted(name for name in names if ".worker-" in name)
+        originals = {name: journal.read(name) for name in names}
+
+    assert f"Provisioning journal {prefix}" in printed
+    assert f"{initial}, ID {guest.identity[initial]}, state stopped" in printed
+    assert (
+        f"{correction}, ID {worker_id or 'unavailable'}, "
+        f"state {'stopped' if worker_id else 'unavailable'}"
+    ) in printed
+
+    # Admission and the resolver must use the persisted set, even if a worker
+    # has been removed. Valid evidence can then resolve the same journal.
+    resolver = prepare_operation_resolution(monkeypatch, prefix)
+    guest.identity[correction] = OTHER_ID
+    with pytest.raises(guest.sandbox.PilotFailure, match="unconfirmed identity"):
+        resolver.main()
+    if worker_id is None:
+        del guest.identity[correction]
+    else:
+        guest.identity[correction] = worker_id
+
+    guest.client.reset_mock()
+    with pytest.raises(
+        guest.sandbox.PilotFailure, match="unresolved benchmark operation"
+    ):
+        example.provision_agents()
+    guest.client.assert_not_called()
+
+    assert terminal["outcome"] == error.__name__
+    assert any(
+        f"{phase} enrollment interrupted" in issue for issue in terminal["issues"]
+    )
+    assert terminal["reservations"] == reservations
+    assert terminal["workers"].keys() == {initial, correction}
+    assert terminal["workers"][correction].get("sandbox_id") == worker_id
+    assert terminal["workers"][correction].get("final_state") == (
+        "stopped" if worker_id else None
+    )
+    resolver.main()
+    with output.benchmark_lock() as journal:
+        assert all(journal.read(name) == raw for name, raw in originals.items())
+        assert journal.exists(f"{prefix}.resolution.json")
+    new_workers = example.provision_agents()
+    assert {initial, correction}.isdisjoint(worker.name for worker in new_workers)
+
+
+def test_interrupted_enrollment_restores_durable_identity_without_cleanup_evidence(
+    benchmark_modules, monkeypatch
+):
+    _, output, sandbox, _ = benchmark_modules
+    publish = output.OutputDirectory.publish_json
+    failure = KeyboardInterrupt("synthetic enrollment interruption")
+    worker = "pending-worker"
+
+    def interrupt_identity(journal, name, data):
+        publish(journal, name, data)
+        if data.get("phase") == "identified":
+            raise failure
+
+    monkeypatch.setattr(output.OutputDirectory, "publish_json", interrupt_identity)
+    state = {"expected_image": sandbox.IMAGE}
+    with (
+        pytest.raises(KeyboardInterrupt) as caught,
+        lifecycle.operation("create worker"),
+    ):
+        lifecycle.enroll(worker, state, phase="create")
+        lifecycle.enroll(worker, {**state, "sandbox_id": WORKER_ID}, phase="identified")
+    assert caught.value is failure
+    with output.benchmark_lock(resolving=True) as journal:
+        ((prefix, names),) = lifecycle.journal_operations(journal).items()
+        terminal, reservations, _, _ = lifecycle.operation_records(
+            journal, prefix, names
+        )
+    assert reservations == {worker: (sandbox.IMAGE, WORKER_ID)}
+    assert terminal["workers"][worker] == {
+        "expected_image": sandbox.IMAGE,
+        "sandbox_id": WORKER_ID,
+    }
+
+
+@pytest.mark.parametrize("published", [False, True], ids=["unpublished", "unreadable"])
+def test_adaptive_example_fails_closed_when_enrollment_cannot_be_confirmed(
+    adaptive_example, artifact_workers, monkeypatch, capsys, published
+):
+    example, output, _ = adaptive_example
+    guest = artifact_workers
+    monkeypatch.setattr(guest.sandbox, "configure_workload", Mock())
+    failure = OSError("synthetic enrollment error")
+    publish = output.OutputDirectory.publish_json
+    read_json = output.OutputDirectory.read_json
+    interrupted = {}
+
+    def interrupt_publication(journal, name, data):
+        if data.get("phase") == "provision" and data["worker"].startswith(
+            "orn-adapt-correction-"
+        ):
+            interrupted.update(worker=data["worker"], name=name)
+            if published:
+                publish(journal, name, data)
+            raise failure
+        publish(journal, name, data)
+
+    def read_reservation(journal, name, *args):
+        if name == interrupted.get("name"):
+            raise OSError("synthetic journal read error")
+        return read_json(journal, name, *args)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(output.OutputDirectory, "publish_json", interrupt_publication)
+        if published:
+            patch.setattr(output.OutputDirectory, "read_json", read_reservation)
+        with pytest.raises(OSError) as caught:
+            example.provision_agents()
+    assert caught.value is failure
+    with output.benchmark_lock(resolving=True) as journal:
+        ((prefix, names),) = lifecycle.journal_operations(journal).items()
+        terminal, reservations, _, _ = lifecycle.operation_records(
+            journal, prefix, names
+        )
+    printed = capsys.readouterr().out
+    assert f"Provisioning journal {prefix}" in printed
+    if published:
+        assert terminal is None
+        assert reservations[interrupted["worker"]] == (guest.sandbox.IMAGE, None)
+        assert any("finalization incomplete" in note for note in failure.__notes__)
+    else:
+        assert terminal["outcome"] == "OSError"
+        assert reservations.keys() == set(guest.creations)
+        assert interrupted["worker"] not in printed
+    with pytest.raises(
+        guest.sandbox.PilotFailure, match="unresolved benchmark operation"
+    ):
+        example.provision_agents()
+    prepare_operation_resolution(monkeypatch, prefix).main()
+    with output.benchmark_lock() as journal:
+        assert journal.exists(f"{prefix}.resolution.json")
+
+
+def test_adaptive_example_keeps_provisioning_error_if_reporting_fails(
+    adaptive_example, monkeypatch
+):
+    example, _, execute = adaptive_example
+    failure = OSError("synthetic provisioning error")
+    script_example_provisioning(monkeypatch, example.sandbox, failure)
+    monkeypatch.setattr(
+        example,
+        "print_workers",
+        Mock(side_effect=BrokenPipeError("synthetic output error")),
+    )
+    with pytest.raises(OSError) as caught:
+        example.main()
+    assert caught.value is failure
+    assert any(
+        "provisioning diagnostics interrupted" in note for note in failure.__notes__
+    )
+    execute.assert_not_called()
+
+
+@pytest.mark.parametrize("error", [OSError, KeyboardInterrupt])
+def test_adaptive_example_keeps_provisioning_error_with_closed_stdout(
+    adaptive_example, monkeypatch, error
+):
+    example, output, execute = adaptive_example
+    failure = error("synthetic provisioning error")
+    failure.add_note("synthetic provisioning evidence")
+    script_example_provisioning(monkeypatch, example.sandbox, failure)
+
+    stdout = StringIO()
+    stdout.close()
+    with monkeypatch.context() as patch:
+        patch.setattr(sys, "stdout", stdout)
+        with pytest.raises(error) as caught:
+            example.main()
+
+    assert caught.value is failure
+    assert "provisioning diagnostics interrupted: ValueError" in failure.__notes__
+    execute.assert_not_called()
+    with output.benchmark_lock(resolving=True) as journal:
+        ((prefix, names),) = lifecycle.journal_operations(journal).items()
+        terminal, reservations, _, _ = lifecycle.operation_records(
+            journal, prefix, names
+        )
+    assert terminal["outcome"] == error.__name__
+    assert terminal["issues"] == ["synthetic provisioning evidence"]
+    assert reservations == {
+        "example-initial": (example.sandbox.IMAGE, WORKER_ID),
+        "example-correction": (example.sandbox.IMAGE, OTHER_ID),
+    }
+
+
+def test_adaptive_example_identifies_canonical_probe_exception(
+    adaptive_workers, adaptive_example, monkeypatch, capsys
+):
+    guest = adaptive_workers
+    example, _, execute = adaptive_example
+    command = python_requirement_command(
+        "raise RuntimeError('private probe exception')"
+    )
+    execute.return_value = guest.execute(
+        task=replace(guest.task, verification_commands=(command,))
+    )
+    result = execute.return_value
+    (attempt,) = result.attempts
+    (check,) = attempt.canonical
+    assert result.status == "verification_error" and check.completion == "exception"
+    assert "private probe exception" in check.operation.stderr
+    script_example_provisioning(monkeypatch, example.sandbox)
+    assert example.main() == 1
+    printed = capsys.readouterr().out
+    assert "Outcome verification_error" in printed
+    assert "canonical check 1" in printed
+    assert "execution=operational_failure" in printed
+    assert f"operation=mismatch, returncode={check.operation.returncode}" in printed
+    assert "completion=exception" in printed
+    assert f"artifact={check.artifact_sha256}" in printed
+    assert f"worker_id={check.operation.sandbox_id}, cleanup=confirmed" in printed
+    disposal = result.lifecycle[-1]
+    assert disposal.worker_completion == "removed" and disposal.resolved
+    assert f"Journal {disposal.journal_id}" in printed
+    assert "required_state=removed, resolved=True" in printed
+    assert f"ID {check.operation.sandbox_id}, state removed" in printed
+    assert "verification_level=shared_sandbox, independently_verified=False" in printed
+    assert "private probe exception" not in printed
+    assert "requirement:exception" not in printed

@@ -47,6 +47,12 @@ def _read_cli(
         stderr=subprocess.PIPE,
     )
     output = bytearray()
+    interruption = None
+
+    def mark_interrupt(exc: KeyboardInterrupt) -> None:
+        nonlocal interruption
+        interruption = exc
+
     try:
         with closing(chunks(proc, deadline, cancel)) as stream:
             for stdout, chunk in stream:
@@ -57,16 +63,22 @@ def _read_cli(
         if proc.returncode != 0:
             raise PreflightError(f"sbx {args[0]} exited {proc.returncode}")
     except BaseException as exc:
-        errors = kill_and_reap(proc, "inspection") if proc.returncode is None else []
-        errors.extend(close_pipes(proc))
+        errors = (
+            kill_and_reap(proc, "inspection", mark_interrupt)
+            if proc.returncode is None
+            else []
+        )
+        errors.extend(close_pipes(proc, mark_interrupt))
         if errors:
             exc.add_note("; ".join(errors))
+        if interruption is not None and not isinstance(exc, KeyboardInterrupt):
+            raise exc from interruption
         raise
-    close_errors = close_pipes(proc)
+    close_errors = close_pipes(proc, mark_interrupt)
     if close_errors:
         exc = PreflightError("failed to close inspection pipes")
         exc.add_note("; ".join(close_errors))
-        raise exc
+        raise exc from interruption
     return bytes(output)
 
 
@@ -139,7 +151,9 @@ def check_daemon_environment() -> None:
         )
 
 
-def inventory_identity(raw: bytes, name: str) -> str | None:
+def inventory_identity(
+    raw: bytes, name: str, *, expected_id: str | None = None
+) -> str | None:
     try:
         report = json_value(raw)
     except (ValueError, RecursionError) as exc:
@@ -163,7 +177,10 @@ def inventory_identity(raw: bytes, name: str) -> str | None:
             raise PreflightError("ambiguous sandbox inventory")
         names[worker] = worker_id
         ids.add(worker_id)
-    return names.get(name)
+    current_id = names.get(name)
+    if expected_id is not None and expected_id in ids and current_id != expected_id:
+        raise PreflightError("sandbox ID appears under a different inventory name")
+    return current_id
 
 
 def _check_cli_version(

@@ -44,9 +44,11 @@ uv run --locked python benchmark-results/resolve_operation.py operation-<id>.sta
   --creation-settled --clients-and-readers-cleaned --note "Record the evidence you verified"
 ```
 
-The resolver is read-only against the daemon. A surviving worker must match its
-recorded ID and pinned image and have zero sessions in the stopped state. If
-identity cannot be established, the operator must investigate before proceeding.
+The resolver is read-only against the daemon. A surviving benchmark worker must
+match its recorded ID and pinned image and have zero sessions in the stopped
+state. Runtime verifier reservations require removal. The resolver confirms
+that neither the reserved name nor its recorded ID appears in inventory.
+If identity cannot be established, the operator must investigate before proceeding.
 The resolution is bound to the exact journal records and keeps the originals.
 Structurally damaged journals are unsupported. Missing reservations and
 conflicting worker identities block resolution and further benchmark execution

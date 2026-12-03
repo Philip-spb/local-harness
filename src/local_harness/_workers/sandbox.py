@@ -2,7 +2,6 @@
 
 import os
 import pwd
-import re
 import subprocess
 import time
 import uuid
@@ -11,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from threading import Event
 
+from local_harness._diagnostics import _diagnose
 from local_harness.json_data import json_object, json_value
 from local_harness.preflight import (
     MAX_REPORT,
@@ -30,10 +30,15 @@ from local_harness.process import (
     kill_and_reap,
     remaining,
 )
+from local_harness.sandbox import (
+    SandboxIdentityError,
+    parse_identity_report,
+    sandbox_stop_confirmed,
+)
 
 from .lifecycle import (
     ACTIVE,
-    PilotFailure,  # noqa: F401 - shared public exception
+    PilotFailure,
     cleanup_confirmed,  # noqa: F401 - shared public check
     enroll,
     note_issue,
@@ -52,8 +57,7 @@ HTTP = (
     ("POST", "/api/show"),
     ("POST", "/v1/chat/completions"),
 )
-KIT = Path(__file__).resolve().parents[2] / "kits" / "opencode"
-IMAGE_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+KIT = Path(__file__).resolve().parents[3] / "kits" / "opencode"
 
 
 class MalformedInventory(PreflightError):
@@ -135,8 +139,10 @@ def check_daemon(deadline, cancel=CANCEL):
         raise PreflightError("unsupported or unavailable local sandbox daemon")
 
 
-def check_global_credentials(deadline):
-    inventory = json_object(sbx(deadline, "secret", "ls", "--json", "--global"))
+def check_global_credentials(deadline, *, cancel=CANCEL):
+    inventory = json_object(
+        sbx(deadline, "secret", "ls", "--json", "--global", cancel=cancel)
+    )
     require(
         inventory
         == {
@@ -150,16 +156,32 @@ def check_global_credentials(deadline):
     )
 
 
-def offline_create_args(deadline):
+def offline_create_args(deadline, *, cancel=CANCEL):
     shortcut = json_object(
-        sbx(deadline, "settings", "get", "kit.shortcuts.opencode", "--json")
+        sbx(
+            deadline,
+            "settings",
+            "get",
+            "kit.shortcuts.opencode",
+            "--json",
+            cancel=cancel,
+        )
     )
     require(
         shortcut.get("key") == "kit.shortcuts.opencode" and shortcut.get("value") == "",
         "custom OpenCode kit shortcut",
     )
     images = json_value(
-        sbx(deadline, "template", "ls", "--all", "--digests", "--no-trunc", "--json")
+        sbx(
+            deadline,
+            "template",
+            "ls",
+            "--all",
+            "--digests",
+            "--no-trunc",
+            "--json",
+            cancel=cancel,
+        )
     )
     require(
         isinstance(images, list)
@@ -184,15 +206,15 @@ def offline_create_args(deadline):
         OFFLINE_TEMPLATE,
         "--deny-network",
         "**",
-        "opencode",
+        BUILTIN_KIT,  # The daemon's floating "opencode" alias can change.
     )
 
 
-def inventory_id(deadline, name, cancel=CANCEL):
+def inventory_id(deadline, name, cancel=CANCEL, *, expected_id: str | None = None):
     require(SANDBOX_NAME.fullmatch(name) is not None, "invalid sandbox name")
     raw = sbx(deadline, "ls", "--json", cancel=cancel)
     try:
-        return inventory_identity(raw, name)
+        return inventory_identity(raw, name, expected_id=expected_id)
     except PreflightError as exc:
         raise MalformedInventory(str(exc)) from exc
 
@@ -207,21 +229,12 @@ def inspect_identity(deadline, worker, worker_id, *, cancel=CANCEL):
         "sandbox identity no longer matches",
     )
     try:
-        report = json_object(sbx(deadline, "inspect", worker, "--json", cancel=cancel))
+        raw = sbx(deadline, "inspect", worker, "--json", cancel=cancel)
+        return parse_identity_report(raw, worker, worker_id)
+    except SandboxIdentityError as exc:
+        raise PilotFailure(str(exc)) from exc
     except (ValueError, RecursionError) as exc:
         raise PreflightError("malformed benchmark sandbox inspection") from exc
-    require(
-        report.get("name") == worker
-        and report.get("id") == worker_id
-        and report.get("daemon_version") == VERSION
-        and report.get("state") in ("running", "stopped")
-        and type(report.get("sessions")) is int
-        and report["sessions"] >= 0
-        and isinstance(report.get("image_digest"), str)
-        and IMAGE_DIGEST.fullmatch(report["image_digest"]) is not None,
-        "sandbox identity or state could not be confirmed",
-    )
-    return report
 
 
 def strings(value):
@@ -423,10 +436,7 @@ def stop(worker, workers):
             sbx(deadline, "stop", worker, cancel=None)
             report = inspect_identity(deadline, worker, worker_id, cancel=None)
         require(
-            report["state"] == "stopped"
-            and (expected_image is None or report["image_digest"] == expected_image)
-            and type(report.get("sessions")) is int
-            and report["sessions"] == 0,
+            sandbox_stop_confirmed(report, worker_id, expected_image=expected_image),
             "sandbox stop not confirmed",
         )
     except (Exception, KeyboardInterrupt) as exc:
@@ -578,7 +588,7 @@ def reserve_worker(worker, workers, state, *, expected_image):
     workers[worker] = state
 
 
-def provision(deadline, workers, role, network):
+def provision(deadline, workers, role, network, *, cancel=CANCEL):
     worker = f"orn-adapt-{role}-{uuid.uuid4().hex}"
     state = {
         "role": role,
@@ -586,11 +596,15 @@ def provision(deadline, workers, role, network):
         "offline_template": not network,
     }
     reserve_worker(worker, workers, state, expected_image=IMAGE)
-    check_daemon(deadline)
-    audit(deadline, None, ())
-    check_global_credentials(deadline)
-    image_args = (str(KIT),) if network else offline_create_args(deadline)
-    with track_creation(deadline, worker, workers, state, expected_image=IMAGE):
+    check_daemon(deadline, cancel)
+    audit(deadline, None, (), cancel=cancel)
+    check_global_credentials(deadline, cancel=cancel)
+    image_args = (
+        (str(KIT),) if network else offline_create_args(deadline, cancel=cancel)
+    )
+    with track_creation(
+        deadline, worker, workers, state, expected_image=IMAGE, cancel=cancel
+    ):
         sbx(
             deadline,
             "create",
@@ -607,9 +621,14 @@ def provision(deadline, workers, role, network):
             *image_args,
             timeout=120,
             builder=network,
+            cancel=cancel,
         )
     try:
-        configure_workload(deadline, worker, state)
+        if network:
+            configure_workload(deadline, worker, state, cancel=cancel)
+        else:
+            with _diagnose("verifier_provisioning", "audit offline worker", deadline):
+                configure_workload(deadline, worker, state, cancel=cancel)
     except BaseException as exc:
         try:
             stop(worker, workers)
@@ -619,18 +638,18 @@ def provision(deadline, workers, role, network):
     return worker
 
 
-def configure_workload(deadline, worker, state):
+def configure_workload(deadline, worker, state, *, cancel=CANCEL):
     report = checked_workload(
-        deadline, worker, {**state, "network": False}, provisioning=True
+        deadline, worker, {**state, "network": False}, provisioning=True, cancel=cancel
     )
     if "mcp_mode" not in report or "mcp_servers" not in report:
         # Provisioning can initialize the runtime report with a fixed no-op
         # only after the saved static-empty MCP spec and deny policy pass.
-        sbx(deadline, "exec", "--no-progress", worker, "--", "/bin/true")
-        checked_workload(deadline, worker, {**state, "network": False})
+        sbx(deadline, "exec", "--no-progress", worker, "--", "/bin/true", cancel=cancel)
+        checked_workload(deadline, worker, {**state, "network": False}, cancel=cancel)
     if state["network"]:
         for method, path in HTTP:
-            inspect_identity(deadline, worker, state["sandbox_id"])
+            inspect_identity(deadline, worker, state["sandbox_id"], cancel=cancel)
             sbx(
                 deadline,
                 "policy",
@@ -643,5 +662,6 @@ def configure_workload(deadline, worker, state):
                 "--path",
                 path,
                 "localhost:11434",
+                cancel=cancel,
             )
-    return checked_workload(deadline, worker, state)
+    return checked_workload(deadline, worker, state, cancel=cancel)
