@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 from contextlib import closing, nullcontext
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import datetime
 from io import StringIO
 from pathlib import Path
@@ -23,6 +23,7 @@ import pytest
 
 from local_harness import (
     artifact_runtime,
+    cli,
     executor,
     runner,
     runtime_settings,
@@ -40,6 +41,8 @@ from local_harness.process import (
 from local_harness.requirements import RequirementVerifier, python_requirement_command
 from local_harness.runner import RunResult
 from local_harness.task import (
+    MAX_ARGV_BYTES,
+    MAX_TASK_BYTES,
     RequirementDefinition,
     TaskDefinition,
     VerificationCommand,
@@ -3443,6 +3446,533 @@ def adaptive_workers(artifact_workers):
     script(guest.initial, guest.good)
     script(guest.correction, guest.good, start=guest.bad)
     return guest
+
+
+@pytest.fixture
+def adaptive_cli(adaptive_workers, tmp_path, monkeypatch, capsys):
+    guest = adaptive_workers
+    task_path = tmp_path / "adaptive-task.json"
+    inputs = []
+    for flag, files in (
+        ("--starter", guest.starters),
+        ("--verifier-fixture", guest.fixtures),
+    ):
+        for name, raw in files.items():
+            path = tmp_path / name
+            path.write_bytes(raw)
+            inputs.extend((flag, name, str(path)))
+
+    def invoke(
+        *extra,
+        task=guest.task,
+        correction=False,
+        initial_id=guest.initial.sandbox_id,
+        correction_id=guest.correction.sandbox_id,
+    ):
+        if isinstance(task, Path):
+            source = task
+        else:
+            task_path.write_text(json.dumps(asdict(task)), encoding="utf-8")
+            source = task_path
+        args = [
+            "local-harness",
+            "--adaptive",
+            "--task",
+            str(source),
+            "--initial-worker",
+            guest.initial.name,
+            initial_id,
+            "--artifact",
+            "inventory.py",
+            "--artifact",
+            "extra.bin",
+            *inputs,
+        ]
+        if correction:
+            args.extend(
+                (
+                    "--correction-worker",
+                    guest.correction.name,
+                    correction_id,
+                )
+            )
+        monkeypatch.setattr(sys, "argv", [*args, *extra])
+        code = cli.main()
+        captured = capsys.readouterr()
+        assert captured.err == ""
+        return code, json.loads(captured.out)
+
+    return invoke
+
+
+def test_adaptive_cli_accepts_and_reports_allowlisted_evidence(
+    adaptive_cli, adaptive_workers
+):
+    guest = adaptive_workers
+    private = "private guest stream data"
+    guest.script(guest.initial, guest.good, session=private)
+    guest.scripts[guest.initial.name] += (
+        f"\nimport sys\nprint({private!r}, file=sys.stderr)"
+    )
+    code, result = adaptive_cli(
+        "--thinking",
+        "default",
+        "--profile",
+        "python-lightweight",
+        "--max-task-generated-tokens",
+        "3",
+        correction=True,
+    )
+    assert code == 0 and result["status"] == "functional_checks_passed"
+    assert result["verification_level"] == "shared_sandbox"
+    assert result["independently_verified"] is False
+    assert result["budgets"]["max_task_generated_tokens"] == 3
+    assert result["budget_usage"]["generated_tokens"] == 3
+    assert result["tokens"] == {
+        "input": 1,
+        "output": 2,
+        "reasoning": 1,
+        "cache_read": 0,
+        "cache_write": 0,
+    }
+    (attempt,) = result["attempts"]
+    assert attempt["agent"]["termination_reason"] == "completed"
+    assert attempt["agent"]["protocol_complete"]
+    assert attempt["agent"]["session_id_recorded"]
+    assert attempt["agent_cleanup"]["complete"]
+    digest = artifacts.artifact_set_digest(
+        {"inventory.py": guest.good, "extra.bin": guest.extra}
+    )
+    assert result["accepted_artifact_sha256"] == digest == attempt["artifact_sha256"]
+    assert [check["status"] for check in attempt["canonical"]] == ["passed", "passed"]
+    assert all(
+        check["artifact_sha256"] == digest
+        and check["verification_level"] == "shared_sandbox"
+        and check["independently_verified"] is False
+        and check["cleanup"]["complete"]
+        for check in attempt["canonical"]
+    )
+    assert all(
+        entry["resolved"] and entry["journal_id"] for entry in result["lifecycle"]
+    )
+    assert result["lifecycle"][-1]["worker_completion"] == "removed"
+    assert attempt["requirements"] == [] and not result["correction_occurred"]
+    assert set(guest.identity) == {guest.initial.name, guest.correction.name}
+    assert (guest.agent_dir / "AGENTS.md").is_file()
+    assert private not in json.dumps(result)
+    assert {"text_tail", "stderr_tail", "session_id"}.isdisjoint(attempt["agent"])
+    assert {"stdout", "stderr"}.isdisjoint(attempt["canonical"][0]["operation"])
+    assert "accepted_artifacts" not in result
+
+
+def test_adaptive_cli_passes_requirements_and_correction_worker(
+    adaptive_cli, adaptive_workers
+):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.bad)
+    code, result = adaptive_cli(correction=True)
+    assert code == 0 and result["correction_occurred"]
+    initial, correction = result["attempts"]
+    (requirement,) = initial["requirements"]
+    assert requirement["requirement_id"] == "good"
+    assert requirement["status"] == "mismatch"
+    assert correction["worker"]["sandbox_id"] == guest.correction.sandbox_id
+    assert correction["agent"]["prior_task_generated_tokens"] == 3
+    assert result["accepted_artifact_sha256"] == correction["artifact_sha256"]
+    assert "private diagnostic" not in json.dumps(result)
+
+
+def test_adaptive_cli_accepts_recovered_timeout(adaptive_cli, adaptive_workers):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.good, timeout=True)
+    code, result = adaptive_cli()
+    assert code == 0 and result["status"] == "recovered_artifacts_passed"
+    assert result["accepted_artifact_sha256"] and result["usage_partial"]
+    (attempt,) = result["attempts"]
+    assert attempt["agent"]["termination_reason"] == "timeout"
+    assert attempt["agent"]["returncode"] == -signal.SIGKILL
+    assert not attempt["agent"]["protocol_complete"]
+    assert attempt["recovery_cleanup"]["complete"]
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--adaptive", "prompt"], "--adaptive requires --task"),
+        (["prompt", "--thinking", "off"], "options require --adaptive"),
+    ],
+)
+def test_adaptive_cli_rejects_wrong_mode(args, message, monkeypatch, capsys):
+    run = Mock()
+    monkeypatch.setattr(cli, "run", run)
+    monkeypatch.setattr(sys, "argv", ["local-harness", *args])
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+    assert exc.value.code == 2
+    captured = capsys.readouterr()
+    assert captured.out == "" and message in captured.err
+    run.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--sandbox", "local-worker"], "omit --sandbox and --workdir"),
+        (["--timeout", "30"], "--timeout applies to prompt mode"),
+        (["--initial-worker", "agent-worker"], "expected 2 arguments"),
+        (["--correction-worker", "correction-worker", WORKER_ID], "distinct worker"),
+        (["--artifact", "../candidate.py"], "artifact paths"),
+        (["--artifact", "inventory.py"], "names must be unique"),
+        (["--artifact", "hidden.txt"], "disjoint from verifier fixtures"),
+        (["--starter", "missing.txt", "absent.txt"], "could not read"),
+        (["--thinking", "off", "--model", "ollama/other"], "thinking off requires"),
+        (["--max-steps", "0"], "positive 64-bit integer"),
+    ],
+)
+def test_adaptive_cli_rejects_invalid_input_before_sandbox(
+    adaptive_cli, adaptive_workers, capsys, args, message
+):
+    with pytest.raises(SystemExit) as exc:
+        adaptive_cli(*args)
+    assert exc.value.code == 2
+    captured = capsys.readouterr()
+    assert captured.out == "" and message in captured.err
+    adaptive_workers.client.assert_not_called()
+    assert not adaptive_workers.launches
+
+
+def test_adaptive_cli_rejects_invalid_worker_identity(
+    adaptive_cli, adaptive_workers, capsys
+):
+    with pytest.raises(SystemExit) as exc:
+        adaptive_cli(initial_id="not-an-id")
+    assert exc.value.code == 2
+    assert "recorded name, ID" in capsys.readouterr().err
+    adaptive_workers.client.assert_not_called()
+
+
+@pytest.mark.parametrize("role", ["initial", "correction"])
+@pytest.mark.parametrize("invalid_first", [False, True])
+def test_adaptive_cli_rejects_repeated_worker(
+    adaptive_cli, adaptive_workers, capsys, monkeypatch, role, invalid_first
+):
+    worker = getattr(adaptive_workers, role)
+    option = f"--{role}-worker"
+    first = {f"{role}_id": "not-an-id"} if invalid_first else {}
+    execute = Mock()
+    monkeypatch.setattr(executor.TaskExecutor, "execute_adaptive", execute)
+    with pytest.raises(SystemExit) as exc:
+        adaptive_cli(option, worker.name, worker.sandbox_id, correction=True, **first)
+    assert exc.value.code == 2
+    assert f"{option} may only be specified once" in capsys.readouterr().err
+    execute.assert_not_called()
+    adaptive_workers.client.assert_not_called()
+
+
+@pytest.mark.parametrize("task_options", [{"max_attempts": 1}, {"requirements": ()}])
+def test_adaptive_cli_requires_task_to_allow_explicit_correction(
+    adaptive_cli, adaptive_workers, capsys, task_options
+):
+    task = replace(adaptive_workers.task, **task_options)
+    with pytest.raises(SystemExit) as exc:
+        adaptive_cli(task=task, correction=True)
+    assert exc.value.code == 2
+    assert "--correction-worker requires" in capsys.readouterr().err
+    adaptive_workers.client.assert_not_called()
+
+
+@pytest.mark.parametrize("kind", ["oversized", "fifo"])
+def test_adaptive_cli_rejects_unsuitable_fixture_files(
+    adaptive_cli, adaptive_workers, tmp_path, capsys, kind
+):
+    source = tmp_path / "input"
+    if kind == "fifo":
+        os.mkfifo(source)
+        message = "requires a regular host file"
+    else:
+        source.write_bytes(b"x" * (artifacts.MAX_BYTES + 1))
+        message = "files may contain at most"
+    with pytest.raises(SystemExit) as exc:
+        adaptive_cli("--verifier-fixture", "cases.txt", str(source))
+    assert exc.value.code == 2
+    assert message in capsys.readouterr().err
+    adaptive_workers.client.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("name", "nonempty_artifact", "expected_status"),
+    [
+        ("cc", False, "functional_checks_passed"),
+        ("ccc", False, "functional_checks_passed"),
+        ("cccc", False, None),
+        ("c" * 33, False, None),
+        ("ccc", True, "verification_error"),
+    ],
+)
+def test_adaptive_cli_checks_combined_verifier_payload(
+    adaptive_cli,
+    adaptive_workers,
+    tmp_path,
+    capsys,
+    monkeypatch,
+    name,
+    nonempty_artifact,
+    expected_status,
+):
+    guest = adaptive_workers
+    fixtures = {"a": b"a" * artifacts.MAX_BYTES, "b": b"b" * artifacts.MAX_BYTES}
+    fixtures[name] = b"c" * 4125
+    options = []
+    for entry, raw in fixtures.items():
+        path = tmp_path / entry
+        path.write_bytes(raw)
+        options.extend(("--verifier-fixture", entry, str(path)))
+    fixtures.update(guest.fixtures)
+    fixture_only = artifact_runtime._stage_command(fixtures)
+    assert sum(len(arg.encode("utf-8")) + 1 for arg in fixture_only.argv) == (
+        MAX_ARGV_BYTES + len(name) - 36
+    )
+    # Each extra character in the fixture name adds one encoded argument byte.
+    # The required artifact entries add another 33 bytes.
+    minimum = dict.fromkeys(guest.paths, b"") | fixtures
+    if expected_status is None:
+        with pytest.raises(ValueError, match="argv exceeds the aggregate limit"):
+            artifact_runtime._stage_command(minimum)
+        execute = Mock()
+        monkeypatch.setattr(executor.TaskExecutor, "execute_adaptive", execute)
+        with pytest.raises(SystemExit) as exc:
+            adaptive_cli(*options)
+        assert exc.value.code == 2
+        assert "argv exceeds the aggregate limit" in capsys.readouterr().err
+        execute.assert_not_called()
+        guest.client.assert_not_called()
+        return
+
+    command = artifact_runtime._stage_command(minimum)
+    assert sum(len(arg.encode("utf-8")) + 1 for arg in command.argv) == (
+        MAX_ARGV_BYTES + len(name) - 3
+    )
+    guest.extra = b"x" if nonempty_artifact else b""
+    guest.script(guest.initial, b"")
+    task = replace(
+        guest.task,
+        verification_commands=(
+            python_requirement_command(
+                "assert Path('inventory.py').read_bytes() == b''\n"
+                "assert Path('extra.bin').read_bytes() == b''",
+                setup="from pathlib import Path",
+            ),
+        ),
+    )
+    code, result = adaptive_cli(*options, task=task)
+    assert result["status"] == expected_status
+    if nonempty_artifact:
+        assert code == 1 and result["failure"]["phase"] == "verifier_staging"
+        assert guest.launches and not guest.creations
+    else:
+        assert code == 0
+        assert result["accepted_artifact_sha256"] == artifacts.artifact_set_digest(
+            dict.fromkeys(guest.paths, b"")
+        )
+
+
+@pytest.mark.parametrize("replace_at_open", [False, True])
+def test_adaptive_cli_rejects_task_fifo_without_blocking(tmp_path, replace_at_open):
+    task = tmp_path / "task"
+    fifo = tmp_path / "fifo" if replace_at_open else task
+    os.mkfifo(fifo)
+    if replace_at_open:
+        task.write_text("{}", encoding="utf-8")
+    child = """
+import os
+import sys
+from local_harness import cli
+
+fifo, task = sys.argv[1:3]
+if fifo:
+    original_open = os.open
+
+    def open_with_replacement(path, flags, *args, **kwargs):
+        if path != task:
+            return original_open(path, flags, *args, **kwargs)
+        backup = task + ".regular"
+        os.replace(task, backup)
+        os.replace(fifo, task)
+        try:
+            return original_open(path, flags, *args, **kwargs)
+        finally:
+            os.replace(backup, task)
+
+    os.open = open_with_replacement
+
+def unexpected_executor(*args, **kwargs):
+    raise AssertionError("invalid input reached the executor")
+
+cli.TaskExecutor = unexpected_executor
+sys.argv = [sys.argv[0], "--task", task, *sys.argv[3:]]
+sys.exit(cli.main())
+"""
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            child,
+            str(fifo) if replace_at_open else "",
+            str(task),
+            "--adaptive",
+            "--initial-worker",
+            "agent-worker",
+            WORKER_ID,
+            "--artifact",
+            "inventory.py",
+        ],
+        check=False,
+        capture_output=True,
+        timeout=5,
+    )
+    assert proc.returncode == 2
+    assert not proc.stdout and b"task file must be a regular file" in proc.stderr
+
+
+@pytest.mark.parametrize("extra_bytes", [0, 1])
+def test_adaptive_cli_bounds_task_file_read(
+    adaptive_cli, adaptive_workers, tmp_path, capsys, extra_bytes
+):
+    source = tmp_path / "bounded-task.json"
+    data = json.dumps(asdict(adaptive_workers.task)).encode("utf-8")
+    source.write_bytes(data.ljust(MAX_TASK_BYTES + extra_bytes, b" "))
+    if extra_bytes:
+        with pytest.raises(SystemExit) as exc:
+            adaptive_cli(task=source)
+        assert exc.value.code == 2
+        assert "task file exceeds 1 MiB" in capsys.readouterr().err
+        adaptive_workers.client.assert_not_called()
+    else:
+        code, result = adaptive_cli(task=source)
+        assert code == 0 and result["status"] == "functional_checks_passed"
+
+
+def test_adaptive_cli_defers_task_load_cancellation_to_executor(
+    adaptive_cli, adaptive_workers, monkeypatch
+):
+    previous = signal.getsignal(signal.SIGTERM)
+    original_load = cli.load_task
+
+    def load_then_interrupt(*args, **kwargs):
+        task = original_load(*args, **kwargs)
+        signal.raise_signal(signal.SIGTERM)
+        return task
+
+    monkeypatch.setattr(cli, "load_task", load_then_interrupt)
+    code, result = adaptive_cli()
+    assert code == 130 and result["status"] == "cancelled" and result["cancelled"]
+    adaptive_workers.client.assert_not_called()
+    assert signal.getsignal(signal.SIGTERM) == previous
+
+
+@pytest.mark.parametrize(
+    ("missing_usage", "status", "exit_code"),
+    [(False, "budget_exhausted", 4), (True, "budget_unavailable", 1)],
+)
+def test_adaptive_cli_reports_terminal_budget_outcomes(
+    adaptive_cli, adaptive_workers, missing_usage, status, exit_code
+):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.good, timeout=True)
+    if missing_usage:
+        guest.scripts[guest.initial.name] = guest.scripts[guest.initial.name].replace(
+            '"reasoning": 1, ', ""
+        )
+    code, result = adaptive_cli("--max-steps", "1")
+    assert code == exit_code and result["status"] == status
+    assert result["accepted_artifact_sha256"] is None and not guest.creations
+    if missing_usage:
+        assert result["unavailable_budget"]["missing_token_fields"] == ["reasoning"]
+        assert result["budget_usage"]["generated_tokens"] is None
+    else:
+        assert result["exhausted_budget"]["budget_type"] == "max_steps"
+        assert result["exhausted_budget"]["boundary"] == "further_execution_blocked"
+
+
+def test_adaptive_cli_reports_confirmed_mismatch(adaptive_cli, adaptive_workers):
+    guest = adaptive_workers
+    guest.script(guest.initial, guest.bad)
+    code, result = adaptive_cli()
+    assert code == 3 and result["status"] == "attempts_exhausted"
+    assert result["attempts"][0]["canonical"][0]["status"] == "mismatch"
+    assert result["accepted_artifact_sha256"] is None
+    assert result["correction_blocked"] == "missing_worker"
+
+
+def test_adaptive_cli_normalizes_operational_verification_failure(
+    adaptive_cli, adaptive_workers
+):
+    private = "private probe exception and output"
+    task = replace(
+        adaptive_workers.task,
+        verification_commands=(
+            python_requirement_command(f"raise RuntimeError({private!r})"),
+        ),
+    )
+    code, result = adaptive_cli(task=task)
+    assert code == 1 and result["status"] == "verification_error"
+    (check,) = result["attempts"][0]["canonical"]
+    assert check["status"] == "operational_failure"
+    assert result["failure"]["phase"] == "verifier_check"
+    assert result["failure"]["reason"] == "verification probe raised an exception"
+    assert private not in json.dumps(result)
+
+
+def test_adaptive_cli_cancels_active_agent_and_restores_handler(
+    adaptive_cli, adaptive_workers, monkeypatch
+):
+    previous = signal.getsignal(signal.SIGTERM)
+    feed = runner.EventParser.feed
+
+    def interrupt(parser, chunk):
+        feed(parser, chunk)
+        signal.raise_signal(signal.SIGTERM)
+
+    monkeypatch.setattr(runner.EventParser, "feed", interrupt)
+    code, result = adaptive_cli()
+    assert code == 130 and result["status"] == "cancelled" and result["cancelled"]
+    assert result["attempts"][0]["agent"]["termination_reason"] == "cancelled"
+    assert result["attempts"][0]["agent_cleanup"]["complete"]
+    assert not adaptive_workers.creations and result["accepted_artifact_sha256"] is None
+    assert signal.getsignal(signal.SIGTERM) == previous
+
+
+def test_adaptive_cli_reports_unaccepted_timeout(
+    adaptive_cli, adaptive_workers, monkeypatch
+):
+    monkeypatch.setattr(
+        adaptive_workers.sandbox, "provision", Mock(side_effect=DeadlineExpired)
+    )
+    code, result = adaptive_cli()
+    assert code == 124 and result["status"] == "timeout"
+    assert result["accepted_artifact_sha256"] is None and result["recovery_occurred"]
+    assert result["failure"]["category"] == "DeadlineExpired"
+
+
+def test_adaptive_cli_preserves_cleanup_failure_and_journal_gate(
+    adaptive_cli, adaptive_workers
+):
+    guest = adaptive_workers
+    guest.options.removal = "error"
+    code, result = adaptive_cli()
+    assert code == 1 and result["status"] == "cleanup_failed"
+    assert result["primary_status"] == "verification_error"
+    assert result["accepted_artifact_sha256"] is None
+    assert result["attempts"][0]["canonical"][0]["status"] == "passed"
+    entry = result["lifecycle"][-1]
+    assert not entry["resolved"] and entry["issue_count"] > 0
+    assert result["failure"]["phase"] == "verifier_cleanup"
+    assert "synthetic disposal error" not in json.dumps(result)
+    guest.client.reset_mock()
+    code, blocked = adaptive_cli()
+    assert code == 1 and blocked["status"] == "admission_failed"
+    assert blocked["failure"]["reason"] == "lifecycle journal continuation blocked"
+    guest.client.assert_not_called()
 
 
 def test_adaptive_accepts_exact_initial_bytes_with_strict_disposal(adaptive_workers):

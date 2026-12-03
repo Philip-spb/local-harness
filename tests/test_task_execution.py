@@ -207,9 +207,20 @@ def test_invalid_task_json(tmp_path, example, key, value):
         load_task(path)
 
 
-def test_cli_runs_example(example, engine, monkeypatch, capsys):
-    monkeypatch.setattr(sys, "argv", ["local-harness", "--task", str(example)])
+@pytest.mark.parametrize(
+    ("sandbox_option", "task_option"), [("--sandbox", "--task"), ("--s", "--ta")]
+)
+def test_cli_runs_example(
+    example, engine, monkeypatch, capsys, sandbox_option, task_option
+):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["local-harness", sandbox_option, "example-worker", task_option, str(example)],
+    )
     assert cli.main() == 0
+    _, agent, _ = engine
+    assert agent.call_args.args[1].sandbox == "example-worker"
     data = json.loads(capsys.readouterr().out)
     assert data["functional_checks_passed"] and data["task_id"] == "phase2-hello"
     assert data["verification_level"] == "shared_sandbox"

@@ -1,7 +1,9 @@
 """Trusted operator task definitions."""
 
 import math
+import os
 import re
+import stat
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -189,9 +191,19 @@ def _requirement(value: object) -> RequirementDefinition:
     return RequirementDefinition(**obj)
 
 
-def load_task(path: str | Path) -> TaskDefinition:
+def _open_nonblocking(path: str, flags: int) -> int:
+    # A FIFO may have replaced the path by the time it is opened.
+    return os.open(path, flags | os.O_NONBLOCK)
+
+
+def load_task(path: str | Path, *, require_regular: bool = False) -> TaskDefinition:
+    """Load a task, optionally checking the opened file type before reading."""
     try:
-        with Path(path).open("rb") as file:
+        with open(
+            Path(path), "rb", opener=_open_nonblocking if require_regular else None
+        ) as file:
+            if require_regular and not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+                raise ValueError("task file must be a regular file")
             raw = file.read(MAX_TASK_BYTES + 1)
         if len(raw) > MAX_TASK_BYTES:
             raise ValueError("task file exceeds 1 MiB")

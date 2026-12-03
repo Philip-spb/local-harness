@@ -450,6 +450,24 @@ def test_cli_json_and_exit_status(child, monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out)["returncode"] == 127
 
 
+def test_prompt_cli_preserves_legacy_abbreviations(monkeypatch, capsys):
+    run = Mock(
+        return_value=runner.RunResult(returncode=0, termination_reason="completed")
+    )
+    monkeypatch.setattr(cli, "run", run)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["local-harness", "--s", "prompt-worker", "--ti", "12", "--", "--adaptive"],
+    )
+    assert cli.main() == 0
+    prompt, config = run.call_args.args
+    assert prompt == "--adaptive"
+    assert config.sandbox == "prompt-worker"
+    assert config.timeout_seconds == 12
+    assert json.loads(capsys.readouterr().out)["termination_reason"] == "completed"
+
+
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
 def test_cli_signals_cancel_active_run(child, monkeypatch, capsys, sig):
     configure, _, _, stop = child
