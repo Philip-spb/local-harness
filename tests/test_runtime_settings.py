@@ -8,6 +8,7 @@ import pickle
 import subprocess
 import sys
 import time
+import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
@@ -986,6 +987,8 @@ def test_default_noop_does_not_authorize_reuse_of_staged_sandbox(configured_gues
 
 
 def test_built_wheel_installs_runtime_assets_outside_checkout(tmp_path):
+    with (ROOT / "pyproject.toml").open("rb") as project_file:
+        version = tomllib.load(project_file)["project"]["version"]
     distributions = tmp_path / "dist"
     result = subprocess.run(
         ["uv", "build", "--offline", "--no-cache", "--out-dir", str(distributions)],
@@ -996,7 +999,7 @@ def test_built_wheel_installs_runtime_assets_outside_checkout(tmp_path):
         timeout=30,
     )
     assert result.returncode == 0, result.stderr
-    (wheel,) = distributions.glob("local_harness-0.6.0-*.whl")
+    (wheel,) = distributions.glob(f"local_harness-{version}-*.whl")
     installed = tmp_path / "installed"
     result = subprocess.run(
         [

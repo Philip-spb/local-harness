@@ -385,6 +385,12 @@ The settings default to `--thinking default --profile none`. Thinking
 timeouts in JSON with `agent_timeout_seconds` and `task_timeout_seconds`.
 Omit `--sandbox`, `--workdir`, and `--timeout` in adaptive mode.
 
+For a dependency-bearing kit, pass the full `sha256:…` digest of an
+operator-audited image cached in the local assembled-template repository as
+`--verifier-image-digest`. Supply recorded agents built from that same image.
+Fresh verifiers use the pinned template with pulls disabled and deny-all
+network policy. Omitting the option selects the bundled default digest.
+
 Provision the initial worker and any correction worker beforehand on the
 supported local daemon with the pinned image and audited Ollama policy
 described below. Record the full worker IDs with `sbx --no-input ls --json`.
