@@ -4,3 +4,7 @@ __pycache__/
 .ruff_cache/
 dist/
 *.egg-info/
+
+# Operator-local Task Queue REST experiment records and candidate snapshots.
+/experiments/task-queue-rest/manual-correction/postmortem/
+/experiments/task-queue-rest/manual-correction/starter/

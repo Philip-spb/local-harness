@@ -2474,6 +2474,7 @@ def artifact_workers(benchmark_modules, monkeypatch, tmp_path):
         removal=None,
         reservation=None,
         default_kit=sandbox.BUILTIN_KIT,
+        image_digest=sandbox.IMAGE,
     )
     cancel = Event()
     deadline = time.monotonic() + 10
@@ -2483,6 +2484,7 @@ def artifact_workers(benchmark_modules, monkeypatch, tmp_path):
             sandbox,
             worker,
             id=identity[worker],
+            image_digest=options.image_digest,
             cpus=2,
             memory="2g",
             kits=[kit_references.get(worker, sandbox.BUILTIN_KIT)],
@@ -2517,7 +2519,7 @@ def artifact_workers(benchmark_modules, monkeypatch, tmp_path):
         elif command == "template":
             value = [
                 {"repository": sandbox.TEMPLATE_REPO, "digest": dig}
-                for dig in (sandbox.IMAGE, sandbox.BUILTIN_KIT.split("@")[1])
+                for dig in (options.image_digest, sandbox.BUILTIN_KIT.split("@")[1])
             ]
         elif command == "policy":
             deny = {
@@ -3505,16 +3507,22 @@ def adaptive_cli(adaptive_workers, tmp_path, monkeypatch, capsys):
     return invoke
 
 
+@pytest.mark.parametrize("custom_image", [False, True])
 def test_adaptive_cli_accepts_and_reports_allowlisted_evidence(
-    adaptive_cli, adaptive_workers
+    adaptive_cli, adaptive_workers, custom_image
 ):
     guest = adaptive_workers
+    image_args = []
+    if custom_image:
+        guest.options.image_digest = "sha256:" + "d" * 64
+        image_args = ["--verifier-image-digest", guest.options.image_digest]
     private = "private guest stream data"
     guest.script(guest.initial, guest.good, session=private)
     guest.scripts[guest.initial.name] += (
         f"\nimport sys\nprint({private!r}, file=sys.stderr)"
     )
     code, result = adaptive_cli(
+        *image_args,
         "--thinking",
         "default",
         "--profile",
@@ -3523,6 +3531,24 @@ def test_adaptive_cli_accepts_and_reports_allowlisted_evidence(
         "3",
         correction=True,
     )
+    if custom_image:
+        creates = [
+            entry for entry in guest.client.call_args_list if entry.args[1] == "create"
+        ]
+        assert creates
+        for entry in creates:
+            assert entry.args[-7:] == (
+                "--pull",
+                "never",
+                "--template",
+                f"{guest.sandbox.TEMPLATE_REPO}@{guest.options.image_digest}",
+                "--deny-network",
+                "**",
+                guest.sandbox.BUILTIN_KIT,
+            )
+        assert guest.issue.call_args.kwargs["environment"].image_digest == (
+            guest.options.image_digest
+        )
     assert code == 0 and result["status"] == "functional_checks_passed"
     assert result["verification_level"] == "shared_sandbox"
     assert result["independently_verified"] is False
@@ -3627,6 +3653,7 @@ def test_adaptive_cli_rejects_wrong_mode(args, message, monkeypatch, capsys):
         (["--starter", "missing.txt", "absent.txt"], "could not read"),
         (["--thinking", "off", "--model", "ollama/other"], "thinking off requires"),
         (["--max-steps", "0"], "positive 64-bit integer"),
+        (["--verifier-image-digest", "python:latest"], "full sha256 digest"),
     ],
 )
 def test_adaptive_cli_rejects_invalid_input_before_sandbox(

@@ -97,14 +97,19 @@ class VerifierSetup:
     """Trusted fixtures and the effective environment of the pinned offline worker."""
 
     fixtures: Mapping[str, bytes]
+    image_digest: str = sandbox.IMAGE
     environment: VerifierEnvironment = field(init=False)
 
     def __post_init__(self) -> None:
+        if not isinstance(self.image_digest, str) or not IMAGE_DIGEST.fullmatch(
+            self.image_digest
+        ):
+            raise ValueError("verifier image requires a full sha256 digest")
         fixtures = _freeze_files(self.fixtures)
         object.__setattr__(self, "fixtures", fixtures)
         setup = (
             VERSION,
-            sandbox.OFFLINE_TEMPLATE,
+            f"{sandbox.TEMPLATE_REPO}@{self.image_digest}",
             sandbox.BUILTIN_KIT,
             "network=deny-all",
             _CASE,
@@ -115,7 +120,7 @@ class VerifierSetup:
             self,
             "environment",
             VerifierEnvironment(
-                sandbox.IMAGE, _CASE, digest("\n".join(setup).encode())
+                self.image_digest, _CASE, digest("\n".join(setup).encode())
             ),
         )
 
@@ -446,7 +451,12 @@ def provision_verifier(
                 "verifier_provisioning", "provision offline worker", execution_deadline
             ):
                 worker = sandbox.provision(
-                    execution_deadline, workers, "verify", False, cancel=cancel
+                    execution_deadline,
+                    workers,
+                    "verify",
+                    False,
+                    image_digest=setup.image_digest,
+                    cancel=cancel,
                 )
                 sandbox_id = workers[worker]["sandbox_id"]
                 require(

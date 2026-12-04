@@ -356,8 +356,11 @@ verifier. The guest names are flat, and each set of names must be unique.
 Starters may seed an artifact, and verifier fixture names must be disjoint
 from the artifact allowlist. The CLI reads the exact bytes of each regular
 host file. The runtime limits files to 8 KiB each, up to 16 in any staged set,
-and applies the verification argument limit to the encoded payload. A
-recovered set can exceed that combined limit and fail later during staging.
+and caps the staging command's argument vector at 32,768 encoded bytes,
+including terminators. Base64, JSON, and the fixed staging helper all count
+toward that limit. The verifier stages recovered files and trusted fixtures
+together, so a set of valid individual files can still fail before verifier
+creation.
 Keep task JSON, starters, and fixtures under operator control and outside
 the agent's writable workspace.
 
@@ -384,6 +387,12 @@ The settings default to `--thinking default --profile none`. Thinking
 [budget flags](#context-and-generation-budgets) apply. Set the agent and task
 timeouts in JSON with `agent_timeout_seconds` and `task_timeout_seconds`.
 Omit `--sandbox`, `--workdir`, and `--timeout` in adaptive mode.
+
+For a dependency-bearing kit, pass the full `sha256:…` digest of an
+operator-audited image cached in the local assembled-template repository as
+`--verifier-image-digest`. Supply recorded agents built from that same image.
+Fresh verifiers use the pinned template with pulls disabled and deny-all
+network policy. Omitting the option selects the bundled default digest.
 
 Provision the initial worker and any correction worker beforehand on the
 supported local daemon with the pinned image and audited Ollama policy

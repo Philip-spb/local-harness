@@ -69,6 +69,11 @@ def _adaptive_arguments(parser: argparse.ArgumentParser) -> None:
         metavar=("NAME", "PATH"),
         help="trusted host file to stage for verification (repeatable)",
     )
+    group.add_argument(
+        "--verifier-image-digest",
+        metavar="SHA256",
+        help="operator-audited cached image digest for the verifier and recorded workers",
+    )
     group.add_argument("--thinking", choices=("default", "off"))
     group.add_argument("--profile", choices=("none", "python-lightweight"))
 
@@ -117,6 +122,7 @@ def _validate_mode(args: argparse.Namespace, parser: argparse.ArgumentParser) ->
             "artifact",
             "starter",
             "verifier_fixture",
+            "verifier_image_digest",
             "thinking",
             "profile",
         )
@@ -161,12 +167,8 @@ def _trusted_files(entries: list[list[str]], option: str) -> dict[str, bytes]:
 def _execute_adaptive(
     args: argparse.Namespace, config: RunnerConfig, cancel: Event
 ) -> AdaptiveResult:
-    initial = AdaptiveWorker(*args.initial_worker[0])
-    correction = (
-        AdaptiveWorker(*args.correction_worker[0]) if args.correction_worker else None
-    )
     task = load_task(args.task, require_regular=True)
-    if correction is not None and (task.max_attempts < 2 or not task.requirements):
+    if args.correction_worker and (task.max_attempts < 2 or not task.requirements):
         raise ValueError(
             "--correction-worker requires max_attempts >= 2 and task requirements"
         )
@@ -179,13 +181,24 @@ def _execute_adaptive(
         profile=args.profile or defaults.profile,
     )
     fixtures = _trusted_files(args.verifier_fixture or [], "--verifier-fixture")
+    setup = (
+        VerifierSetup(fixtures)
+        if args.verifier_image_digest is None
+        else VerifierSetup(fixtures, image_digest=args.verifier_image_digest)
+    )
+    initial = AdaptiveWorker(*args.initial_worker[0], image_digest=setup.image_digest)
+    correction = (
+        AdaptiveWorker(*args.correction_worker[0], image_digest=setup.image_digest)
+        if args.correction_worker
+        else None
+    )
     # Check the smallest possible verifier payload before running any worker.
     _stage_command(dict.fromkeys(artifact_paths, b"") | fixtures)
     return TaskExecutor(config).execute_adaptive(
         task,
         artifact_paths=artifact_paths,
         starters=_trusted_files(args.starter or [], "--starter"),
-        verifier_setup=VerifierSetup(fixtures),
+        verifier_setup=setup,
         initial_worker=initial,
         correction_worker=correction,
         settings=settings,

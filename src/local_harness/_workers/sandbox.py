@@ -31,6 +31,7 @@ from local_harness.process import (
     remaining,
 )
 from local_harness.sandbox import (
+    IMAGE_DIGEST,
     SandboxIdentityError,
     parse_identity_report,
     sandbox_stop_confirmed,
@@ -156,7 +157,8 @@ def check_global_credentials(deadline, *, cancel=CANCEL):
     )
 
 
-def offline_create_args(deadline, *, cancel=CANCEL):
+def offline_create_args(deadline, *, image_digest: str = IMAGE, cancel=CANCEL):
+    require(IMAGE_DIGEST.fullmatch(image_digest), "invalid offline image digest")
     shortcut = json_object(
         sbx(
             deadline,
@@ -195,7 +197,7 @@ def offline_create_args(deadline, *, cancel=CANCEL):
     )
     cached = {(item["repository"], item["digest"]) for item in images}
     require(
-        (TEMPLATE_REPO, IMAGE) in cached
+        (TEMPLATE_REPO, image_digest) in cached
         and (TEMPLATE_REPO, BUILTIN_KIT.split("@")[1]) in cached,
         "pinned offline image or built-in kit is absent from the local cache",
     )
@@ -203,7 +205,7 @@ def offline_create_args(deadline, *, cancel=CANCEL):
         "--pull",
         "never",
         "--template",
-        OFFLINE_TEMPLATE,
+        f"{TEMPLATE_REPO}@{image_digest}",
         "--deny-network",
         "**",
         BUILTIN_KIT,  # The daemon's floating "opencode" alias can change.
@@ -588,22 +590,30 @@ def reserve_worker(worker, workers, state, *, expected_image):
     workers[worker] = state
 
 
-def provision(deadline, workers, role, network, *, cancel=CANCEL):
+def provision(
+    deadline, workers, role, network, *, image_digest: str = IMAGE, cancel=CANCEL
+):
+    require(
+        not network or image_digest == IMAGE,
+        "custom images require offline provisioning",
+    )
     worker = f"orn-adapt-{role}-{uuid.uuid4().hex}"
     state = {
         "role": role,
         "network": network,
         "offline_template": not network,
     }
-    reserve_worker(worker, workers, state, expected_image=IMAGE)
+    reserve_worker(worker, workers, state, expected_image=image_digest)
     check_daemon(deadline, cancel)
     audit(deadline, None, (), cancel=cancel)
     check_global_credentials(deadline, cancel=cancel)
     image_args = (
-        (str(KIT),) if network else offline_create_args(deadline, cancel=cancel)
+        (str(KIT),)
+        if network
+        else offline_create_args(deadline, image_digest=image_digest, cancel=cancel)
     )
     with track_creation(
-        deadline, worker, workers, state, expected_image=IMAGE, cancel=cancel
+        deadline, worker, workers, state, expected_image=image_digest, cancel=cancel
     ):
         sbx(
             deadline,
