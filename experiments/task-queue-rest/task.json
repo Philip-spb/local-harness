@@ -1,0 +1,113 @@
+{
+  "task_id": "task-queue-rest",
+  "description": "Design and implement a persistent asynchronous Task Queue REST API.",
+  "implementation_prompt": "Read BRIEF.md in the current directory and implement its public contract. Create service.py, test_service.py, and README.md. Use the provisioned offline packages, run pytest, and summarize the result.",
+  "verification_commands": [
+    {
+      "argv": [
+        "/usr/local/bin/python3",
+        "-I",
+        "-B",
+        "-c",
+        "\nimport os\nimport signal\nimport sys\nimport traceback\n\ndef watchdog(*_):\n    os.write(1, b'requirement:watchdog\\n')\n    os._exit(124)\n\ndef probe():\n    sys.path.insert(0, os.getcwd())\n    namespace = {\"__name__\": \"__main__\"}\n    exec(compile(sys.argv[2], \"<probe setup>\", \"exec\", optimize=0), namespace)\n    try:\n        exec(compile(sys.argv[3], \"<probe body>\", \"exec\", optimize=0), namespace)\n    except AssertionError as exc:\n        trace = exc.__traceback__\n        while trace.tb_next is not None:\n            trace = trace.tb_next\n        if trace.tb_frame.f_code.co_filename not in (\"<probe setup>\", \"<probe body>\"):\n            raise\n        return 'requirement:mismatch\\n', 10\n    return 'requirement:passed\\n', 0\n\nsignal.signal(signal.SIGALRM, watchdog)\nsignal.alarm(int(sys.argv[1]))\ntry:\n    verdict, code = probe()\nexcept BaseException:\n    signal.alarm(0)\n    traceback.print_exc()\n    sys.stdout.write('requirement:exception\\n')\n    raise SystemExit(11) from None\nelse:\n    signal.alarm(0)\n    sys.stdout.write(verdict + 'requirement:completed\\n')\n    raise SystemExit(code)\n",
+        "30",
+        "from runpy import run_path\npassed = run_path(\"checks.py\")[\"passed\"]",
+        "assert passed('http')\nassert passed('lifecycle')\nassert passed('persistence')\nassert passed('deliverables')"
+      ],
+      "expected_exit_codes": [
+        0
+      ],
+      "expected_stdout": null,
+      "timeout_seconds": 45
+    }
+  ],
+  "requirements": [
+    {
+      "requirement_id": "http",
+      "description": "Return the documented health, create, list and retrieve responses, validate input, and return 404 for unknown task IDs.",
+      "command": {
+        "argv": [
+          "/usr/local/bin/python3",
+          "-I",
+          "-B",
+          "-c",
+          "\nimport os\nimport signal\nimport sys\nimport traceback\n\ndef watchdog(*_):\n    os.write(1, b'requirement:watchdog\\n')\n    os._exit(124)\n\ndef probe():\n    sys.path.insert(0, os.getcwd())\n    namespace = {\"__name__\": \"__main__\"}\n    exec(compile(sys.argv[2], \"<probe setup>\", \"exec\", optimize=0), namespace)\n    try:\n        exec(compile(sys.argv[3], \"<probe body>\", \"exec\", optimize=0), namespace)\n    except AssertionError as exc:\n        trace = exc.__traceback__\n        while trace.tb_next is not None:\n            trace = trace.tb_next\n        if trace.tb_frame.f_code.co_filename not in (\"<probe setup>\", \"<probe body>\"):\n            raise\n        return 'requirement:mismatch\\n', 10\n    return 'requirement:passed\\n', 0\n\nsignal.signal(signal.SIGALRM, watchdog)\nsignal.alarm(int(sys.argv[1]))\ntry:\n    verdict, code = probe()\nexcept BaseException:\n    signal.alarm(0)\n    traceback.print_exc()\n    sys.stdout.write('requirement:exception\\n')\n    raise SystemExit(11) from None\nelse:\n    signal.alarm(0)\n    sys.stdout.write(verdict + 'requirement:completed\\n')\n    raise SystemExit(code)\n",
+          "30",
+          "from runpy import run_path\npassed = run_path(\"checks.py\")[\"passed\"]",
+          "assert passed('http')"
+        ],
+        "expected_exit_codes": [
+          0
+        ],
+        "expected_stdout": null,
+        "timeout_seconds": 45
+      }
+    },
+    {
+      "requirement_id": "lifecycle",
+      "description": "Expose pending and running, reach completed and failed asynchronously, preserve cancellation after the delay, and reject cancellation of terminal tasks.",
+      "command": {
+        "argv": [
+          "/usr/local/bin/python3",
+          "-I",
+          "-B",
+          "-c",
+          "\nimport os\nimport signal\nimport sys\nimport traceback\n\ndef watchdog(*_):\n    os.write(1, b'requirement:watchdog\\n')\n    os._exit(124)\n\ndef probe():\n    sys.path.insert(0, os.getcwd())\n    namespace = {\"__name__\": \"__main__\"}\n    exec(compile(sys.argv[2], \"<probe setup>\", \"exec\", optimize=0), namespace)\n    try:\n        exec(compile(sys.argv[3], \"<probe body>\", \"exec\", optimize=0), namespace)\n    except AssertionError as exc:\n        trace = exc.__traceback__\n        while trace.tb_next is not None:\n            trace = trace.tb_next\n        if trace.tb_frame.f_code.co_filename not in (\"<probe setup>\", \"<probe body>\"):\n            raise\n        return 'requirement:mismatch\\n', 10\n    return 'requirement:passed\\n', 0\n\nsignal.signal(signal.SIGALRM, watchdog)\nsignal.alarm(int(sys.argv[1]))\ntry:\n    verdict, code = probe()\nexcept BaseException:\n    signal.alarm(0)\n    traceback.print_exc()\n    sys.stdout.write('requirement:exception\\n')\n    raise SystemExit(11) from None\nelse:\n    signal.alarm(0)\n    sys.stdout.write(verdict + 'requirement:completed\\n')\n    raise SystemExit(code)\n",
+          "30",
+          "from runpy import run_path\npassed = run_path(\"checks.py\")[\"passed\"]",
+          "assert passed('lifecycle')"
+        ],
+        "expected_exit_codes": [
+          0
+        ],
+        "expected_stdout": null,
+        "timeout_seconds": 45
+      }
+    },
+    {
+      "requirement_id": "persistence",
+      "description": "Use the supplied SQLite path and retain completed tasks across a fresh Python process.",
+      "command": {
+        "argv": [
+          "/usr/local/bin/python3",
+          "-I",
+          "-B",
+          "-c",
+          "\nimport os\nimport signal\nimport sys\nimport traceback\n\ndef watchdog(*_):\n    os.write(1, b'requirement:watchdog\\n')\n    os._exit(124)\n\ndef probe():\n    sys.path.insert(0, os.getcwd())\n    namespace = {\"__name__\": \"__main__\"}\n    exec(compile(sys.argv[2], \"<probe setup>\", \"exec\", optimize=0), namespace)\n    try:\n        exec(compile(sys.argv[3], \"<probe body>\", \"exec\", optimize=0), namespace)\n    except AssertionError as exc:\n        trace = exc.__traceback__\n        while trace.tb_next is not None:\n            trace = trace.tb_next\n        if trace.tb_frame.f_code.co_filename not in (\"<probe setup>\", \"<probe body>\"):\n            raise\n        return 'requirement:mismatch\\n', 10\n    return 'requirement:passed\\n', 0\n\nsignal.signal(signal.SIGALRM, watchdog)\nsignal.alarm(int(sys.argv[1]))\ntry:\n    verdict, code = probe()\nexcept BaseException:\n    signal.alarm(0)\n    traceback.print_exc()\n    sys.stdout.write('requirement:exception\\n')\n    raise SystemExit(11) from None\nelse:\n    signal.alarm(0)\n    sys.stdout.write(verdict + 'requirement:completed\\n')\n    raise SystemExit(code)\n",
+          "30",
+          "from runpy import run_path\npassed = run_path(\"checks.py\")[\"passed\"]",
+          "assert passed('persistence')"
+        ],
+        "expected_exit_codes": [
+          0
+        ],
+        "expected_stdout": null,
+        "timeout_seconds": 45
+      }
+    },
+    {
+      "requirement_id": "deliverables",
+      "description": "Supply runnable passing pytest tests and document startup, task routes, and how to run tests.",
+      "command": {
+        "argv": [
+          "/usr/local/bin/python3",
+          "-I",
+          "-B",
+          "-c",
+          "\nimport os\nimport signal\nimport sys\nimport traceback\n\ndef watchdog(*_):\n    os.write(1, b'requirement:watchdog\\n')\n    os._exit(124)\n\ndef probe():\n    sys.path.insert(0, os.getcwd())\n    namespace = {\"__name__\": \"__main__\"}\n    exec(compile(sys.argv[2], \"<probe setup>\", \"exec\", optimize=0), namespace)\n    try:\n        exec(compile(sys.argv[3], \"<probe body>\", \"exec\", optimize=0), namespace)\n    except AssertionError as exc:\n        trace = exc.__traceback__\n        while trace.tb_next is not None:\n            trace = trace.tb_next\n        if trace.tb_frame.f_code.co_filename not in (\"<probe setup>\", \"<probe body>\"):\n            raise\n        return 'requirement:mismatch\\n', 10\n    return 'requirement:passed\\n', 0\n\nsignal.signal(signal.SIGALRM, watchdog)\nsignal.alarm(int(sys.argv[1]))\ntry:\n    verdict, code = probe()\nexcept BaseException:\n    signal.alarm(0)\n    traceback.print_exc()\n    sys.stdout.write('requirement:exception\\n')\n    raise SystemExit(11) from None\nelse:\n    signal.alarm(0)\n    sys.stdout.write(verdict + 'requirement:completed\\n')\n    raise SystemExit(code)\n",
+          "30",
+          "from runpy import run_path\npassed = run_path(\"checks.py\")[\"passed\"]",
+          "assert passed('deliverables')"
+        ],
+        "expected_exit_codes": [
+          0
+        ],
+        "expected_stdout": null,
+        "timeout_seconds": 45
+      }
+    }
+  ],
+  "agent_timeout_seconds": 720,
+  "task_timeout_seconds": 1800,
+  "max_attempts": 2
+}
